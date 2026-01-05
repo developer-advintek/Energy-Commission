@@ -127,17 +127,18 @@ class TestDocumentUpload:
     """P0: Test document upload for exam applications"""
     
     @pytest.fixture
-    def candidate_with_application(self):
-        """Create a candidate with an application"""
-        # Register candidate
-        unique_email = f"test_doc_upload_{int(time.time())}@test.com"
+    def candidate_with_application(self, request):
+        """Create a candidate with an application - unique per test"""
+        # Use test name to ensure unique email
+        test_name = request.node.name
+        unique_email = f"test_doc_{test_name}_{int(time.time())}@test.com"
         response = requests.post(f"{BASE_URL}/api/auth/register", json={
             "email": unique_email,
             "password": "TestPass123!",
             "first_name": "Doc",
             "last_name": "Upload"
         })
-        assert response.status_code == 200
+        assert response.status_code == 200, f"Registration failed: {response.json()}"
         token = response.json()["access_token"]
         
         # Get exam types
@@ -166,7 +167,7 @@ class TestDocumentUpload:
                 ]
             }
         )
-        assert app_response.status_code == 200
+        assert app_response.status_code == 200, f"Application creation failed: {app_response.json()}"
         app_id = app_response.json()["id"]
         
         return {"token": token, "application_id": app_id}
