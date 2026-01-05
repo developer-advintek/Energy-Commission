@@ -49,7 +49,7 @@ const roleInfo = {
 };
 
 const Login = () => {
-  const { login, verifyMfa, requiresMfa } = useAuth();
+  const { login, verifyMfa, requiresMfa, setActiveRole } = useAuth();
   const navigate = useNavigate();
   
   const [email, setEmail] = useState('');
@@ -63,6 +63,7 @@ const Login = () => {
   const [showRoleSelection, setShowRoleSelection] = useState(false);
   const [userRoles, setUserRoles] = useState([]);
   const [userData, setUserData] = useState(null);
+  const [accessToken, setAccessToken] = useState(null);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -80,16 +81,17 @@ const Login = () => {
       const roles = result.user.roles || [];
       
       if (roles.length > 1) {
-        // Multiple roles - show selection
+        // Multiple roles - show selection AFTER authentication
         setUserRoles(roles);
         setUserData(result.user);
+        setAccessToken(result.access_token);
         setShowRoleSelection(true);
       } else if (roles.length === 1) {
-        // Single role - redirect directly
-        redirectToDashboard(roles[0].role_type);
+        // Single role - auto-select and set active role
+        await handleRoleSelect(roles[0].role_type, result.access_token);
       } else {
-        // No roles - default to candidate
-        redirectToDashboard('candidate');
+        // No roles assigned - this should not happen, show error
+        setError('No roles assigned to your account. Please contact administrator.');
       }
     } catch (err) {
       setError(err.response?.data?.detail || 'Login failed. Please check your credentials.');
@@ -98,20 +100,27 @@ const Login = () => {
     }
   };
 
-  const redirectToDashboard = (roleType) => {
-    const routes = {
-      super_admin: '/admin',
-      st_staff: '/staff',
-      candidate: '/candidate',
-      institution: '/institution',
-      interviewer: '/interviewer',
-      auditor: '/auditor',
-    };
-    navigate(routes[roleType] || '/candidate');
-  };
-
-  const handleRoleSelect = (roleType) => {
-    redirectToDashboard(roleType);
+  const handleRoleSelect = async (roleType, token = accessToken) => {
+    try {
+      setLoading(true);
+      // Set the active role in backend and get new token with active_role
+      await setActiveRole(roleType, token);
+      
+      // Navigate to appropriate dashboard
+      const routes = {
+        super_admin: '/admin',
+        st_staff: '/staff',
+        candidate: '/candidate',
+        institution: '/institution',
+        interviewer: '/interviewer',
+        auditor: '/auditor',
+      };
+      navigate(routes[roleType] || '/candidate');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to set role. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleMfaVerify = async () => {
@@ -124,17 +133,18 @@ const Login = () => {
     setLoading(true);
 
     try {
-      const user = await verifyMfa(otpCode);
-      const roles = user.roles || [];
+      const result = await verifyMfa(otpCode);
+      const roles = result.user?.roles || [];
       
       if (roles.length > 1) {
         setUserRoles(roles);
-        setUserData(user);
+        setUserData(result.user);
+        setAccessToken(result.access_token);
         setShowRoleSelection(true);
       } else if (roles.length === 1) {
-        redirectToDashboard(roles[0].role_type);
+        await handleRoleSelect(roles[0].role_type, result.access_token);
       } else {
-        redirectToDashboard('candidate');
+        setError('No roles assigned to your account. Please contact administrator.');
       }
     } catch (err) {
       setError(err.response?.data?.detail || 'Invalid verification code');
@@ -144,7 +154,7 @@ const Login = () => {
     }
   };
 
-  // Role Selection Screen
+  // Role Selection Screen (AFTER successful authentication)
   if (showRoleSelection) {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
@@ -159,6 +169,12 @@ const Login = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {error && (
+              <Alert variant="destructive" className="mb-4">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
             <div className="space-y-3">
               {userRoles.map((role) => {
                 const info = roleInfo[role.role_type] || { label: role.role_name, icon: Users, color: 'bg-gray-100 text-gray-700', desc: '' };
@@ -168,7 +184,8 @@ const Login = () => {
                   <button
                     key={role.id}
                     onClick={() => handleRoleSelect(role.role_type)}
-                    className={`w-full p-4 border rounded-lg hover:shadow-md transition-all text-left flex items-center gap-4 ${info.color}`}
+                    disabled={loading}
+                    className={`w-full p-4 border rounded-lg hover:shadow-md transition-all text-left flex items-center gap-4 ${info.color} disabled:opacity-50`}
                     data-testid={`role-select-${role.role_type}`}
                   >
                     <div className="w-12 h-12 rounded-lg bg-white/50 flex items-center justify-center">
@@ -242,7 +259,7 @@ const Login = () => {
     );
   }
 
-  // Login Form
+  // Login Form - CLEAN, NO PUBLIC CREDENTIALS OR ROLE LIST
   return (
     <div className="min-h-screen bg-neutral-50 flex">
       {/* Left Panel - Form */}
@@ -337,18 +354,6 @@ const Login = () => {
                   Register here
                 </Link>
               </div>
-
-              {/* Demo credentials with role info */}
-              <div className="mt-6 p-4 bg-neutral-100 rounded-lg">
-                <p className="text-xs font-semibold text-neutral-600 mb-3">Demo Credentials:</p>
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-center gap-2">
-                    <Shield className="h-3 w-3 text-red-600" />
-                    <span className="text-neutral-500">Admin: admin@st-energy.gov.my / Admin@123</span>
-                  </div>
-                  <p className="text-neutral-400 text-xs mt-2">Register as candidate to create a new account</p>
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>
@@ -369,20 +374,13 @@ const Login = () => {
               Ensuring safety and excellence in Malaysia's gas industry through rigorous examination and certification standards.
             </p>
             
-            {/* Available Roles Info */}
+            {/* Secure System Badge - NO ROLE LISTING */}
             <div className="mt-8 p-6 bg-white/10 rounded-lg backdrop-blur">
-              <p className="font-semibold mb-4">Available System Roles:</p>
-              <div className="grid grid-cols-2 gap-3 text-left">
-                {Object.entries(roleInfo).map(([key, info]) => {
-                  const Icon = info.icon;
-                  return (
-                    <div key={key} className="flex items-center gap-2">
-                      <Icon className="h-4 w-4 text-white/70" />
-                      <span className="text-sm text-white/80">{info.label}</span>
-                    </div>
-                  );
-                })}
-              </div>
+              <Shield className="h-10 w-10 text-primary-300 mx-auto mb-4" />
+              <p className="font-semibold mb-2">Secure Access Portal</p>
+              <p className="text-sm text-white/80">
+                This is a secure government system. Unauthorized access is prohibited and may result in legal action.
+              </p>
             </div>
           </div>
         </div>
