@@ -851,7 +851,7 @@ async def update_role(
     role_id: str,
     role_data: RoleCreate,
     request: Request,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin']))
 ):
     """Update a role"""
     role = await db.roles.find_one({"id": role_id}, {"_id": 0})
