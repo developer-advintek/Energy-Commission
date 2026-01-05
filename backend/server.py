@@ -1503,6 +1503,121 @@ async def process_payment(
     return {"payment_reference": payment_reference, "message": "Payment successful. You can now book your exam session."}
 
 
+@api_router.get("/candidate/applications/{application_id}/payment-slip")
+async def get_payment_slip(
+    application_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get payment slip data for an application"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("payment_status") != "completed":
+        raise HTTPException(status_code=400, detail="Payment not completed")
+    
+    # Get exam type for fee details
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    
+    # Get user details
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+    
+    return {
+        "payment_slip": {
+            "reference": application.get("payment_reference"),
+            "application_number": application.get("application_number"),
+            "candidate_name": f"{user.get('first_name', '')} {user.get('last_name', '')}",
+            "candidate_email": user.get("email"),
+            "exam_type": exam_type.get("name") if exam_type else "N/A",
+            "competency_class": exam_type.get("competency_class") if exam_type else "N/A",
+            "exam_fee": exam_type.get("exam_fee", 0) if exam_type else 0,
+            "registration_fee": exam_type.get("registration_fee", 0) if exam_type else 0,
+            "total_amount": application.get("payment_amount", 0),
+            "payment_date": application.get("payment_date"),
+            "payment_method": "Online Payment (Mock)",
+            "status": "PAID",
+            "issued_by": "Suruhanjaya Tenaga (Energy Commission)",
+            "generated_at": datetime.now(timezone.utc).isoformat()
+        }
+    }
+
+
+@api_router.get("/candidate/applications/{application_id}/summary")
+async def get_application_summary(
+    application_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get application summary for download"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Get exam type
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    
+    # Get user details
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+    
+    # Get booking if exists
+    booking = await db.exam_bookings.find_one({"application_id": application_id}, {"_id": 0})
+    session = None
+    if booking:
+        session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
+    
+    return {
+        "summary": {
+            "application_number": application.get("application_number"),
+            "status": application.get("status"),
+            "submitted_at": application.get("created_at"),
+            "candidate": {
+                "name": f"{user.get('first_name', '')} {user.get('last_name', '')}",
+                "email": user.get("email"),
+                "details": application.get("applicant_details", {})
+            },
+            "exam": {
+                "type": exam_type.get("name") if exam_type else "N/A",
+                "competency_class": exam_type.get("competency_class") if exam_type else "N/A",
+                "duration_minutes": exam_type.get("duration_minutes") if exam_type else 0,
+                "passing_score": exam_type.get("passing_score") if exam_type else 0
+            },
+            "employer": application.get("employer_details", {}),
+            "experience": application.get("experience_details", []),
+            "documents": application.get("documents", []),
+            "payment": {
+                "status": application.get("payment_status"),
+                "reference": application.get("payment_reference"),
+                "amount": application.get("payment_amount"),
+                "date": application.get("payment_date")
+            },
+            "booking": {
+                "docket_number": booking.get("docket_number") if booking else None,
+                "session_date": session.get("session_date") if session else None,
+                "session_time": f"{session.get('start_time')} - {session.get('end_time')}" if session else None,
+                "venue": session.get("venue") if session else None
+            } if booking else None,
+            "generated_at": datetime.now(timezone.utc).isoformat()
+        }
+    }
+
+
 # ============ EXAM BOOKING ============
 
 @api_router.post("/candidate/applications/{application_id}/book")
