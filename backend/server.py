@@ -573,14 +573,23 @@ async def list_users(
     return {"users": users, "total": total, "skip": skip, "limit": limit}
 
 
+class AdminUserCreate(BaseModel):
+    email: EmailStr
+    password: str
+    first_name: str
+    last_name: str
+    phone: Optional[str] = None
+    role_type: str
+
+
 @api_router.post("/admin/users")
 async def create_user(
-    user_data: UserCreate,
-    role_type: str,
+    user_data: AdminUserCreate,
     request: Request,
     current_user: Dict = Depends(get_current_user)
 ):
     """Create a new user with specific role (admin only)"""
+    role_type = user_data.role_type
     # Check if email exists
     existing = await db.users.find_one({"email": user_data.email})
     if existing:
@@ -819,19 +828,29 @@ async def get_exam_type(exam_type_id: str):
     return exam_type
 
 
+class ExamTypeCreate(BaseModel):
+    name: str
+    competency_class: CompetencyClass
+    description: Optional[str] = None
+    duration_minutes: int = 120
+    passing_score: int = 60
+    eligibility_requirements: Optional[str] = None
+
+
 @api_router.post("/admin/exam-types")
 async def create_exam_type(
-    name: str,
-    competency_class: CompetencyClass,
-    description: Optional[str] = None,
-    duration_minutes: int = 120,
-    passing_score: int = 60,
-    eligibility_requirements: Optional[str] = None,
+    exam_data: ExamTypeCreate,
     request: Request = None,
     current_user: Dict = Depends(get_current_user)
 ):
     """Create a new exam type"""
-    fees = get_exam_fee(competency_class.value)
+    fees = get_exam_fee(exam_data.competency_class.value)
+    name = exam_data.name
+    competency_class = exam_data.competency_class
+    description = exam_data.description
+    duration_minutes = exam_data.duration_minutes
+    passing_score = exam_data.passing_score
+    eligibility_requirements = exam_data.eligibility_requirements
     
     exam_type_id = generate_uuid()
     exam_type = {
@@ -889,18 +908,28 @@ async def list_exam_sessions(
     return {"sessions": sessions}
 
 
+class ExamSessionCreate(BaseModel):
+    exam_type_id: str
+    session_date: str
+    start_time: str
+    end_time: str
+    venue: str
+    capacity: int
+
+
 @api_router.post("/admin/exam-sessions")
 async def create_exam_session(
-    exam_type_id: str,
-    session_date: str,
-    start_time: str,
-    end_time: str,
-    venue: str,
-    capacity: int,
+    session_data: ExamSessionCreate,
     request: Request,
     current_user: Dict = Depends(get_current_user)
 ):
     """Create a new exam session"""
+    exam_type_id = session_data.exam_type_id
+    session_date = session_data.session_date
+    start_time = session_data.start_time
+    end_time = session_data.end_time
+    venue = session_data.venue
+    capacity = session_data.capacity
     # Verify exam type exists
     exam_type = await db.exam_types.find_one({"id": exam_type_id})
     if not exam_type:
@@ -954,16 +983,24 @@ async def list_candidate_applications(current_user: Dict = Depends(get_current_u
     return {"applications": applications}
 
 
+class ApplicationCreate(BaseModel):
+    exam_type_id: str
+    applicant_details: Dict[str, Any]
+    employer_details: Dict[str, Any]
+    experience_details: List[Dict[str, Any]]
+
+
 @api_router.post("/candidate/applications")
 async def create_application(
-    exam_type_id: str,
-    applicant_details: Dict[str, Any],
-    employer_details: Dict[str, Any],
-    experience_details: List[Dict[str, Any]],
+    app_data: ApplicationCreate,
     request: Request,
     current_user: Dict = Depends(get_current_user)
 ):
     """Create a new exam application"""
+    exam_type_id = app_data.exam_type_id
+    applicant_details = app_data.applicant_details
+    employer_details = app_data.employer_details
+    experience_details = app_data.experience_details
     user_id = current_user.get("sub")
     
     # Get candidate profile
