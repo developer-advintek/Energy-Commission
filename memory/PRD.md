@@ -193,16 +193,18 @@ Build a comprehensive examination and competency certification management system
 - Add pagination for list views
 
 ## Next Actions
-1. Implement document upload for exam applications
-2. Build exam booking flow with session selection calendar
-3. Add certificate PDF download functionality
-4. Create interview scheduling module
-5. Build institution accreditation workflow
+1. Implement exam session booking with calendar UI
+2. Build certificate PDF generation with QR code
+3. Create interview scheduling module
+4. Implement institution accreditation workflow
+5. Add exam results publishing
 
 ## Test Reports
-- `/app/test_reports/iteration_3.json` - Latest (100% pass rate)
-- `/app/tests/test_backend_api.py` - Comprehensive backend test suite (23 tests)
+- `/app/test_reports/iteration_4.json` - Latest (100% pass rate, 17 backend tests)
+- `/app/tests/test_p0_features.py` - Comprehensive P0 feature test suite
+- `/app/tests/test_backend_api.py` - Backend API tests (23 tests)
 
 ## Test Credentials
 - **Admin**: admin@st-energy.gov.my / Admin@123
 - **Candidate**: Register new user via /register page
+- **Test Candidate (with paid app)**: test_payment_ui_1767594462@test.com / TestPass123!
