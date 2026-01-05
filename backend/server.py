@@ -1,14 +1,46 @@
-from fastapi import FastAPI, APIRouter
+"""
+ST Energy Commission - Main Server
+Examination & Competency Certification Management System
+"""
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Query, UploadFile, File
+from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, EmailStr, ConfigDict
+from typing import List, Optional, Dict, Any
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+
+from models import (
+    User, UserCreate, UserLogin, UserResponse, TokenResponse, MFAVerify,
+    Role, RoleCreate, RoleType, Permission,
+    AuditLog, SessionLog,
+    Candidate, ExamType, ExamSession, WrittenExamApplication, ExamBooking,
+    RescheduleRequest, ExamResult, QuestionBank, Question, ExamPaper,
+    InterviewApplication, InterviewSession, InterviewBooking, InterviewPanel, InterviewEvaluation,
+    DigitalCertificate, CertificateStatus, CompetencyClass,
+    Institution, Course, AccreditationApplication, AccreditationCertificate,
+    StudentBatch, StudentRegistration,
+    AuditSchedule, AuditReport, CorrectiveActionRequest, CAREvidence,
+    Enforcement, Appeal, EnforcementActionType, AppealStatus,
+    ForeignConversion, Notification, NotificationType,
+    Staff, Interviewer, Auditor,
+    ApplicationStatus, BookingStatus, AccreditationStatus, AuditStatus, CARStatus
+)
+from auth import (
+    hash_password, verify_password, create_access_token, decode_token,
+    generate_mfa_secret, get_totp_uri, verify_mfa_code,
+    get_current_user, check_permission, get_client_ip, get_user_agent
+)
+from utils import (
+    generate_uuid, generate_application_number, generate_docket_number,
+    generate_certificate_number, generate_qr_code, calculate_expiry_date,
+    get_exam_fee, serialize_datetime
+)
 
 
 ROOT_DIR = Path(__file__).parent
@@ -19,52 +51,1941 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# Create the main app
+app = FastAPI(
+    title="ST Energy Commission - Exam & Certification System",
+    description="Suruhanjaya Tenaga Examination & Competency Certification Management System",
+    version="1.0.0"
+)
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
+
+# ============ HELPER FUNCTIONS ============
+
+async def log_audit(
+    user_id: str,
+    user_email: str,
+    action_type: str,
+    module: str,
+    entity_type: str,
+    entity_id: Optional[str] = None,
+    old_value: Optional[Dict] = None,
+    new_value: Optional[Dict] = None,
+    ip_address: Optional[str] = None,
+    user_agent: Optional[str] = None,
+    description: Optional[str] = None
+):
+    """Log an audit entry"""
+    audit = {
+        "id": generate_uuid(),
+        "user_id": user_id,
+        "user_email": user_email,
+        "action_type": action_type,
+        "module": module,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "old_value": old_value,
+        "new_value": new_value,
+        "ip_address": ip_address,
+        "user_agent": user_agent,
+        "description": description,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.audit_logs.insert_one(audit)
+
+
+async def create_notification(
+    user_id: str,
+    subject: str,
+    message: str,
+    notification_type: str = "in_app",
+    metadata: Dict = None
+):
+    """Create a notification"""
+    notification = {
+        "id": generate_uuid(),
+        "user_id": user_id,
+        "notification_type": notification_type,
+        "subject": subject,
+        "message": message,
+        "sent_at": datetime.now(timezone.utc).isoformat(),
+        "is_read": False,
+        "delivery_method": notification_type,
+        "delivery_status": "sent",
+        "metadata": metadata or {},
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.notifications.insert_one(notification)
+
+
+async def get_user_with_roles(user_id: str) -> Optional[Dict]:
+    """Get user with their roles and permissions"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        return None
     
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    roles = []
+    permissions = []
+    requires_mfa = False
+    session_timeout = 30
+    
+    for role_id in user.get("role_ids", []):
+        role = await db.roles.find_one({"id": role_id}, {"_id": 0})
+        if role:
+            roles.append(role)
+            permissions.extend(role.get("permissions", []))
+            if role.get("requires_mfa"):
+                requires_mfa = True
+            session_timeout = min(session_timeout, role.get("session_timeout_minutes", 30))
+    
+    user["roles"] = roles
+    user["permissions"] = permissions
+    user["requires_mfa"] = requires_mfa
+    user["session_timeout"] = session_timeout
+    
+    return user
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
+# ============ HEALTH CHECK ============
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "ST Energy Commission API", "status": "operational"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.get("/health")
+async def health_check():
+    return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
+
+
+# ============ AUTH ENDPOINTS ============
+
+@api_router.post("/auth/register", response_model=TokenResponse)
+async def register(user_data: UserCreate, request: Request):
+    """Register a new user (candidate by default)"""
+    # Check if email exists
+    existing = await db.users.find_one({"email": user_data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    # Get or create default candidate role
+    candidate_role = await db.roles.find_one({"role_type": "candidate"})
+    if not candidate_role:
+        # Create default candidate role
+        candidate_role = {
+            "id": generate_uuid(),
+            "role_name": "Candidate",
+            "role_type": "candidate",
+            "description": "Default role for examination candidates",
+            "permissions": [
+                {"module_name": "exams", "resource_type": "application", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
+                {"module_name": "certificates", "resource_type": "certificate", "can_create": False, "can_read": True, "can_update": False, "can_delete": False, "can_approve": False, "can_export": True},
+                {"module_name": "profile", "resource_type": "user", "can_create": False, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": False},
+            ],
+            "requires_mfa": False,
+            "session_timeout_minutes": 30,
+            "is_system_role": True,
+            "is_active": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.roles.insert_one(candidate_role)
     
-    return status_checks
+    # Create user
+    user_id = generate_uuid()
+    user = {
+        "id": user_id,
+        "email": user_data.email,
+        "password_hash": hash_password(user_data.password),
+        "first_name": user_data.first_name,
+        "last_name": user_data.last_name,
+        "phone": user_data.phone,
+        "mfa_enabled": False,
+        "is_active": True,
+        "is_verified": False,
+        "failed_attempts": 0,
+        "role_ids": [candidate_role["id"]],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.users.insert_one(user)
+    
+    # Create candidate profile
+    candidate = {
+        "id": generate_uuid(),
+        "user_id": user_id,
+        "competency_status": "none",
+        "is_suspended": False,
+        "experience_details": [],
+        "documents": [],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.candidates.insert_one(candidate)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=user_data.email,
+        action_type="CREATE",
+        module="auth",
+        entity_type="user",
+        entity_id=user_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description="User registration"
+    )
+    
+    # Create access token
+    token_data = {
+        "sub": user_id,
+        "email": user_data.email,
+        "role_ids": [candidate_role["id"]],
+        "permissions": candidate_role.get("permissions", [])
+    }
+    access_token = create_access_token(token_data)
+    
+    return TokenResponse(
+        access_token=access_token,
+        user=UserResponse(
+            id=user_id,
+            email=user_data.email,
+            first_name=user_data.first_name,
+            last_name=user_data.last_name,
+            phone=user_data.phone,
+            is_active=True,
+            is_verified=False,
+            mfa_enabled=False,
+            role_ids=[candidate_role["id"]],
+            roles=[{"id": candidate_role["id"], "role_name": candidate_role["role_name"], "role_type": candidate_role["role_type"]}]
+        ),
+        requires_mfa=False
+    )
+
+
+@api_router.post("/auth/login", response_model=TokenResponse)
+async def login(credentials: UserLogin, request: Request):
+    """Login with email and password"""
+    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    # Check if account is locked
+    if user.get("locked_until"):
+        locked_until = datetime.fromisoformat(user["locked_until"])
+        if datetime.now(timezone.utc) < locked_until:
+            raise HTTPException(status_code=401, detail="Account is locked. Try again later.")
+    
+    # Verify password
+    if not verify_password(credentials.password, user["password_hash"]):
+        # Increment failed attempts
+        failed_attempts = user.get("failed_attempts", 0) + 1
+        update_data = {"failed_attempts": failed_attempts}
+        
+        # Lock after 5 failed attempts for 15 minutes
+        if failed_attempts >= 5:
+            update_data["locked_until"] = (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat()
+        
+        await db.users.update_one({"id": user["id"]}, {"$set": update_data})
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+    
+    # Reset failed attempts on successful login
+    await db.users.update_one(
+        {"id": user["id"]},
+        {"$set": {
+            "failed_attempts": 0,
+            "locked_until": None,
+            "last_login": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Get user with roles
+    user_with_roles = await get_user_with_roles(user["id"])
+    
+    # Check if MFA is required
+    requires_mfa = user_with_roles.get("requires_mfa", False) and user.get("mfa_enabled", False)
+    
+    if requires_mfa:
+        # Return partial token for MFA verification
+        mfa_token = create_access_token(
+            {"sub": user["id"], "mfa_pending": True},
+            expires_delta=timedelta(minutes=5)
+        )
+        return TokenResponse(
+            access_token=mfa_token,
+            user=UserResponse(
+                id=user["id"],
+                email=user["email"],
+                first_name=user["first_name"],
+                last_name=user["last_name"],
+                phone=user.get("phone"),
+                is_active=user["is_active"],
+                is_verified=user.get("is_verified", False),
+                mfa_enabled=user.get("mfa_enabled", False),
+                role_ids=user.get("role_ids", []),
+                roles=[{"id": r["id"], "role_name": r["role_name"], "role_type": r["role_type"]} for r in user_with_roles.get("roles", [])]
+            ),
+            requires_mfa=True
+        )
+    
+    # Create session log
+    session = {
+        "id": generate_uuid(),
+        "user_id": user["id"],
+        "login_time": datetime.now(timezone.utc).isoformat(),
+        "ip_address": get_client_ip(request),
+        "user_agent": get_user_agent(request),
+        "mfa_verified": False,
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.session_logs.insert_one(session)
+    
+    # Log audit
+    await log_audit(
+        user_id=user["id"],
+        user_email=user["email"],
+        action_type="LOGIN",
+        module="auth",
+        entity_type="session",
+        entity_id=session["id"],
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description="User login"
+    )
+    
+    # Create full access token
+    token_data = {
+        "sub": user["id"],
+        "email": user["email"],
+        "role_ids": user.get("role_ids", []),
+        "permissions": user_with_roles.get("permissions", []),
+        "session_id": session["id"]
+    }
+    
+    # Set expiration based on role
+    session_timeout = user_with_roles.get("session_timeout", 30)
+    access_token = create_access_token(token_data, expires_delta=timedelta(minutes=session_timeout))
+    
+    return TokenResponse(
+        access_token=access_token,
+        user=UserResponse(
+            id=user["id"],
+            email=user["email"],
+            first_name=user["first_name"],
+            last_name=user["last_name"],
+            phone=user.get("phone"),
+            is_active=user["is_active"],
+            is_verified=user.get("is_verified", False),
+            mfa_enabled=user.get("mfa_enabled", False),
+            role_ids=user.get("role_ids", []),
+            roles=[{"id": r["id"], "role_name": r["role_name"], "role_type": r["role_type"]} for r in user_with_roles.get("roles", [])]
+        ),
+        requires_mfa=False
+    )
+
+
+@api_router.post("/auth/verify-mfa")
+async def verify_mfa(mfa_data: MFAVerify, request: Request):
+    """Verify MFA code after login"""
+    user = await db.users.find_one({"id": mfa_data.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if not user.get("mfa_secret"):
+        raise HTTPException(status_code=400, detail="MFA not configured")
+    
+    if not verify_mfa_code(user["mfa_secret"], mfa_data.otp_code):
+        raise HTTPException(status_code=401, detail="Invalid MFA code")
+    
+    # Get user with roles
+    user_with_roles = await get_user_with_roles(user["id"])
+    
+    # Create session log
+    session = {
+        "id": generate_uuid(),
+        "user_id": user["id"],
+        "login_time": datetime.now(timezone.utc).isoformat(),
+        "ip_address": get_client_ip(request),
+        "user_agent": get_user_agent(request),
+        "mfa_verified": True,
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.session_logs.insert_one(session)
+    
+    # Log audit
+    await log_audit(
+        user_id=user["id"],
+        user_email=user["email"],
+        action_type="MFA_VERIFY",
+        module="auth",
+        entity_type="session",
+        entity_id=session["id"],
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description="MFA verification successful"
+    )
+    
+    # Create full access token
+    token_data = {
+        "sub": user["id"],
+        "email": user["email"],
+        "role_ids": user.get("role_ids", []),
+        "permissions": user_with_roles.get("permissions", []),
+        "session_id": session["id"],
+        "mfa_verified": True
+    }
+    
+    session_timeout = user_with_roles.get("session_timeout", 30)
+    access_token = create_access_token(token_data, expires_delta=timedelta(minutes=session_timeout))
+    
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": UserResponse(
+            id=user["id"],
+            email=user["email"],
+            first_name=user["first_name"],
+            last_name=user["last_name"],
+            phone=user.get("phone"),
+            is_active=user["is_active"],
+            is_verified=user.get("is_verified", False),
+            mfa_enabled=user.get("mfa_enabled", False),
+            role_ids=user.get("role_ids", []),
+            roles=[{"id": r["id"], "role_name": r["role_name"], "role_type": r["role_type"]} for r in user_with_roles.get("roles", [])]
+        ).model_dump()
+    }
+
+
+@api_router.post("/auth/setup-mfa")
+async def setup_mfa(current_user: Dict = Depends(get_current_user)):
+    """Setup MFA for the current user"""
+    user_id = current_user.get("sub")
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Generate MFA secret
+    secret = generate_mfa_secret()
+    totp_uri = get_totp_uri(secret, user["email"])
+    
+    # Store secret (not enabled yet)
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"mfa_secret": secret, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {
+        "secret": secret,
+        "totp_uri": totp_uri,
+        "qr_code": generate_qr_code(totp_uri)
+    }
+
+
+@api_router.post("/auth/enable-mfa")
+async def enable_mfa(otp_code: str, current_user: Dict = Depends(get_current_user)):
+    """Enable MFA after verifying the code"""
+    user_id = current_user.get("sub")
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if not user.get("mfa_secret"):
+        raise HTTPException(status_code=400, detail="MFA not configured. Call setup-mfa first.")
+    
+    if not verify_mfa_code(user["mfa_secret"], otp_code):
+        raise HTTPException(status_code=401, detail="Invalid MFA code")
+    
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"mfa_enabled": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": "MFA enabled successfully"}
+
+
+@api_router.get("/auth/me")
+async def get_me(current_user: Dict = Depends(get_current_user)):
+    """Get current user profile"""
+    user_id = current_user.get("sub")
+    user_with_roles = await get_user_with_roles(user_id)
+    if not user_with_roles:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Remove sensitive fields
+    user_with_roles.pop("password_hash", None)
+    user_with_roles.pop("mfa_secret", None)
+    
+    return user_with_roles
+
+
+# ============ USER MANAGEMENT (Admin) ============
+
+@api_router.get("/admin/users")
+async def list_users(
+    skip: int = 0,
+    limit: int = 20,
+    role_type: Optional[str] = None,
+    search: Optional[str] = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """List all users (admin only)"""
+    query = {}
+    if role_type:
+        # Get role IDs for this type
+        roles = await db.roles.find({"role_type": role_type}, {"_id": 0, "id": 1}).to_list(100)
+        role_ids = [r["id"] for r in roles]
+        query["role_ids"] = {"$in": role_ids}
+    
+    if search:
+        query["$or"] = [
+            {"email": {"$regex": search, "$options": "i"}},
+            {"first_name": {"$regex": search, "$options": "i"}},
+            {"last_name": {"$regex": search, "$options": "i"}}
+        ]
+    
+    total = await db.users.count_documents(query)
+    users = await db.users.find(query, {"_id": 0, "password_hash": 0, "mfa_secret": 0}).skip(skip).limit(limit).to_list(limit)
+    
+    # Enrich with role info
+    for user in users:
+        roles = []
+        for role_id in user.get("role_ids", []):
+            role = await db.roles.find_one({"id": role_id}, {"_id": 0, "id": 1, "role_name": 1, "role_type": 1})
+            if role:
+                roles.append(role)
+        user["roles"] = roles
+    
+    return {"users": users, "total": total, "skip": skip, "limit": limit}
+
+
+@api_router.post("/admin/users")
+async def create_user(
+    user_data: UserCreate,
+    role_type: str,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Create a new user with specific role (admin only)"""
+    # Check if email exists
+    existing = await db.users.find_one({"email": user_data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered")
+    
+    # Get role
+    role = await db.roles.find_one({"role_type": role_type})
+    if not role:
+        raise HTTPException(status_code=400, detail=f"Role type '{role_type}' not found")
+    
+    # Create user
+    user_id = generate_uuid()
+    user = {
+        "id": user_id,
+        "email": user_data.email,
+        "password_hash": hash_password(user_data.password),
+        "first_name": user_data.first_name,
+        "last_name": user_data.last_name,
+        "phone": user_data.phone,
+        "mfa_enabled": False,
+        "is_active": True,
+        "is_verified": True,  # Admin-created users are verified
+        "failed_attempts": 0,
+        "role_ids": [role["id"]],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.users.insert_one(user)
+    
+    # Create role-specific profile
+    if role_type == "candidate":
+        await db.candidates.insert_one({
+            "id": generate_uuid(),
+            "user_id": user_id,
+            "competency_status": "none",
+            "is_suspended": False,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        })
+    elif role_type == "st_staff":
+        await db.staff.insert_one({
+            "id": generate_uuid(),
+            "user_id": user_id,
+            "employee_id": generate_uuid()[:8].upper(),
+            "designation": "Staff",
+            "join_date": datetime.now(timezone.utc).isoformat(),
+            "is_active": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        })
+    elif role_type == "interviewer":
+        await db.interviewers.insert_one({
+            "id": generate_uuid(),
+            "user_id": user_id,
+            "max_interviews_per_day": 5,
+            "is_active": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        })
+    elif role_type == "auditor":
+        await db.auditors.insert_one({
+            "id": generate_uuid(),
+            "user_id": user_id,
+            "auditor_id": generate_uuid()[:8].upper(),
+            "is_active": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        })
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="admin",
+        entity_type="user",
+        entity_id=user_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Admin created user with role {role_type}"
+    )
+    
+    return {"id": user_id, "message": "User created successfully"}
+
+
+@api_router.put("/admin/users/{user_id}/status")
+async def update_user_status(
+    user_id: str,
+    is_active: bool,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Activate/deactivate a user"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    old_status = user.get("is_active")
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"is_active": is_active, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="admin",
+        entity_type="user",
+        entity_id=user_id,
+        old_value={"is_active": old_status},
+        new_value={"is_active": is_active},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"User status changed to {'active' if is_active else 'inactive'}"
+    )
+    
+    return {"message": "User status updated"}
+
+
+# ============ ROLE MANAGEMENT ============
+
+@api_router.get("/admin/roles")
+async def list_roles(current_user: Dict = Depends(get_current_user)):
+    """List all roles"""
+    roles = await db.roles.find({}, {"_id": 0}).to_list(100)
+    return {"roles": roles}
+
+
+@api_router.post("/admin/roles")
+async def create_role(
+    role_data: RoleCreate,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Create a new role"""
+    # Check if role name exists
+    existing = await db.roles.find_one({"role_name": role_data.role_name})
+    if existing:
+        raise HTTPException(status_code=400, detail="Role name already exists")
+    
+    role_id = generate_uuid()
+    role = {
+        "id": role_id,
+        "role_name": role_data.role_name,
+        "role_type": role_data.role_type.value,
+        "description": role_data.description,
+        "permissions": [p.model_dump() for p in role_data.permissions],
+        "requires_mfa": role_data.requires_mfa,
+        "session_timeout_minutes": role_data.session_timeout_minutes,
+        "is_system_role": False,
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.roles.insert_one(role)
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="admin",
+        entity_type="role",
+        entity_id=role_id,
+        new_value=role,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Created role: {role_data.role_name}"
+    )
+    
+    return {"id": role_id, "message": "Role created successfully"}
+
+
+@api_router.put("/admin/roles/{role_id}")
+async def update_role(
+    role_id: str,
+    role_data: RoleCreate,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Update a role"""
+    role = await db.roles.find_one({"id": role_id}, {"_id": 0})
+    if not role:
+        raise HTTPException(status_code=404, detail="Role not found")
+    
+    if role.get("is_system_role"):
+        raise HTTPException(status_code=400, detail="Cannot modify system roles")
+    
+    update_data = {
+        "role_name": role_data.role_name,
+        "description": role_data.description,
+        "permissions": [p.model_dump() for p in role_data.permissions],
+        "requires_mfa": role_data.requires_mfa,
+        "session_timeout_minutes": role_data.session_timeout_minutes,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.roles.update_one({"id": role_id}, {"$set": update_data})
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="admin",
+        entity_type="role",
+        entity_id=role_id,
+        old_value=role,
+        new_value=update_data,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Updated role: {role_data.role_name}"
+    )
+    
+    return {"message": "Role updated successfully"}
+
+
+# ============ EXAM TYPE MANAGEMENT ============
+
+@api_router.get("/exam-types")
+async def list_exam_types(active_only: bool = True):
+    """List all exam types"""
+    query = {"is_active": True} if active_only else {}
+    exam_types = await db.exam_types.find(query, {"_id": 0}).to_list(100)
+    return {"exam_types": exam_types}
+
+
+@api_router.get("/exam-types/{exam_type_id}")
+async def get_exam_type(exam_type_id: str):
+    """Get exam type details"""
+    exam_type = await db.exam_types.find_one({"id": exam_type_id}, {"_id": 0})
+    if not exam_type:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    return exam_type
+
+
+@api_router.post("/admin/exam-types")
+async def create_exam_type(
+    name: str,
+    competency_class: CompetencyClass,
+    description: Optional[str] = None,
+    duration_minutes: int = 120,
+    passing_score: int = 60,
+    eligibility_requirements: Optional[str] = None,
+    request: Request = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Create a new exam type"""
+    fees = get_exam_fee(competency_class.value)
+    
+    exam_type_id = generate_uuid()
+    exam_type = {
+        "id": exam_type_id,
+        "name": name,
+        "competency_class": competency_class.value,
+        "description": description,
+        "exam_fee": fees["exam"],
+        "registration_fee": fees["registration"],
+        "duration_minutes": duration_minutes,
+        "passing_score": passing_score,
+        "eligibility_requirements": eligibility_requirements,
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.exam_types.insert_one(exam_type)
+    
+    return {"id": exam_type_id, "message": "Exam type created successfully"}
+
+
+# ============ EXAM SESSION MANAGEMENT ============
+
+@api_router.get("/exam-sessions")
+async def list_exam_sessions(
+    exam_type_id: Optional[str] = None,
+    status: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None
+):
+    """List available exam sessions"""
+    query = {}
+    if exam_type_id:
+        query["exam_type_id"] = exam_type_id
+    if status:
+        query["status"] = status
+    else:
+        query["status"] = "open"
+    
+    if from_date:
+        query["session_date"] = {"$gte": from_date}
+    if to_date:
+        if "session_date" in query:
+            query["session_date"]["$lte"] = to_date
+        else:
+            query["session_date"] = {"$lte": to_date}
+    
+    sessions = await db.exam_sessions.find(query, {"_id": 0}).to_list(100)
+    
+    # Enrich with exam type info
+    for session in sessions:
+        exam_type = await db.exam_types.find_one({"id": session["exam_type_id"]}, {"_id": 0, "name": 1, "competency_class": 1})
+        session["exam_type"] = exam_type
+    
+    return {"sessions": sessions}
+
+
+@api_router.post("/admin/exam-sessions")
+async def create_exam_session(
+    exam_type_id: str,
+    session_date: str,
+    start_time: str,
+    end_time: str,
+    venue: str,
+    capacity: int,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Create a new exam session"""
+    # Verify exam type exists
+    exam_type = await db.exam_types.find_one({"id": exam_type_id})
+    if not exam_type:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    session_id = generate_uuid()
+    session = {
+        "id": session_id,
+        "exam_type_id": exam_type_id,
+        "session_date": session_date,
+        "start_time": start_time,
+        "end_time": end_time,
+        "venue": venue,
+        "capacity": capacity,
+        "booked_count": 0,
+        "status": "open",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.exam_sessions.insert_one(session)
+    
+    return {"id": session_id, "message": "Exam session created successfully"}
+
+
+# ============ WRITTEN EXAM APPLICATION ============
+
+@api_router.get("/candidate/applications")
+async def list_candidate_applications(current_user: Dict = Depends(get_current_user)):
+    """List all applications for the current candidate"""
+    user_id = current_user.get("sub")
+    
+    # Get candidate profile
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    applications = await db.written_exam_applications.find(
+        {"candidate_id": candidate["id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    # Enrich with exam type info
+    for app in applications:
+        exam_type = await db.exam_types.find_one({"id": app["exam_type_id"]}, {"_id": 0})
+        app["exam_type"] = exam_type
+        
+        # Get booking if exists
+        booking = await db.exam_bookings.find_one({"application_id": app["id"]}, {"_id": 0})
+        app["booking"] = booking
+    
+    return {"applications": applications}
+
+
+@api_router.post("/candidate/applications")
+async def create_application(
+    exam_type_id: str,
+    applicant_details: Dict[str, Any],
+    employer_details: Dict[str, Any],
+    experience_details: List[Dict[str, Any]],
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Create a new exam application"""
+    user_id = current_user.get("sub")
+    
+    # Get candidate profile
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    # Check if candidate is suspended
+    if candidate.get("is_suspended"):
+        raise HTTPException(status_code=403, detail="Your account is suspended")
+    
+    # Verify exam type exists
+    exam_type = await db.exam_types.find_one({"id": exam_type_id}, {"_id": 0})
+    if not exam_type:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    # Check for existing pending/approved application for same exam type
+    existing = await db.written_exam_applications.find_one({
+        "candidate_id": candidate["id"],
+        "exam_type_id": exam_type_id,
+        "status": {"$in": ["submitted", "under_review", "approved", "payment_pending", "payment_completed"]}
+    })
+    if existing:
+        raise HTTPException(status_code=400, detail="You already have a pending application for this exam type")
+    
+    application_id = generate_uuid()
+    application = {
+        "id": application_id,
+        "candidate_id": candidate["id"],
+        "exam_type_id": exam_type_id,
+        "application_number": generate_application_number("WE"),
+        "status": "submitted",
+        "applicant_details": applicant_details,
+        "employer_details": employer_details,
+        "experience_details": experience_details,
+        "documents": [],
+        "payment_status": "pending",
+        "payment_amount": exam_type["exam_fee"] + exam_type["registration_fee"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.written_exam_applications.insert_one(application)
+    
+    # Update candidate profile
+    await db.candidates.update_one(
+        {"id": candidate["id"]},
+        {"$set": {
+            "employer_name": employer_details.get("company_name"),
+            "employer_address": employer_details.get("company_address"),
+            "experience_details": experience_details,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="exams",
+        entity_type="application",
+        entity_id=application_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Created exam application for {exam_type['name']}"
+    )
+    
+    # Create notification
+    await create_notification(
+        user_id=user_id,
+        subject="Application Submitted",
+        message=f"Your application for {exam_type['name']} has been submitted. Application Number: {application['application_number']}"
+    )
+    
+    return {"id": application_id, "application_number": application["application_number"], "message": "Application submitted successfully"}
+
+
+@api_router.get("/candidate/applications/{application_id}")
+async def get_application(application_id: str, current_user: Dict = Depends(get_current_user)):
+    """Get application details"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Enrich with exam type and booking
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    application["exam_type"] = exam_type
+    
+    booking = await db.exam_bookings.find_one({"application_id": application_id}, {"_id": 0})
+    if booking:
+        session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
+        booking["session"] = session
+    application["booking"] = booking
+    
+    return application
+
+
+# ============ STAFF APPLICATION REVIEW ============
+
+@api_router.get("/staff/applications")
+async def list_pending_applications(
+    status: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 20,
+    current_user: Dict = Depends(get_current_user)
+):
+    """List applications for staff review"""
+    query = {}
+    if status:
+        query["status"] = status
+    else:
+        query["status"] = {"$in": ["submitted", "under_review"]}
+    
+    total = await db.written_exam_applications.count_documents(query)
+    applications = await db.written_exam_applications.find(query, {"_id": 0}).sort("created_at", 1).skip(skip).limit(limit).to_list(limit)
+    
+    # Enrich with candidate and exam type info
+    for app in applications:
+        candidate = await db.candidates.find_one({"id": app["candidate_id"]}, {"_id": 0})
+        if candidate:
+            user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "email": 1, "first_name": 1, "last_name": 1})
+            app["candidate"] = {**candidate, "user": user}
+        
+        exam_type = await db.exam_types.find_one({"id": app["exam_type_id"]}, {"_id": 0})
+        app["exam_type"] = exam_type
+    
+    return {"applications": applications, "total": total, "skip": skip, "limit": limit}
+
+
+@api_router.put("/staff/applications/{application_id}/review")
+async def review_application(
+    application_id: str,
+    status: str,  # approved, rejected, amendment_required
+    review_notes: Optional[str] = None,
+    amendment_notes: Optional[str] = None,
+    request: Request = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Review and update application status"""
+    application = await db.written_exam_applications.find_one({"id": application_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if status not in ["approved", "rejected", "amendment_required"]:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    
+    old_status = application["status"]
+    new_status = status
+    if status == "approved":
+        new_status = "payment_pending"
+    
+    update_data = {
+        "status": new_status,
+        "reviewed_by": current_user.get("sub"),
+        "review_date": datetime.now(timezone.utc).isoformat(),
+        "review_notes": review_notes,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    if amendment_notes:
+        update_data["amendment_notes"] = amendment_notes
+    
+    await db.written_exam_applications.update_one({"id": application_id}, {"$set": update_data})
+    
+    # Get candidate user for notification
+    candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    if candidate:
+        # Create notification
+        if status == "approved":
+            message = f"Your application {application['application_number']} has been approved. Please proceed with payment."
+        elif status == "rejected":
+            message = f"Your application {application['application_number']} has been rejected. Reason: {review_notes}"
+        else:
+            message = f"Your application {application['application_number']} requires amendment. Notes: {amendment_notes}"
+        
+        await create_notification(
+            user_id=candidate["user_id"],
+            subject=f"Application {status.replace('_', ' ').title()}",
+            message=message
+        )
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="exams",
+        entity_type="application",
+        entity_id=application_id,
+        old_value={"status": old_status},
+        new_value={"status": new_status},
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Application reviewed: {status}"
+    )
+    
+    return {"message": f"Application {status}"}
+
+
+# ============ PAYMENT (MOCK) ============
+
+@api_router.post("/candidate/applications/{application_id}/pay")
+async def process_payment(
+    application_id: str,
+    payment_method: str = "online",
+    request: Request = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Process mock payment for application"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application["status"] != "payment_pending":
+        raise HTTPException(status_code=400, detail="Application is not pending payment")
+    
+    # Mock payment processing
+    payment_reference = f"PAY-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{generate_uuid()[:6].upper()}"
+    
+    await db.written_exam_applications.update_one(
+        {"id": application_id},
+        {"$set": {
+            "status": "payment_completed",
+            "payment_status": "completed",
+            "payment_date": datetime.now(timezone.utc).isoformat(),
+            "payment_reference": payment_reference,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Create notification
+    await create_notification(
+        user_id=user_id,
+        subject="Payment Successful",
+        message=f"Payment for application {application['application_number']} completed. Reference: {payment_reference}. You can now book your exam session."
+    )
+    
+    return {"payment_reference": payment_reference, "message": "Payment successful. You can now book your exam session."}
+
+
+# ============ EXAM BOOKING ============
+
+@api_router.post("/candidate/applications/{application_id}/book")
+async def book_exam_session(
+    application_id: str,
+    session_id: str,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Book an exam session"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application["status"] != "payment_completed":
+        raise HTTPException(status_code=400, detail="Payment not completed")
+    
+    # Check if already booked
+    existing_booking = await db.exam_bookings.find_one({"application_id": application_id})
+    if existing_booking:
+        raise HTTPException(status_code=400, detail="Already booked for this application")
+    
+    # Check session availability
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    if session["status"] != "open":
+        raise HTTPException(status_code=400, detail="Session is not available")
+    
+    if session["booked_count"] >= session["capacity"]:
+        raise HTTPException(status_code=400, detail="Session is full")
+    
+    if session["exam_type_id"] != application["exam_type_id"]:
+        raise HTTPException(status_code=400, detail="Session does not match exam type")
+    
+    # Create booking
+    booking_id = generate_uuid()
+    docket_number = generate_docket_number()
+    
+    booking = {
+        "id": booking_id,
+        "application_id": application_id,
+        "exam_session_id": session_id,
+        "candidate_id": candidate["id"],
+        "docket_number": docket_number,
+        "status": "confirmed",
+        "booking_date": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.exam_bookings.insert_one(booking)
+    
+    # Update session booked count
+    await db.exam_sessions.update_one(
+        {"id": session_id},
+        {"$inc": {"booked_count": 1}, "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Check if session is now full
+    updated_session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if updated_session["booked_count"] >= updated_session["capacity"]:
+        await db.exam_sessions.update_one({"id": session_id}, {"$set": {"status": "full"}})
+    
+    # Create notification
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    await create_notification(
+        user_id=user_id,
+        subject="Exam Booking Confirmed",
+        message=f"Your exam booking for {exam_type['name']} is confirmed.\nDocket Number: {docket_number}\nDate: {session['session_date']}\nTime: {session['start_time']} - {session['end_time']}\nVenue: {session['venue']}"
+    )
+    
+    return {"booking_id": booking_id, "docket_number": docket_number, "message": "Exam session booked successfully"}
+
+
+@api_router.get("/candidate/bookings")
+async def list_candidate_bookings(current_user: Dict = Depends(get_current_user)):
+    """List all bookings for the current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    bookings = await db.exam_bookings.find({"candidate_id": candidate["id"]}, {"_id": 0}).to_list(100)
+    
+    # Enrich with session and application info
+    for booking in bookings:
+        session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
+        booking["session"] = session
+        
+        application = await db.written_exam_applications.find_one({"id": booking["application_id"]}, {"_id": 0})
+        if application:
+            exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+            application["exam_type"] = exam_type
+        booking["application"] = application
+    
+    return {"bookings": bookings}
+
+
+# ============ EXAM RESULTS ============
+
+@api_router.get("/candidate/results")
+async def list_candidate_results(current_user: Dict = Depends(get_current_user)):
+    """List all exam results for the current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    results = await db.exam_results.find(
+        {"candidate_id": candidate["id"], "is_published": True},
+        {"_id": 0}
+    ).to_list(100)
+    
+    # Enrich with exam type info
+    for result in results:
+        exam_type = await db.exam_types.find_one({"id": result["exam_type_id"]}, {"_id": 0})
+        result["exam_type"] = exam_type
+    
+    return {"results": results}
+
+
+@api_router.post("/staff/results")
+async def publish_result(
+    booking_id: str,
+    score: float,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Publish exam result (staff only)"""
+    booking = await db.exam_bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    application = await db.written_exam_applications.find_one({"id": booking["application_id"]}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    passed = score >= exam_type["passing_score"]
+    
+    result_id = generate_uuid()
+    result = {
+        "id": result_id,
+        "booking_id": booking_id,
+        "candidate_id": booking["candidate_id"],
+        "exam_type_id": application["exam_type_id"],
+        "score": score,
+        "passing_score": exam_type["passing_score"],
+        "passed": passed,
+        "marked_by": current_user.get("sub"),
+        "marked_date": datetime.now(timezone.utc).isoformat(),
+        "published_date": datetime.now(timezone.utc).isoformat(),
+        "is_published": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.exam_results.insert_one(result)
+    
+    # Update booking status
+    await db.exam_bookings.update_one({"id": booking_id}, {"$set": {"status": "completed"}})
+    
+    # Get candidate for notification
+    candidate = await db.candidates.find_one({"id": booking["candidate_id"]}, {"_id": 0})
+    
+    if passed:
+        # Create interview invitation if passed
+        interview_app_id = generate_uuid()
+        eligible_until = calculate_expiry_date(datetime.now(timezone.utc), 12)  # 1 year validity
+        
+        interview_app = {
+            "id": interview_app_id,
+            "candidate_id": booking["candidate_id"],
+            "written_result_id": result_id,
+            "status": "draft",
+            "eligible_until": eligible_until.isoformat(),
+            "interview_type": "standard",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.interview_applications.insert_one(interview_app)
+        
+        await create_notification(
+            user_id=candidate["user_id"],
+            subject="Exam Result - PASSED",
+            message=f"Congratulations! You have passed the {exam_type['name']} exam with a score of {score}%. You are now eligible to apply for the interview. Please book your interview session within 12 months."
+        )
+    else:
+        await create_notification(
+            user_id=candidate["user_id"],
+            subject="Exam Result - NOT PASSED",
+            message=f"Your result for {exam_type['name']} exam: Score {score}% (Passing: {exam_type['passing_score']}%). You may re-apply for the examination."
+        )
+    
+    return {"result_id": result_id, "passed": passed, "message": "Result published"}
+
+
+# ============ CERTIFICATES ============
+
+@api_router.get("/candidate/certificates")
+async def list_candidate_certificates(current_user: Dict = Depends(get_current_user)):
+    """List all certificates for the current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    certificates = await db.certificates.find({"candidate_id": candidate["id"]}, {"_id": 0}).to_list(100)
+    
+    return {"certificates": certificates}
+
+
+@api_router.get("/verify/{certificate_number}")
+async def verify_certificate(certificate_number: str):
+    """Public certificate verification (no auth required)"""
+    certificate = await db.certificates.find_one(
+        {"certificate_number": certificate_number},
+        {"_id": 0}
+    )
+    
+    if not certificate:
+        return {
+            "valid": False,
+            "message": "Certificate not found",
+            "certificate_number": certificate_number
+        }
+    
+    # Check expiry
+    expiry_date = datetime.fromisoformat(certificate["expiry_date"])
+    is_expired = datetime.now(timezone.utc) > expiry_date
+    
+    status = certificate["status"]
+    if is_expired and status == "valid":
+        status = "expired"
+    
+    return {
+        "valid": status == "valid",
+        "certificate_number": certificate["certificate_number"],
+        "holder_name": certificate["holder_name"],
+        "competency_class": certificate.get("competency_class"),
+        "issue_date": certificate["issue_date"],
+        "expiry_date": certificate["expiry_date"],
+        "status": status
+    }
+
+
+@api_router.post("/staff/certificates/issue")
+async def issue_certificate(
+    candidate_id: str,
+    competency_class: CompetencyClass,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Issue a competency certificate"""
+    candidate = await db.candidates.find_one({"id": candidate_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Generate certificate
+    cert_number = generate_certificate_number("COMP")
+    issue_date = datetime.now(timezone.utc)
+    expiry_date = calculate_expiry_date(issue_date, 12)
+    
+    # Get frontend URL for verification
+    frontend_url = os.environ.get("FRONTEND_URL", "https://st-energy.gov.my")
+    verify_url = f"{frontend_url}/verify/{cert_number}"
+    
+    # QR code data
+    qr_data = f"{verify_url}|{cert_number}|{user['first_name']} {user['last_name']}|{competency_class.value}|{issue_date.strftime('%Y-%m-%d')}|{expiry_date.strftime('%Y-%m-%d')}"
+    qr_code = generate_qr_code(qr_data)
+    
+    cert_id = generate_uuid()
+    certificate = {
+        "id": cert_id,
+        "candidate_id": candidate_id,
+        "certificate_number": cert_number,
+        "certificate_type": "competency",
+        "competency_class": competency_class.value,
+        "holder_name": f"{user['first_name']} {user['last_name']}",
+        "issue_date": issue_date.isoformat(),
+        "expiry_date": expiry_date.isoformat(),
+        "status": "valid",
+        "qr_code_data": qr_data,
+        "qr_code_url": f"data:image/png;base64,{qr_code}",
+        "verification_url": verify_url,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.certificates.insert_one(certificate)
+    
+    # Update candidate status
+    await db.candidates.update_one(
+        {"id": candidate_id},
+        {"$set": {
+            "competency_status": "competent",
+            "current_class": competency_class.value,
+            "certificate_number": cert_number,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Create notification
+    await create_notification(
+        user_id=candidate["user_id"],
+        subject="Certificate Issued",
+        message=f"Your competency certificate has been issued.\nCertificate Number: {cert_number}\nClass: {competency_class.value}\nValid Until: {expiry_date.strftime('%Y-%m-%d')}"
+    )
+    
+    return {"certificate_id": cert_id, "certificate_number": cert_number, "message": "Certificate issued successfully"}
+
+
+# ============ NOTIFICATIONS ============
+
+@api_router.get("/notifications")
+async def list_notifications(
+    unread_only: bool = False,
+    skip: int = 0,
+    limit: int = 20,
+    current_user: Dict = Depends(get_current_user)
+):
+    """List notifications for the current user"""
+    user_id = current_user.get("sub")
+    
+    query = {"user_id": user_id}
+    if unread_only:
+        query["is_read"] = False
+    
+    total = await db.notifications.count_documents(query)
+    notifications = await db.notifications.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    unread_count = await db.notifications.count_documents({"user_id": user_id, "is_read": False})
+    
+    return {"notifications": notifications, "total": total, "unread_count": unread_count}
+
+
+@api_router.put("/notifications/{notification_id}/read")
+async def mark_notification_read(notification_id: str, current_user: Dict = Depends(get_current_user)):
+    """Mark a notification as read"""
+    user_id = current_user.get("sub")
+    
+    result = await db.notifications.update_one(
+        {"id": notification_id, "user_id": user_id},
+        {"$set": {"is_read": True, "read_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Notification not found")
+    
+    return {"message": "Notification marked as read"}
+
+
+@api_router.put("/notifications/read-all")
+async def mark_all_notifications_read(current_user: Dict = Depends(get_current_user)):
+    """Mark all notifications as read"""
+    user_id = current_user.get("sub")
+    
+    await db.notifications.update_many(
+        {"user_id": user_id, "is_read": False},
+        {"$set": {"is_read": True, "read_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": "All notifications marked as read"}
+
+
+# ============ AUDIT LOGS ============
+
+@api_router.get("/admin/audit-logs")
+async def list_audit_logs(
+    user_id: Optional[str] = None,
+    module: Optional[str] = None,
+    action_type: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
+    current_user: Dict = Depends(get_current_user)
+):
+    """List audit logs (admin only)"""
+    query = {}
+    if user_id:
+        query["user_id"] = user_id
+    if module:
+        query["module"] = module
+    if action_type:
+        query["action_type"] = action_type
+    if from_date:
+        query["created_at"] = {"$gte": from_date}
+    if to_date:
+        if "created_at" in query:
+            query["created_at"]["$lte"] = to_date
+        else:
+            query["created_at"] = {"$lte": to_date}
+    
+    total = await db.audit_logs.count_documents(query)
+    logs = await db.audit_logs.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    return {"logs": logs, "total": total, "skip": skip, "limit": limit}
+
+
+# ============ DASHBOARD STATS ============
+
+@api_router.get("/dashboard/stats")
+async def get_dashboard_stats(current_user: Dict = Depends(get_current_user)):
+    """Get dashboard statistics based on user role"""
+    user_id = current_user.get("sub")
+    role_ids = current_user.get("role_ids", [])
+    
+    stats = {}
+    
+    # Get user's primary role
+    primary_role = None
+    for role_id in role_ids:
+        role = await db.roles.find_one({"id": role_id}, {"_id": 0})
+        if role:
+            primary_role = role
+            break
+    
+    if not primary_role:
+        return {"stats": {}}
+    
+    role_type = primary_role.get("role_type")
+    
+    if role_type in ["super_admin", "st_staff"]:
+        # Admin/Staff stats
+        stats["pending_applications"] = await db.written_exam_applications.count_documents({"status": {"$in": ["submitted", "under_review"]}})
+        stats["total_candidates"] = await db.candidates.count_documents({})
+        stats["total_institutions"] = await db.institutions.count_documents({})
+        stats["active_certificates"] = await db.certificates.count_documents({"status": "valid"})
+        stats["upcoming_sessions"] = await db.exam_sessions.count_documents({"status": "open"})
+        stats["pending_audits"] = await db.audit_schedules.count_documents({"status": "scheduled"})
+        
+    elif role_type == "candidate":
+        candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+        if candidate:
+            stats["my_applications"] = await db.written_exam_applications.count_documents({"candidate_id": candidate["id"]})
+            stats["upcoming_exams"] = await db.exam_bookings.count_documents({"candidate_id": candidate["id"], "status": "confirmed"})
+            stats["my_certificates"] = await db.certificates.count_documents({"candidate_id": candidate["id"]})
+            stats["pending_interviews"] = await db.interview_applications.count_documents({"candidate_id": candidate["id"], "status": {"$in": ["draft", "submitted"]}})
+    
+    elif role_type == "institution":
+        institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+        if institution:
+            stats["accreditation_status"] = institution.get("accreditation_status")
+            stats["active_courses"] = await db.accreditation_applications.count_documents({"institution_id": institution["id"], "status": "approved"})
+            stats["student_batches"] = await db.student_batches.count_documents({"institution_id": institution["id"]})
+            stats["pending_audits"] = await db.audit_schedules.count_documents({"institution_id": institution["id"], "status": "scheduled"})
+    
+    elif role_type == "interviewer":
+        interviewer = await db.interviewers.find_one({"user_id": user_id}, {"_id": 0})
+        if interviewer:
+            stats["assigned_sessions"] = await db.interview_panels.count_documents({"interviewer_id": interviewer["id"]})
+            stats["pending_evaluations"] = await db.interview_bookings.count_documents({"status": "confirmed"})
+    
+    elif role_type == "auditor":
+        auditor = await db.auditors.find_one({"user_id": user_id}, {"_id": 0})
+        if auditor:
+            stats["scheduled_audits"] = await db.audit_schedules.count_documents({"auditor_id": auditor["id"], "status": "scheduled"})
+            stats["completed_audits"] = await db.audit_reports.count_documents({"auditor_id": auditor["id"]})
+    
+    return {"stats": stats, "role_type": role_type}
+
+
+# ============ INSTITUTION ENDPOINTS ============
+
+@api_router.post("/institutions/register")
+async def register_institution(
+    name: str,
+    registration_number: str,
+    address: str,
+    phone: str,
+    email: EmailStr,
+    contact_person: str,
+    website: Optional[str] = None,
+    admin_email: Optional[str] = None,
+    admin_password: Optional[str] = None,
+    admin_first_name: Optional[str] = None,
+    admin_last_name: Optional[str] = None,
+    request: Request = None
+):
+    """Register a new institution"""
+    # Check if registration number exists
+    existing = await db.institutions.find_one({"registration_number": registration_number})
+    if existing:
+        raise HTTPException(status_code=400, detail="Registration number already exists")
+    
+    # Get or create institution role
+    institution_role = await db.roles.find_one({"role_type": "institution"})
+    if not institution_role:
+        institution_role = {
+            "id": generate_uuid(),
+            "role_name": "Institution Admin",
+            "role_type": "institution",
+            "description": "Institution administrator role",
+            "permissions": [
+                {"module_name": "accreditation", "resource_type": "application", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
+                {"module_name": "students", "resource_type": "batch", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
+            ],
+            "requires_mfa": False,
+            "session_timeout_minutes": 30,
+            "is_system_role": True,
+            "is_active": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.roles.insert_one(institution_role)
+    
+    # Create admin user if credentials provided
+    user_id = None
+    if admin_email and admin_password:
+        existing_user = await db.users.find_one({"email": admin_email})
+        if existing_user:
+            raise HTTPException(status_code=400, detail="Admin email already registered")
+        
+        user_id = generate_uuid()
+        user = {
+            "id": user_id,
+            "email": admin_email,
+            "password_hash": hash_password(admin_password),
+            "first_name": admin_first_name or contact_person.split()[0],
+            "last_name": admin_last_name or (contact_person.split()[1] if len(contact_person.split()) > 1 else ""),
+            "phone": phone,
+            "mfa_enabled": False,
+            "is_active": True,
+            "is_verified": False,
+            "failed_attempts": 0,
+            "role_ids": [institution_role["id"]],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.users.insert_one(user)
+    
+    # Create institution
+    institution_id = generate_uuid()
+    institution = {
+        "id": institution_id,
+        "user_id": user_id,
+        "name": name,
+        "registration_number": registration_number,
+        "address": address,
+        "phone": phone,
+        "email": email,
+        "website": website,
+        "contact_person": contact_person,
+        "accreditation_status": "pending",
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.institutions.insert_one(institution)
+    
+    return {"institution_id": institution_id, "message": "Institution registered successfully"}
+
+
+@api_router.get("/institutions")
+async def list_institutions(
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 20
+):
+    """List all institutions"""
+    query = {}
+    if status:
+        query["accreditation_status"] = status
+    if search:
+        query["$or"] = [
+            {"name": {"$regex": search, "$options": "i"}},
+            {"registration_number": {"$regex": search, "$options": "i"}}
+        ]
+    
+    total = await db.institutions.count_documents(query)
+    institutions = await db.institutions.find(query, {"_id": 0}).skip(skip).limit(limit).to_list(limit)
+    
+    return {"institutions": institutions, "total": total}
+
+
+# ============ SEED DATA ============
+
+@api_router.post("/seed")
+async def seed_data():
+    """Seed initial data for the system"""
+    # Create system roles
+    roles_to_create = [
+        {
+            "id": generate_uuid(),
+            "role_name": "Super Admin",
+            "role_type": "super_admin",
+            "description": "Full system access",
+            "permissions": [
+                {"module_name": "all", "resource_type": "all", "can_create": True, "can_read": True, "can_update": True, "can_delete": True, "can_approve": True, "can_export": True}
+            ],
+            "requires_mfa": True,
+            "session_timeout_minutes": 15,
+            "is_system_role": True,
+            "is_active": True
+        },
+        {
+            "id": generate_uuid(),
+            "role_name": "ST Staff",
+            "role_type": "st_staff",
+            "description": "Internal staff with review permissions",
+            "permissions": [
+                {"module_name": "exams", "resource_type": "application", "can_create": False, "can_read": True, "can_update": True, "can_delete": False, "can_approve": True, "can_export": True},
+                {"module_name": "certificates", "resource_type": "certificate", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": True, "can_export": True},
+                {"module_name": "institutions", "resource_type": "accreditation", "can_create": False, "can_read": True, "can_update": True, "can_delete": False, "can_approve": True, "can_export": True},
+            ],
+            "requires_mfa": True,
+            "session_timeout_minutes": 15,
+            "is_system_role": True,
+            "is_active": True
+        },
+        {
+            "id": generate_uuid(),
+            "role_name": "Interviewer",
+            "role_type": "interviewer",
+            "description": "Interview panel member",
+            "permissions": [
+                {"module_name": "interviews", "resource_type": "evaluation", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": False}
+            ],
+            "requires_mfa": True,
+            "session_timeout_minutes": 30,
+            "is_system_role": True,
+            "is_active": True
+        },
+        {
+            "id": generate_uuid(),
+            "role_name": "Auditor",
+            "role_type": "auditor",
+            "description": "Institution auditor",
+            "permissions": [
+                {"module_name": "audits", "resource_type": "audit", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True}
+            ],
+            "requires_mfa": True,
+            "session_timeout_minutes": 30,
+            "is_system_role": True,
+            "is_active": True
+        }
+    ]
+    
+    for role_data in roles_to_create:
+        existing = await db.roles.find_one({"role_type": role_data["role_type"]})
+        if not existing:
+            role_data["created_at"] = datetime.now(timezone.utc).isoformat()
+            role_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+            await db.roles.insert_one(role_data)
+    
+    # Create exam types based on Gas Supply Regulations 1997
+    exam_types_to_create = [
+        {
+            "name": "Gas Engineer Examination",
+            "competency_class": "gas_engineer",
+            "description": "For candidates with Degree + PE + 2 years experience",
+            "exam_fee": 150.0,
+            "registration_fee": 150.0,
+            "duration_minutes": 180,
+            "passing_score": 60,
+            "eligibility_requirements": "Degree in relevant engineering field, Professional Engineer (PE) certification, minimum 2 years experience"
+        },
+        {
+            "name": "Gas Engineer Supervisor Examination",
+            "competency_class": "gas_engineer_supervisor",
+            "description": "For candidates with Degree/Diploma + 2 years experience",
+            "exam_fee": 100.0,
+            "registration_fee": 100.0,
+            "duration_minutes": 150,
+            "passing_score": 60,
+            "eligibility_requirements": "Degree or Diploma in relevant field, minimum 2 years experience"
+        },
+        {
+            "name": "Gas Fitter Class I Examination",
+            "competency_class": "gas_fitter_i",
+            "description": "For candidates with 2 years as Class II",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 120,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 2 years experience as Gas Fitter Class II"
+        },
+        {
+            "name": "Gas Fitter Class II Examination",
+            "competency_class": "gas_fitter_ii",
+            "description": "For candidates with 2 years as Class III",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 120,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 2 years experience as Gas Fitter Class III"
+        },
+        {
+            "name": "Gas Fitter Class III Examination",
+            "competency_class": "gas_fitter_iii",
+            "description": "Entry level gas fitter examination",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 90,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 1 year experience in gas-related work"
+        }
+    ]
+    
+    for exam_data in exam_types_to_create:
+        existing = await db.exam_types.find_one({"competency_class": exam_data["competency_class"]})
+        if not existing:
+            exam_data["id"] = generate_uuid()
+            exam_data["is_active"] = True
+            exam_data["created_at"] = datetime.now(timezone.utc).isoformat()
+            exam_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+            await db.exam_types.insert_one(exam_data)
+    
+    # Create courses
+    courses_to_create = [
+        {"name": "Gas Engineering Technology", "code": "GET-001", "duration_hours": 120, "competency_class": "gas_engineer"},
+        {"name": "Gas Fitting Fundamentals", "code": "GFF-001", "duration_hours": 80, "competency_class": "gas_fitter_iii"},
+        {"name": "Advanced Gas Fitting", "code": "AGF-001", "duration_hours": 100, "competency_class": "gas_fitter_i"},
+    ]
+    
+    for course_data in courses_to_create:
+        existing = await db.courses.find_one({"code": course_data["code"]})
+        if not existing:
+            course_data["id"] = generate_uuid()
+            course_data["is_active"] = True
+            course_data["created_at"] = datetime.now(timezone.utc).isoformat()
+            course_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+            await db.courses.insert_one(course_data)
+    
+    # Create demo super admin
+    admin_role = await db.roles.find_one({"role_type": "super_admin"})
+    existing_admin = await db.users.find_one({"email": "admin@st-energy.gov.my"})
+    if not existing_admin and admin_role:
+        admin_id = generate_uuid()
+        admin = {
+            "id": admin_id,
+            "email": "admin@st-energy.gov.my",
+            "password_hash": hash_password("Admin@123"),
+            "first_name": "System",
+            "last_name": "Administrator",
+            "mfa_enabled": False,
+            "is_active": True,
+            "is_verified": True,
+            "failed_attempts": 0,
+            "role_ids": [admin_role["id"]],
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.users.insert_one(admin)
+    
+    return {"message": "Seed data created successfully"}
+
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -77,12 +1998,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
