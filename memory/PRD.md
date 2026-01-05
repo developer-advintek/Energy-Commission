@@ -1,0 +1,152 @@
+# ST Energy Commission Exam & Certification System - PRD
+
+## Original Problem Statement
+Build a comprehensive examination and competency certification management system for Suruhanjaya Tenaga (Energy Commission Malaysia) managing:
+- Gas competency certification exams (Engineer, Supervisor, Fitter Classes I/II/III)
+- Institution accreditation and student batch management
+- Audit scheduling and enforcement
+- Digital certificates with QR code verification
+
+## Architecture
+- **Frontend**: React with Tailwind CSS, Shadcn UI components
+- **Backend**: FastAPI (Python)
+- **Database**: MongoDB
+- **Authentication**: JWT-based with MFA support
+- **QR Generation**: qrcode.js/pyqrcode
+
+## User Personas
+
+### 1. Super Admin
+- Full system access
+- User/role management
+- Analytics and audit logs
+- System configuration
+
+### 2. ST Staff
+- Application review and approval
+- Exam session management
+- Certificate issuance
+- Enforcement actions
+
+### 3. Candidate
+- Exam application
+- Session booking
+- Result viewing
+- Certificate download
+
+### 4. Institution Admin
+- Accreditation application
+- Student batch management
+- Audit coordination
+
+### 5. Interviewer
+- Interview session management
+- Candidate evaluation
+
+### 6. Auditor
+- Audit scheduling
+- Compliance checklists
+- CAR management
+
+## Core Requirements (Static)
+
+### Authentication & Security
+- JWT-based authentication
+- MFA mandatory for Admin/Staff/Auditor
+- Session timeout: 15min (staff), 30min (others)
+- Account lock after 5 failed attempts
+- Full audit logging
+
+### Exam Management
+- 5 Gas Competency Classes (Gas Supply Regulations 1997)
+- Written exam + Interview process
+- Auto-grading for written exams
+- Panel evaluation for interviews
+
+### Certificate System
+- Digital certificates with QR codes
+- Public verification portal (/verify/{cert_no})
+- 12-month validity
+- Renewal window: 2 months before expiry
+
+### Payment (MOCKED for MVP)
+- Mock payment with success simulation
+- Payment reference generation
+- Ready for real gateway integration
+
+### Notifications (MOCKED for MVP)
+- Stored in database
+- Ready for SendGrid/SMS integration
+
+## What's Been Implemented
+
+### 2025-01-05 - MVP Release
+- [x] User registration and authentication (JWT)
+- [x] Role-based access control with 6 roles
+- [x] Candidate dashboard with stats
+- [x] Exam type management (5 gas competency classes)
+- [x] Written exam application (multi-step wizard)
+- [x] Application review workflow for staff
+- [x] Mock payment processing
+- [x] Exam session creation and booking
+- [x] Certificate generation with QR codes
+- [x] Public certificate verification portal
+- [x] Notification system (in-app)
+- [x] Audit logging
+- [x] Professional government theme UI
+
+### API Endpoints Implemented
+- Auth: register, login, MFA setup/verify
+- Users: CRUD, role assignment
+- Roles: CRUD with permission matrix
+- Exam Types: list, create
+- Exam Sessions: list, create, book
+- Applications: create, list, review
+- Certificates: issue, verify
+- Notifications: list, mark read
+- Audit Logs: query
+- Dashboard Stats: role-based
+
+## Prioritized Backlog
+
+### P0 - Critical (Next Sprint)
+- [ ] Complete application detail view
+- [ ] Exam booking UI flow
+- [ ] Payment confirmation page
+- [ ] Result publishing workflow
+- [ ] Certificate PDF generation with QR
+
+### P1 - High Priority
+- [ ] Interview scheduling and booking
+- [ ] Interview evaluation forms
+- [ ] Institution registration and accreditation
+- [ ] Student batch upload (CSV)
+- [ ] Reschedule request flow
+
+### P2 - Medium Priority
+- [ ] Question bank management
+- [ ] Exam paper generation
+- [ ] Audit scheduling
+- [ ] CAR (Corrective Action Request) management
+- [ ] Enforcement actions and appeals
+
+### P3 - Nice to Have
+- [ ] Real payment gateway integration (Stripe/local)
+- [ ] Email/SMS notifications (SendGrid/Twilio)
+- [ ] Mobile attendance API
+- [ ] Advanced analytics dashboard
+- [ ] Export to CSV/PDF
+
+## Technical Debt
+- Add input validation for all forms
+- Implement file upload for documents
+- Add comprehensive error handling
+- Performance optimization for large datasets
+- Add pagination for list views
+
+## Next Actions
+1. Complete exam booking flow with session selection
+2. Implement payment confirmation page
+3. Add certificate PDF download functionality
+4. Build interview scheduling module
+5. Create institution accreditation workflow
