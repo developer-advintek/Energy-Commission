@@ -80,7 +80,7 @@ Build a comprehensive examination and competency certification management system
 
 ## What's Been Implemented
 
-### 2025-01-05 - MVP Release
+### 2026-01-05 - MVP Release
 - [x] User registration and authentication (JWT)
 - [x] Role-based access control with 6 roles
 - [x] Candidate dashboard with stats
@@ -94,6 +94,13 @@ Build a comprehensive examination and competency certification management system
 - [x] Notification system (in-app)
 - [x] Audit logging
 - [x] Professional government theme UI
+
+### 2026-01-05 - Bug Fixes (Session 2)
+- [x] **P0 FIXED: Session persistence** - JWT token now persists after page refresh and direct URL navigation
+- [x] **P0 FIXED: AuthContext refactored** - Uses useEffect on mount for proper auth initialization
+- [x] **P1 VERIFIED: Admin portal** - User Management, Role Management, Exam Types, Exam Sessions all functional
+- [x] **P1 VERIFIED: Role-based login** - Users with multiple roles see role selection screen after login
+- [x] **P1 VERIFIED: Candidate registration** - Form submission correctly redirects to candidate dashboard
 
 ### API Endpoints Implemented
 - Auth: register, login, MFA setup/verify
