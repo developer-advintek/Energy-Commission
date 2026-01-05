@@ -1078,6 +1078,242 @@ async def create_application(
     return {"id": application_id, "application_number": application["application_number"], "message": "Application submitted successfully"}
 
 
+# ============ DOCUMENT UPLOAD ============
+
+UPLOAD_DIR = ROOT_DIR / "uploads"
+UPLOAD_DIR.mkdir(exist_ok=True)
+ALLOWED_EXTENSIONS = {"pdf", "jpg", "jpeg", "png"}
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+
+
+def validate_file(file: UploadFile) -> bool:
+    """Validate file type and check extension"""
+    if not file.filename:
+        return False
+    ext = file.filename.rsplit(".", 1)[-1].lower()
+    return ext in ALLOWED_EXTENSIONS
+
+
+@api_router.post("/candidate/applications/{application_id}/documents")
+async def upload_document(
+    application_id: str,
+    document_type: str = Query(..., description="Type of document: degree, experience, certificate, other"),
+    file: UploadFile = File(...),
+    request: Request = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Upload a document for an application"""
+    user_id = current_user.get("sub")
+    
+    # Validate file
+    if not validate_file(file):
+        raise HTTPException(status_code=400, detail="Invalid file type. Allowed: PDF, JPG, PNG")
+    
+    # Check file size by reading content
+    content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="File size exceeds 5MB limit")
+    
+    # Get candidate and application
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Generate unique filename
+    ext = file.filename.rsplit(".", 1)[-1].lower()
+    doc_id = generate_uuid()
+    filename = f"{application_id}_{document_type}_{doc_id}.{ext}"
+    filepath = UPLOAD_DIR / filename
+    
+    # Save file
+    with open(filepath, "wb") as f:
+        f.write(content)
+    
+    # Create document record
+    document = {
+        "id": doc_id,
+        "application_id": application_id,
+        "document_type": document_type,
+        "original_filename": file.filename,
+        "stored_filename": filename,
+        "file_size": len(content),
+        "mime_type": file.content_type,
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "uploaded_by": user_id
+    }
+    
+    # Add document to application
+    await db.written_exam_applications.update_one(
+        {"id": application_id},
+        {
+            "$push": {"documents": document},
+            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+        }
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="UPLOAD",
+        module="documents",
+        entity_type="document",
+        entity_id=doc_id,
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Uploaded {document_type} document for application {application_id}"
+    )
+    
+    return {
+        "id": doc_id,
+        "filename": file.filename,
+        "document_type": document_type,
+        "message": "Document uploaded successfully"
+    }
+
+
+@api_router.get("/candidate/applications/{application_id}/documents")
+async def list_documents(
+    application_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """List all documents for an application"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0, "documents": 1}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    return {"documents": application.get("documents", [])}
+
+
+@api_router.get("/documents/{document_id}/download")
+async def download_document(
+    document_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Download a document"""
+    from fastapi.responses import FileResponse
+    
+    user_id = current_user.get("sub")
+    
+    # Find the document in any application
+    application = await db.written_exam_applications.find_one(
+        {"documents.id": document_id},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    # Check access - candidate or staff
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if candidate and application["candidate_id"] != candidate["id"]:
+        # Check if user is staff/admin
+        user_with_roles = await get_user_with_roles(user_id)
+        role_types = [r.get("role_type") for r in user_with_roles.get("roles", [])]
+        if "super_admin" not in role_types and "st_staff" not in role_types:
+            raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Find the document
+    doc = None
+    for d in application.get("documents", []):
+        if d["id"] == document_id:
+            doc = d
+            break
+    
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    filepath = UPLOAD_DIR / doc["stored_filename"]
+    if not filepath.exists():
+        raise HTTPException(status_code=404, detail="File not found on server")
+    
+    return FileResponse(
+        path=str(filepath),
+        filename=doc["original_filename"],
+        media_type=doc.get("mime_type", "application/octet-stream")
+    )
+
+
+@api_router.delete("/candidate/applications/{application_id}/documents/{document_id}")
+async def delete_document(
+    application_id: str,
+    document_id: str,
+    request: Request = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Delete a document from an application"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Check if application can be modified
+    if application["status"] not in ["draft", "submitted", "amendment_required"]:
+        raise HTTPException(status_code=400, detail="Cannot modify documents after application is approved")
+    
+    # Find and remove document
+    doc = None
+    for d in application.get("documents", []):
+        if d["id"] == document_id:
+            doc = d
+            break
+    
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    # Delete file
+    filepath = UPLOAD_DIR / doc["stored_filename"]
+    if filepath.exists():
+        filepath.unlink()
+    
+    # Remove from database
+    await db.written_exam_applications.update_one(
+        {"id": application_id},
+        {
+            "$pull": {"documents": {"id": document_id}},
+            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+        }
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="DELETE",
+        module="documents",
+        entity_type="document",
+        entity_id=document_id,
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Deleted document from application {application_id}"
+    )
+    
+    return {"message": "Document deleted successfully"}
+
+
 @api_router.get("/candidate/applications/{application_id}")
 async def get_application(application_id: str, current_user: Dict = Depends(get_current_user)):
     """Get application details"""
