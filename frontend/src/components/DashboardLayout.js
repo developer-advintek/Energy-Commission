@@ -72,14 +72,44 @@ const navItems = {
 };
 
 export const DashboardLayout = ({ children }) => {
-  const { user, logout, getUserRole } = useAuth();
+  const { user, logout, getUserRole, api } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [notificationCount] = useState(3);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const role = getUserRole();
   const items = navItems[role] || [];
+
+  // Fetch user-specific notifications
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const response = await api.get('/notifications?limit=5');
+      setNotifications(response.data.notifications || []);
+      setUnreadCount(response.data.unread_count || 0);
+    } catch (error) {
+      console.error('Failed to fetch notifications:', error);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    if (user) {
+      fetchNotifications();
+      // Refresh notifications every 30 seconds
+      const interval = setInterval(fetchNotifications, 30000);
+      return () => clearInterval(interval);
+    }
+  }, [user, fetchNotifications]);
+
+  const handleMarkAllRead = async () => {
+    try {
+      await api.put('/notifications/read-all');
+      fetchNotifications();
+    } catch (error) {
+      console.error('Failed to mark notifications as read:', error);
+    }
+  };
 
   const handleLogout = () => {
     logout();
