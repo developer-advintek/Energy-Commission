@@ -110,6 +110,17 @@ Build a comprehensive examination and competency certification management system
 - [x] **P0 IMPLEMENTED: Application summary download** - Complete application data export
 - [x] **P1 CREATED: ApplicationDetail page** - Full view with payment, documents, booking, timeline
 
+### 2026-01-05 - Phase 1 & 2 Security & RBAC (Session 4)
+- [x] **SECURITY: Removed demo credentials** - No admin/password visible on login page
+- [x] **SECURITY: Removed role listing** - System roles not exposed before authentication
+- [x] **AUTH: Role selection after login** - Users authenticate first, then select role if multiple
+- [x] **AUTH: Active role in JWT** - /auth/set-active-role embeds active_role in token
+- [x] **RBAC: Server-side enforcement** - require_role() dependency on all protected endpoints
+- [x] **RBAC: Admin endpoints** - Require active_role=super_admin
+- [x] **RBAC: Staff endpoints** - Require active_role in [super_admin, st_staff]
+- [x] **RBAC: Candidate isolation** - Cannot access any admin or staff endpoints (403)
+- [x] **AUDIT: Role selection logged** - action_type=ROLE_SELECT with session_id
+
 ### API Endpoints Implemented
 **Authentication:**
 - POST `/api/auth/register` - User registration
