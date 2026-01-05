@@ -1,0 +1,365 @@
+{
+  "test_run": {
+    "timestamp": "2026-01-05T04:44:47.738415",
+    "base_url": "https://certguardian-1.preview.emergentagent.com",
+    "total_tests": 20,
+    "passed_tests": 16,
+    "failed_tests": 4,
+    "success_rate": 80.0
+  },
+  "test_results": [
+    {
+      "test_name": "API Root",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:46.737487",
+      "response_data": {
+        "message": "ST Energy Commission API",
+        "status": "operational"
+      }
+    },
+    {
+      "test_name": "Health Check",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:46.779548",
+      "response_data": {
+        "status": "healthy",
+        "timestamp": "2026-01-05T04:44:46.776280+00:00"
+      }
+    },
+    {
+      "test_name": "Seed Initial Data",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:46.824241",
+      "response_data": {
+        "message": "Seed data created successfully"
+      }
+    },
+    {
+      "test_name": "List Exam Types",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:46.864614",
+      "response_data": {
+        "exam_types": [
+          {
+            "name": "Gas Engineer Examination",
+            "competency_class": "gas_engineer",
+            "description": "For candidates with Degree + PE + 2 years experience",
+            "exam_fee": 150.0,
+            "registration_fee": 150.0,
+            "duration_minutes": 180,
+            "passing_score": 60,
+            "eligibility_requirements": "Degree in relevant engineering field, Professional Engineer (PE) certification, minimum 2 years experience",
+            "id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.672168+00:00",
+            "updated_at": "2026-01-05T04:15:35.672182+00:00"
+          },
+          {
+            "name": "Gas Engineer Supervisor Examination",
+            "competency_class": "gas_engineer_supervisor",
+            "description": "For candidates with Degree/Diploma + 2 years experience",
+            "exam_fee": 100.0,
+            "registration_fee": 100.0,
+            "duration_minutes": 150,
+            "passing_score": 60,
+            "eligibility_requirements": "Degree or Diploma in relevant field, minimum 2 years experience",
+            "id": "e150a64d-0c17-4b98-8b72-7164df01c0e3",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.683867+00:00",
+            "updated_at": "2026-01-05T04:15:35.683879+00:00"
+          },
+          {
+            "name": "Gas Fitter Class I Examination",
+            "competency_class": "gas_fitter_i",
+            "description": "For candidates with 2 years as Class II",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 120,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 2 years experience as Gas Fitter Class II",
+            "id": "e9da2ca7-dc2e-461a-8763-8a36368e0007",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.687813+00:00",
+            "updated_at": "2026-01-05T04:15:35.687824+00:00"
+          },
+          {
+            "name": "Gas Fitter Class II Examination",
+            "competency_class": "gas_fitter_ii",
+            "description": "For candidates with 2 years as Class III",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 120,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 2 years experience as Gas Fitter Class III",
+            "id": "d0b63478-feb8-46c7-bde6-60b5c0a2580c",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.689090+00:00",
+            "updated_at": "2026-01-05T04:15:35.689098+00:00"
+          },
+          {
+            "name": "Gas Fitter Class III Examination",
+            "competency_class": "gas_fitter_iii",
+            "description": "Entry level gas fitter examination",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 90,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 1 year experience in gas-related work",
+            "id": "e68716af-98b2-43c0-870e-114282c6ed1f",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.690021+00:00",
+            "updated_at": "2026-01-05T04:15:35.690030+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Exam Types Count",
+      "success": true,
+      "details": "Found 5 exam types",
+      "timestamp": "2026-01-05T04:44:46.865232",
+      "response_data": null
+    },
+    {
+      "test_name": "Gas Competency Types",
+      "success": true,
+      "details": "Found 5 gas competency types",
+      "timestamp": "2026-01-05T04:44:46.865254",
+      "response_data": null
+    },
+    {
+      "test_name": "Verify Invalid Certificate",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:46.899777",
+      "response_data": {
+        "valid": false,
+        "message": "Certificate not found",
+        "certificate_number": "INVALID-CERT-123"
+      }
+    },
+    {
+      "test_name": "Invalid Certificate Response",
+      "success": true,
+      "details": "Correctly returned invalid status",
+      "timestamp": "2026-01-05T04:44:46.900542",
+      "response_data": null
+    },
+    {
+      "test_name": "List Exam Sessions",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:46.939482",
+      "response_data": {
+        "sessions": []
+      }
+    },
+    {
+      "test_name": "User Registration",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:47.199838",
+      "response_data": {
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkODZmZDcxMS05ZGM1LTQwOTItYWYwZi01OGQ4OTcyNzcxZmIiLCJlbWFpbCI6InRlc3QuY2FuZGlkYXRlLjIwMjYwMTA1MDQ0NDQ2QGV4YW1wbGUuY29tIiwicm9sZV9pZHMiOlsiMzYyZGY3NDUtNzg2Yy00Y2NmLTgwNjAtNzNkOTk0MDdhYWZmIl0sInBlcm1pc3Npb25zIjpbeyJtb2R1bGVfbmFtZSI6ImV4YW1zIiwicmVzb3VyY2VfdHlwZSI6ImFwcGxpY2F0aW9uIiwiY2FuX2NyZWF0ZSI6dHJ1ZSwiY2FuX3JlYWQiOnRydWUsImNhbl91cGRhdGUiOnRydWUsImNhbl9kZWxldGUiOmZhbHNlLCJjYW5fYXBwcm92ZSI6ZmFsc2UsImNhbl9leHBvcnQiOnRydWV9LHsibW9kdWxlX25hbWUiOiJjZXJ0aWZpY2F0ZXMiLCJyZXNvdXJjZV90eXBlIjoiY2VydGlmaWNhdGUiLCJjYW5fY3JlYXRlIjpmYWxzZSwiY2FuX3JlYWQiOnRydWUsImNhbl91cGRhdGUiOmZhbHNlLCJjYW5fZGVsZXRlIjpmYWxzZSwiY2FuX2FwcHJvdmUiOmZhbHNlLCJjYW5fZXhwb3J0Ijp0cnVlfSx7Im1vZHVsZV9uYW1lIjoicHJvZmlsZSIsInJlc291cmNlX3R5cGUiOiJ1c2VyIiwiY2FuX2NyZWF0ZSI6ZmFsc2UsImNhbl9yZWFkIjp0cnVlLCJjYW5fdXBkYXRlIjp0cnVlLCJjYW5fZGVsZXRlIjpmYWxzZSwiY2FuX2FwcHJvdmUiOmZhbHNlLCJjYW5fZXhwb3J0IjpmYWxzZX1dLCJleHAiOjE3Njc2NzQ2ODcsImlhdCI6MTc2NzU4ODI4N30.0zwD1w2G9WLEA-I0TndRFDl9OACTJ__63yGRexehyiY",
+        "token_type": "bearer",
+        "user": {
+          "id": "d86fd711-9dc5-4092-af0f-58d8972771fb",
+          "email": "test.candidate.20260105044446@example.com",
+          "first_name": "Test",
+          "last_name": "Candidate",
+          "phone": "+60123456789",
+          "is_active": true,
+          "is_verified": false,
+          "mfa_enabled": false,
+          "role_ids": [
+            "362df745-786c-4ccf-8060-73d99407aaff"
+          ],
+          "roles": [
+            {
+              "id": "362df745-786c-4ccf-8060-73d99407aaff",
+              "role_name": "Candidate",
+              "role_type": "candidate"
+            }
+          ]
+        },
+        "requires_mfa": false
+      }
+    },
+    {
+      "test_name": "Registration Token",
+      "success": true,
+      "details": "Received access token",
+      "timestamp": "2026-01-05T04:44:47.200626",
+      "response_data": null
+    },
+    {
+      "test_name": "Admin Login",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:47.470365",
+      "response_data": {
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MzAyOWNiMS0zNWFkLTQxZTctODM3NC0yM2VlMGQwMzlhOWYiLCJlbWFpbCI6ImFkbWluQHN0LWVuZXJneS5nb3YubXkiLCJyb2xlX2lkcyI6WyI4NTE4ZjVlMy02ZGQ2LTQxOWYtOGM1NC0yNWIzZjk4NThmYTIiXSwicGVybWlzc2lvbnMiOlt7Im1vZHVsZV9uYW1lIjoiYWxsIiwicmVzb3VyY2VfdHlwZSI6ImFsbCIsImNhbl9jcmVhdGUiOnRydWUsImNhbl9yZWFkIjp0cnVlLCJjYW5fdXBkYXRlIjp0cnVlLCJjYW5fZGVsZXRlIjp0cnVlLCJjYW5fYXBwcm92ZSI6dHJ1ZSwiY2FuX2V4cG9ydCI6dHJ1ZX1dLCJzZXNzaW9uX2lkIjoiZTRiYjAwMjktNWM1Ni00OGQ4LWI3ZTUtZGQ2ZWVlYzYyZDJlIiwiZXhwIjoxNzY3NTg5MTg3LCJpYXQiOjE3Njc1ODgyODd9.EvMylKyAkbK3ctMInMzb_W6AEjsyPfQS65uRPNZrEoI",
+        "token_type": "bearer",
+        "user": {
+          "id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+          "email": "admin@st-energy.gov.my",
+          "first_name": "System",
+          "last_name": "Administrator",
+          "phone": null,
+          "is_active": true,
+          "is_verified": true,
+          "mfa_enabled": false,
+          "role_ids": [
+            "8518f5e3-6dd6-419f-8c54-25b3f9858fa2"
+          ],
+          "roles": [
+            {
+              "id": "8518f5e3-6dd6-419f-8c54-25b3f9858fa2",
+              "role_name": "Super Admin",
+              "role_type": "super_admin"
+            }
+          ]
+        },
+        "requires_mfa": false
+      }
+    },
+    {
+      "test_name": "Admin Role Check",
+      "success": true,
+      "details": "User has admin privileges",
+      "timestamp": "2026-01-05T04:44:47.471008",
+      "response_data": null
+    },
+    {
+      "test_name": "Get User Profile",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:47.507707",
+      "response_data": {
+        "id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+        "email": "admin@st-energy.gov.my",
+        "first_name": "System",
+        "last_name": "Administrator",
+        "mfa_enabled": false,
+        "is_active": true,
+        "is_verified": true,
+        "failed_attempts": 0,
+        "role_ids": [
+          "8518f5e3-6dd6-419f-8c54-25b3f9858fa2"
+        ],
+        "created_at": "2026-01-05T04:15:36.355923+00:00",
+        "updated_at": "2026-01-05T04:15:36.355939+00:00",
+        "last_login": "2026-01-05T04:44:47.463709+00:00",
+        "locked_until": null,
+        "roles": [
+          {
+            "id": "8518f5e3-6dd6-419f-8c54-25b3f9858fa2",
+            "role_name": "Super Admin",
+            "role_type": "super_admin",
+            "description": "Full system access",
+            "permissions": [
+              {
+                "module_name": "all",
+                "resource_type": "all",
+                "can_create": true,
+                "can_read": true,
+                "can_update": true,
+                "can_delete": true,
+                "can_approve": true,
+                "can_export": true
+              }
+            ],
+            "requires_mfa": true,
+            "session_timeout_minutes": 15,
+            "is_system_role": true,
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.644447+00:00",
+            "updated_at": "2026-01-05T04:15:35.644463+00:00"
+          }
+        ],
+        "permissions": [
+          {
+            "module_name": "all",
+            "resource_type": "all",
+            "can_create": true,
+            "can_read": true,
+            "can_update": true,
+            "can_delete": true,
+            "can_approve": true,
+            "can_export": true
+          }
+        ],
+        "requires_mfa": true,
+        "session_timeout": 15
+      }
+    },
+    {
+      "test_name": "Dashboard Stats",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:47.549457",
+      "response_data": {
+        "stats": {
+          "pending_applications": 1,
+          "total_candidates": 8,
+          "total_institutions": 0,
+          "active_certificates": 0,
+          "upcoming_sessions": 0,
+          "pending_audits": 0
+        },
+        "role_type": "super_admin"
+      }
+    },
+    {
+      "test_name": "List Notifications",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-05T04:44:47.588636",
+      "response_data": {
+        "notifications": [],
+        "total": 0,
+        "unread_count": 0
+      }
+    },
+    {
+      "test_name": "List Candidate Applications",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Candidate profile not found\"}",
+      "timestamp": "2026-01-05T04:44:47.627438",
+      "response_data": {
+        "detail": "Candidate profile not found"
+      }
+    },
+    {
+      "test_name": "List Candidate Bookings",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Candidate profile not found\"}",
+      "timestamp": "2026-01-05T04:44:47.665802",
+      "response_data": {
+        "detail": "Candidate profile not found"
+      }
+    },
+    {
+      "test_name": "List Candidate Certificates",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Candidate profile not found\"}",
+      "timestamp": "2026-01-05T04:44:47.700784",
+      "response_data": {
+        "detail": "Candidate profile not found"
+      }
+    },
+    {
+      "test_name": "List Candidate Results",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Candidate profile not found\"}",
+      "timestamp": "2026-01-05T04:44:47.737554",
+      "response_data": {
+        "detail": "Candidate profile not found"
+      }
+    }
+  ]
+}
