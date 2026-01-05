@@ -922,7 +922,7 @@ class ExamTypeCreate(BaseModel):
 async def create_exam_type(
     exam_data: ExamTypeCreate,
     request: Request = None,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
 ):
     """Create a new exam type"""
     fees = get_exam_fee(exam_data.competency_class.value)
