@@ -1431,7 +1431,7 @@ async def list_pending_applications(
     status: Optional[str] = None,
     skip: int = 0,
     limit: int = 20,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
 ):
     """List applications for staff review"""
     query = {}
@@ -1467,7 +1467,7 @@ async def review_application(
     application_id: str,
     review_data: ReviewApplicationData,
     request: Request = None,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
 ):
     """Review and update application status"""
     status = review_data.status
