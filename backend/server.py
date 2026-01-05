@@ -2090,7 +2090,7 @@ async def list_audit_logs(
     to_date: Optional[str] = None,
     skip: int = 0,
     limit: int = 50,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin']))
 ):
     """List audit logs (admin only)"""
     query = {}
