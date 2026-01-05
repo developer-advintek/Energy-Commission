@@ -111,16 +111,29 @@ Build a comprehensive examination and competency certification management system
 - [x] **P1 CREATED: ApplicationDetail page** - Full view with payment, documents, booking, timeline
 
 ### API Endpoints Implemented
-- Auth: register, login, MFA setup/verify
-- Users: CRUD, role assignment
-- Roles: CRUD with permission matrix
-- Exam Types: list, create
-- Exam Sessions: list, create, book
-- Applications: create, list, review
-- Certificates: issue, verify
-- Notifications: list, mark read
-- Audit Logs: query
-- Dashboard Stats: role-based
+**Authentication:**
+- POST `/api/auth/register` - User registration
+- POST `/api/auth/login` - User login
+- GET `/api/auth/me` - Get current user
+
+**Notifications:**
+- GET `/api/notifications` - User-specific notifications
+- PUT `/api/notifications/read-all` - Mark all as read
+
+**Candidate:**
+- POST `/api/candidate/applications` - Create application
+- GET `/api/candidate/applications` - List applications
+- GET `/api/candidate/applications/{id}` - Get application details
+- POST `/api/candidate/applications/{id}/documents` - Upload document
+- GET `/api/candidate/applications/{id}/documents` - List documents
+- DELETE `/api/candidate/applications/{id}/documents/{doc_id}` - Delete document
+- POST `/api/candidate/applications/{id}/pay` - Process mock payment
+- GET `/api/candidate/applications/{id}/payment-slip` - Get payment slip data
+- GET `/api/candidate/applications/{id}/summary` - Get application summary
+- POST `/api/candidate/applications/{id}/book` - Book exam session
+- GET `/api/documents/{id}/download` - Download document file
+
+**Admin:**
 
 ## Prioritized Backlog
 
