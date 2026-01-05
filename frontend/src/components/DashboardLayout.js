@@ -135,34 +135,55 @@ export const DashboardLayout = ({ children }) => {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Notifications */}
+            {/* Notifications - User Specific */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="relative" data-testid="notifications-btn">
                   <Bell size={20} />
-                  {notificationCount > 0 && (
+                  {unreadCount > 0 && (
                     <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
-                      {notificationCount}
+                      {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">
-                <div className="p-3 border-b">
+                <div className="p-3 border-b flex justify-between items-center">
                   <p className="font-semibold">Notifications</p>
+                  {unreadCount > 0 && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="text-xs text-primary-900"
+                      onClick={handleMarkAllRead}
+                    >
+                      <CheckCheck size={14} className="mr-1" />
+                      Mark all read
+                    </Button>
+                  )}
                 </div>
                 <div className="max-h-64 overflow-y-auto">
-                  <DropdownMenuItem className="flex flex-col items-start gap-1 p-3">
-                    <p className="text-sm">Your application has been approved</p>
-                    <p className="text-xs text-neutral-500">2 hours ago</p>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="flex flex-col items-start gap-1 p-3">
-                    <p className="text-sm">Exam session booking confirmed</p>
-                    <p className="text-xs text-neutral-500">1 day ago</p>
-                  </DropdownMenuItem>
+                  {notifications.length === 0 ? (
+                    <div className="p-4 text-center text-neutral-500 text-sm">
+                      No notifications yet
+                    </div>
+                  ) : (
+                    notifications.map((notif) => (
+                      <DropdownMenuItem 
+                        key={notif.id} 
+                        className={`flex flex-col items-start gap-1 p-3 cursor-pointer ${!notif.is_read ? 'bg-primary-50' : ''}`}
+                      >
+                        <p className={`text-sm ${!notif.is_read ? 'font-semibold' : ''}`}>{notif.subject}</p>
+                        <p className="text-xs text-neutral-600 line-clamp-2">{notif.message}</p>
+                        <p className="text-xs text-neutral-400">
+                          {notif.sent_at ? formatDistanceToNow(new Date(notif.sent_at), { addSuffix: true }) : ''}
+                        </p>
+                      </DropdownMenuItem>
+                    ))
+                  )}
                 </div>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="justify-center text-primary-900">
+                <DropdownMenuItem className="justify-center text-primary-900" onClick={() => navigate('/notifications')}>
                   View all notifications
                 </DropdownMenuItem>
               </DropdownMenuContent>
