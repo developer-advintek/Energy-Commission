@@ -130,6 +130,9 @@ Build a comprehensive examination and competency certification management system
 - [ ] Result publishing workflow
 
 ### P2 - Medium Priority
+- [ ] Institution registration and accreditation
+- [ ] Student batch upload (CSV)
+- [ ] Reschedule request flow
 - [ ] Question bank management
 - [ ] Exam paper generation
 - [ ] Audit scheduling
