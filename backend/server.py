@@ -667,7 +667,7 @@ class AdminUserCreate(BaseModel):
 async def create_user(
     user_data: AdminUserCreate,
     request: Request,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin']))
 ):
     """Create a new user with specific role (admin only)"""
     role_type = user_data.role_type
