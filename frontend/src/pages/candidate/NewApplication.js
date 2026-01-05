@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardLayout } from '../../components/DashboardLayout';
@@ -9,20 +9,37 @@ import { Label } from '../../components/ui/label';
 import { Textarea } from '../../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Alert, AlertDescription } from '../../components/ui/alert';
+import { Progress } from '../../components/ui/progress';
 import { 
   FileText, ArrowLeft, ArrowRight, CheckCircle, Upload, 
-  User, Building2, Briefcase, AlertCircle
+  User, Building2, Briefcase, AlertCircle, File, X, Loader2
 } from 'lucide-react';
 import { toast } from 'sonner';
+
+const DOCUMENT_TYPES = [
+  { value: 'degree', label: 'Degree / Diploma Certificate', required: true },
+  { value: 'experience', label: 'Experience Letter', required: true },
+  { value: 'certificate', label: 'Previous Competency Certificate', required: false },
+  { value: 'ic', label: 'IC / Passport Copy', required: true },
+  { value: 'other', label: 'Other Supporting Document', required: false },
+];
 
 const NewApplication = () => {
   const { api } = useAuth();
   const navigate = useNavigate();
+  const fileInputRef = useRef(null);
   
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [examTypes, setExamTypes] = useState([]);
   const [error, setError] = useState('');
+  const [applicationId, setApplicationId] = useState(null);
+  
+  // Document upload state
+  const [documents, setDocuments] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [selectedDocType, setSelectedDocType] = useState('degree');
   
   const [formData, setFormData] = useState({
     exam_type_id: '',
@@ -106,8 +123,105 @@ const NewApplication = () => {
         return formData.employer_details.company_name;
       case 4:
         return formData.experience_details[0].employer && formData.experience_details[0].position;
+      case 5:
+        // Check required documents
+        const requiredDocs = DOCUMENT_TYPES.filter(d => d.required).map(d => d.value);
+        const uploadedTypes = documents.map(d => d.document_type);
+        return requiredDocs.every(type => uploadedTypes.includes(type));
       default:
         return true;
+    }
+  };
+
+  // Handle file upload
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    
+    // Validate file type
+    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error('Invalid file type. Only PDF, JPG, and PNG are allowed.');
+      return;
+    }
+    
+    // Validate file size (5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('File size exceeds 5MB limit.');
+      return;
+    }
+    
+    // If no application ID yet, create the application first
+    let appId = applicationId;
+    if (!appId) {
+      try {
+        setLoading(true);
+        const response = await api.post('/candidate/applications', {
+          exam_type_id: formData.exam_type_id,
+          applicant_details: formData.applicant_details,
+          employer_details: formData.employer_details,
+          experience_details: formData.experience_details,
+        });
+        appId = response.data.id;
+        setApplicationId(appId);
+        toast.success('Application saved as draft');
+      } catch (err) {
+        toast.error('Failed to save application. Please try again.');
+        setLoading(false);
+        return;
+      } finally {
+        setLoading(false);
+      }
+    }
+    
+    // Upload document
+    setUploading(true);
+    setUploadProgress(0);
+    
+    const formDataUpload = new FormData();
+    formDataUpload.append('file', file);
+    
+    try {
+      const response = await api.post(
+        `/candidate/applications/${appId}/documents?document_type=${selectedDocType}`,
+        formDataUpload,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          onUploadProgress: (progressEvent) => {
+            const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+            setUploadProgress(progress);
+          }
+        }
+      );
+      
+      setDocuments(prev => [...prev, {
+        id: response.data.id,
+        document_type: selectedDocType,
+        filename: file.name,
+        size: file.size
+      }]);
+      
+      toast.success('Document uploaded successfully');
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to upload document');
+    } finally {
+      setUploading(false);
+      setUploadProgress(0);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const handleRemoveDocument = async (docId) => {
+    if (!applicationId) return;
+    
+    try {
+      await api.delete(`/candidate/applications/${applicationId}/documents/${docId}`);
+      setDocuments(prev => prev.filter(d => d.id !== docId));
+      toast.success('Document removed');
+    } catch (err) {
+      toast.error('Failed to remove document');
     }
   };
 
@@ -116,6 +230,14 @@ const NewApplication = () => {
     setLoading(true);
 
     try {
+      // If application already created (during document upload), just navigate
+      if (applicationId) {
+        toast.success('Application submitted successfully!');
+        navigate(`/candidate/applications`);
+        return;
+      }
+      
+      // Create new application
       const response = await api.post('/candidate/applications', {
         exam_type_id: formData.exam_type_id,
         applicant_details: formData.applicant_details,
@@ -124,7 +246,7 @@ const NewApplication = () => {
       });
       
       toast.success('Application submitted successfully!');
-      navigate(`/candidate/applications/${response.data.id}`);
+      navigate(`/candidate/applications`);
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to submit application');
       toast.error('Failed to submit application');
@@ -140,8 +262,11 @@ const NewApplication = () => {
     { num: 2, title: 'Personal Details', icon: User },
     { num: 3, title: 'Employer', icon: Building2 },
     { num: 4, title: 'Experience', icon: Briefcase },
-    { num: 5, title: 'Review', icon: CheckCircle },
+    { num: 5, title: 'Documents', icon: Upload },
+    { num: 6, title: 'Review', icon: CheckCircle },
   ];
+
+  const getDocTypeLabel = (type) => DOCUMENT_TYPES.find(d => d.value === type)?.label || type;
 
   return (
     <DashboardLayout>
@@ -240,7 +365,7 @@ const NewApplication = () => {
 
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="md:col-span-2">
-                    <Label htmlFor="full_name">Full Name (as per IC/Passport)</Label>
+                    <Label htmlFor="full_name">Full Name (as per IC/Passport) *</Label>
                     <Input
                       id="full_name"
                       value={formData.applicant_details.full_name}
@@ -250,7 +375,7 @@ const NewApplication = () => {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="ic_passport">IC / Passport Number</Label>
+                    <Label htmlFor="ic_passport">IC / Passport Number *</Label>
                     <Input
                       id="ic_passport"
                       value={formData.applicant_details.ic_passport}
@@ -306,7 +431,7 @@ const NewApplication = () => {
                     />
                   </div>
                   <div>
-                    <Label htmlFor="email">Email Address</Label>
+                    <Label htmlFor="email">Email Address *</Label>
                     <Input
                       id="email"
                       type="email"
@@ -341,7 +466,7 @@ const NewApplication = () => {
 
                 <div className="space-y-4">
                   <div>
-                    <Label htmlFor="company_name">Company Name</Label>
+                    <Label htmlFor="company_name">Company Name *</Label>
                     <Input
                       id="company_name"
                       value={formData.employer_details.company_name}
@@ -390,7 +515,7 @@ const NewApplication = () => {
                     </div>
                     <div className="grid md:grid-cols-2 gap-4">
                       <div>
-                        <Label>Employer</Label>
+                        <Label>Employer *</Label>
                         <Input
                           value={exp.employer}
                           onChange={(e) => handleExperienceChange(index, 'employer', e.target.value)}
@@ -399,7 +524,7 @@ const NewApplication = () => {
                         />
                       </div>
                       <div>
-                        <Label>Position</Label>
+                        <Label>Position *</Label>
                         <Input
                           value={exp.position}
                           onChange={(e) => handleExperienceChange(index, 'position', e.target.value)}
@@ -445,8 +570,108 @@ const NewApplication = () => {
               </div>
             )}
 
-            {/* Step 5: Review */}
+            {/* Step 5: Document Upload */}
             {step === 5 && (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold">Upload Documents</Label>
+                  <p className="text-sm text-neutral-500 mb-4">
+                    Upload required documents (PDF, JPG, PNG - Max 5MB each)
+                  </p>
+                </div>
+
+                {/* Required Documents List */}
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                  <p className="text-sm font-semibold text-yellow-800 mb-2">Required Documents:</p>
+                  <ul className="text-sm text-yellow-700 space-y-1">
+                    {DOCUMENT_TYPES.filter(d => d.required).map(doc => {
+                      const uploaded = documents.some(d => d.document_type === doc.value);
+                      return (
+                        <li key={doc.value} className="flex items-center gap-2">
+                          {uploaded ? (
+                            <CheckCircle className="h-4 w-4 text-green-600" />
+                          ) : (
+                            <AlertCircle className="h-4 w-4 text-yellow-600" />
+                          )}
+                          {doc.label}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+
+                {/* Upload Form */}
+                <div className="border rounded-lg p-4 space-y-4">
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <Label>Document Type</Label>
+                      <Select value={selectedDocType} onValueChange={setSelectedDocType}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {DOCUMENT_TYPES.map(doc => (
+                            <SelectItem key={doc.value} value={doc.value}>
+                              {doc.label} {doc.required && '*'}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Select File</Label>
+                      <Input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        onChange={handleFileUpload}
+                        disabled={uploading}
+                        data-testid="file-input"
+                      />
+                    </div>
+                  </div>
+                  
+                  {uploading && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-sm text-neutral-600">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Uploading... {uploadProgress}%
+                      </div>
+                      <Progress value={uploadProgress} className="h-2" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Uploaded Documents */}
+                {documents.length > 0 && (
+                  <div className="space-y-2">
+                    <Label>Uploaded Documents ({documents.length})</Label>
+                    {documents.map((doc) => (
+                      <div key={doc.id} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <File className="h-5 w-5 text-primary-900" />
+                          <div>
+                            <p className="text-sm font-medium">{doc.filename}</p>
+                            <p className="text-xs text-neutral-500">{getDocTypeLabel(doc.document_type)}</p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleRemoveDocument(doc.id)}
+                          className="text-red-600 hover:text-red-700"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Step 6: Review */}
+            {step === 6 && (
               <div className="space-y-6">
                 <div>
                   <Label className="text-base font-semibold">Review Your Application</Label>
@@ -495,6 +720,21 @@ const NewApplication = () => {
                       </div>
                     ))}
                   </div>
+
+                  {/* Documents */}
+                  <div className="p-4 border rounded-lg">
+                    <p className="text-sm font-semibold mb-2">Documents ({documents.length})</p>
+                    {documents.length === 0 ? (
+                      <p className="text-sm text-neutral-500">No documents uploaded</p>
+                    ) : (
+                      documents.map((doc, i) => (
+                        <div key={i} className="text-sm flex items-center gap-2 mb-1">
+                          <CheckCircle className="h-4 w-4 text-green-600" />
+                          <span>{getDocTypeLabel(doc.document_type)}</span>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
 
                 <Alert>
@@ -517,7 +757,7 @@ const NewApplication = () => {
                 Previous
               </Button>
 
-              {step < 5 ? (
+              {step < 6 ? (
                 <Button
                   onClick={() => setStep(s => s + 1)}
                   disabled={!validateStep(step)}
