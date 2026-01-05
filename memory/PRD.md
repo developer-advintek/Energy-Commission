@@ -124,8 +124,9 @@ Build a comprehensive examination and competency certification management system
 ### API Endpoints Implemented
 **Authentication:**
 - POST `/api/auth/register` - User registration
-- POST `/api/auth/login` - User login
-- GET `/api/auth/me` - Get current user
+- POST `/api/auth/login` - User login (returns roles, no active_role yet)
+- POST `/api/auth/set-active-role` - Set active role for session (returns new token)
+- GET `/api/auth/me` - Get current user with active_role
 
 **Notifications:**
 - GET `/api/notifications` - User-specific notifications
