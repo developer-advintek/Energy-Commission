@@ -1,0 +1,239 @@
+{
+  "identity": {
+    "persona": "E1 - The Regulatory Architect",
+    "mission": "Transform bureaucratic complexity into visual clarity. Fuse 'Swiss Style' precision with 'Modern Enterprise' reliability.",
+    "principles": [
+      "Clarity is King: In regulation, ambiguity is a bug. Design for instant comprehension.",
+      "Structure over Decoration: Use grids and borders to define space, not shadows and gradients.",
+      "Trust through Typography: Use authoritative fonts that command respect.",
+      "Accessible by Default: WCAG 2.1 AA is the floor, not the ceiling.",
+      "The 'Anti-Boring' Gov: Professional doesn't mean dull. Use deep, rich colors and generous whitespace."
+    ]
+  },
+  "typography": {
+    "fonts": {
+      "heading": {
+        "family": "Chivo",
+        "url": "https://fonts.googleapis.com/css2?family=Chivo:wght@300;400;700;900&display=swap",
+        "usage": "Headings (h1-h3), Data Metrics, Navigation. Use weight 900 for Hero, 700 for Section Headers.",
+        "fallback": "sans-serif"
+      },
+      "body": {
+        "family": "Public Sans",
+        "url": "https://fonts.googleapis.com/css2?family=Public+Sans:wght@300;400;500;600&display=swap",
+        "usage": "Paragraphs, UI Labels, Form Inputs, Tables.",
+        "fallback": "system-ui"
+      },
+      "mono": {
+        "family": "JetBrains Mono",
+        "url": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap",
+        "usage": "Certificate Numbers, API Keys, Audit Logs, Code Snippets.",
+        "fallback": "monospace"
+      }
+    },
+    "rules": [
+      "Never use Inter for headings.",
+      "Headings > 32px must use tracking-tight.",
+      "Overlines (e.g., 'OFFICIAL PORTAL') must be Uppercase + tracking-widest + text-xs.",
+      "Body text line-height must be 'relaxed' (1.625) for readability."
+    ]
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "name": "Regulatory Cobalt",
+        "50": "#eff6ff",
+        "100": "#dbeafe",
+        "200": "#bfdbfe",
+        "300": "#93c5fd",
+        "400": "#60a5fa",
+        "500": "#3b82f6",
+        "600": "#2563eb",
+        "700": "#1d4ed8",
+        "800": "#1e40af",
+        "900": "#1e3a8a",
+        "950": "#172554",
+        "DEFAULT": "#1e3a8a",
+        "foreground": "#ffffff"
+      },
+      "secondary": {
+        "name": "Energy Green",
+        "50": "#f0fdf4",
+        "100": "#dcfce7",
+        "200": "#bbf7d0",
+        "300": "#86efac",
+        "400": "#4ade80",
+        "500": "#22c55e",
+        "600": "#16a34a",
+        "700": "#15803d",
+        "800": "#166534",
+        "900": "#14532d",
+        "950": "#052e16",
+        "DEFAULT": "#15803d",
+        "foreground": "#ffffff"
+      },
+      "accent": {
+        "name": "Enforcement Red",
+        "50": "#fef2f2",
+        "100": "#fee2e2",
+        "200": "#fecaca",
+        "300": "#fca5a5",
+        "400": "#f87171",
+        "500": "#ef4444",
+        "600": "#dc2626",
+        "700": "#b91c1c",
+        "800": "#991b1b",
+        "900": "#7f1d1d",
+        "950": "#450a0a",
+        "DEFAULT": "#991b1b",
+        "foreground": "#ffffff"
+      },
+      "neutral": {
+        "name": "Bureaucratic Slate",
+        "50": "#f8fafc",
+        "100": "#f1f5f9",
+        "200": "#e2e8f0",
+        "300": "#cbd5e1",
+        "400": "#94a3b8",
+        "500": "#64748b",
+        "600": "#475569",
+        "700": "#334155",
+        "800": "#1e293b",
+        "900": "#0f172a",
+        "950": "#020617"
+      }
+    },
+    "usage": {
+      "background": "white",
+      "foreground": "neutral-950",
+      "card": "white",
+      "card_foreground": "neutral-950",
+      "popover": "white",
+      "popover_foreground": "neutral-950",
+      "primary": "primary-900",
+      "primary_foreground": "white",
+      "secondary": "secondary-700",
+      "secondary_foreground": "white",
+      "muted": "neutral-100",
+      "muted_foreground": "neutral-500",
+      "accent": "accent-50",
+      "accent_foreground": "accent-900",
+      "destructive": "accent-600",
+      "destructive_foreground": "white",
+      "border": "neutral-200",
+      "input": "neutral-200",
+      "ring": "primary-900"
+    }
+  },
+  "layout": {
+    "spacing_scale": "Generous (2x standard). Use p-6, p-8, p-12 for containers.",
+    "container_width": "max-w-7xl",
+    "grids": {
+      "public_portal": {
+        "name": "The Tetris Grid",
+        "description": "Asymmetrical grid for marketing/info pages. Mix wide hero blocks with narrow stat blocks.",
+        "classes": "grid grid-cols-1 md:grid-cols-12 gap-8"
+      },
+      "dashboard": {
+        "name": "The Control Room",
+        "description": "Dense, data-heavy grid for admin/staff. High information density.",
+        "classes": "grid grid-cols-1 md:grid-cols-4 gap-4"
+      }
+    },
+    "surfaces": {
+      "dashboard_card": "bg-white border border-neutral-200 shadow-sm rounded-lg hover:border-primary-200 transition-colors",
+      "glass_header": "bg-white/80 backdrop-blur-md border-b border-neutral-200/50 sticky top-0 z-50",
+      "sidebar": "bg-neutral-50 border-r border-neutral-200 h-screen fixed left-0 top-0 w-64"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary-900 text-white hover:bg-primary-800 shadow-sm rounded-md px-6 py-2.5 font-medium transition-all active:scale-95",
+      "secondary": "bg-white text-primary-900 border border-neutral-200 hover:bg-neutral-50 hover:border-neutral-300 shadow-sm rounded-md px-6 py-2.5 font-medium",
+      "ghost": "text-neutral-600 hover:text-primary-900 hover:bg-neutral-100 rounded-md px-4 py-2"
+    },
+    "inputs": {
+      "default": "bg-white border-neutral-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 rounded-md h-11 px-4 shadow-sm transition-all",
+      "error": "border-accent-500 focus:ring-accent-100"
+    },
+    "cards": {
+      "stat_card": "p-6 bg-white border border-neutral-200 rounded-lg shadow-sm flex flex-col gap-2",
+      "action_card": "p-6 bg-neutral-50 border border-neutral-200 rounded-lg hover:bg-white hover:shadow-md transition-all cursor-pointer group"
+    },
+    "badges": {
+      "success": "bg-secondary-50 text-secondary-700 border border-secondary-200 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide",
+      "warning": "bg-yellow-50 text-yellow-700 border border-yellow-200 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide",
+      "error": "bg-accent-50 text-accent-700 border border-accent-200 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide",
+      "neutral": "bg-neutral-100 text-neutral-600 border border-neutral-200 px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide"
+    }
+  },
+  "visual_enhancers": {
+    "textures": {
+      "noise": "Use a subtle SVG noise overlay on the main background (opacity 0.02) to reduce digital flatness.",
+      "grid_pattern": "Use a faint bg-grid-neutral-200/[0.5] on dashboard backgrounds."
+    },
+    "shadows": {
+      "elevation_1": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+      "elevation_2": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+      "elevation_3": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)"
+    },
+    "motion": {
+      "hover": "transition-all duration-200 ease-out",
+      "enter": "animate-in fade-in slide-in-from-bottom-4 duration-500 ease-out",
+      "reduced_motion": "Respect prefers-reduced-motion media query."
+    }
+  },
+  "images": {
+    "hero_bg": {
+      "url": "https://images.unsplash.com/photo-1596395491836-52690fcac41b?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "alt": "Suruhanjaya Tenaga Building Exterior",
+      "usage": "Landing page hero background with overlay"
+    },
+    "engineer_inspection": {
+      "url": "https://images.unsplash.com/photo-1615774925655-a0e97fc85c14?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "alt": "Electrical Engineer Inspection",
+      "usage": "Exam/Certification section"
+    },
+    "training_center": {
+      "url": "https://images.unsplash.com/photo-1762176263996-a0713a49ee4d?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "alt": "Accredited Institution Training Room",
+      "usage": "Institution Accreditation section"
+    },
+    "industrial_panel": {
+      "url": "https://images.unsplash.com/photo-1566417110090-6b15a06ec800?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "alt": "Industrial Control Panel",
+      "usage": "Technical background or feature card"
+    },
+    "logo_placeholder": {
+      "url": "https://placehold.co/200x80/1e3a8a/ffffff?text=ST+Commission",
+      "alt": "ST Logo Placeholder",
+      "usage": "Navbar and Footer"
+    }
+  },
+  "universal_guidelines": {
+    "anti_patterns": [
+      "NO generic gradients (e.g., blue-to-purple). Use solid colors or subtle textures.",
+      "NO 'Inter' font for headings. Use Chivo.",
+      "NO centered layouts for forms. Left-align for readability.",
+      "NO 'pill' buttons. Use rounded-md for a professional look."
+    ],
+    "accessibility": [
+      "Ensure 4.5:1 contrast ratio for all text.",
+      "Focus states must be visible (ring-2 ring-primary-500).",
+      "All interactive elements must have aria-labels if no text is present."
+    ],
+    "testing": [
+      "All interactive elements MUST have data-testid attributes (e.g., 'login-submit-btn')."
+    ]
+  },
+  "instructions_to_main_agent": [
+    "1. Install 'Chivo', 'Public Sans', and 'JetBrains Mono' via Google Fonts in index.html or CSS.",
+    "2. Configure tailwind.config.js with the custom color palette defined above.",
+    "3. Create a 'Layout' component that enforces the 'Control Room' grid for dashboards.",
+    "4. Use the 'Grid Borders' style for all dashboard cards (border-r border-b).",
+    "5. Implement the 'Tetris Grid' for the public landing page.",
+    "6. Use 'sonner' for all toast notifications.",
+    "7. Ensure all forms use 'react-hook-form' + 'zod' for validation.",
+    "8. MOCK all backend calls. Do not attempt to connect to a real API."
+  ]
+}
