@@ -1837,7 +1837,7 @@ async def publish_result(
     booking_id: str,
     score: float,
     request: Request,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
 ):
     """Publish exam result (staff only)"""
     booking = await db.exam_bookings.find_one({"id": booking_id}, {"_id": 0})
