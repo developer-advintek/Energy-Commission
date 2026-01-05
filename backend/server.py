@@ -518,6 +518,82 @@ async def enable_mfa(otp_code: str, current_user: Dict = Depends(get_current_use
     return {"message": "MFA enabled successfully"}
 
 
+class SetActiveRoleRequest(BaseModel):
+    role_type: str
+
+
+@api_router.post("/auth/set-active-role")
+async def set_active_role(
+    role_data: SetActiveRoleRequest,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Set the active role for the current session and return new token"""
+    user_id = current_user.get("sub")
+    requested_role = role_data.role_type
+    
+    # Get user with roles
+    user_with_roles = await get_user_with_roles(user_id)
+    if not user_with_roles:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Verify user has the requested role
+    user_role_types = [r.get("role_type") for r in user_with_roles.get("roles", [])]
+    if requested_role not in user_role_types:
+        raise HTTPException(status_code=403, detail="You do not have access to this role")
+    
+    # Create session log with active role
+    session = {
+        "id": generate_uuid(),
+        "user_id": user_id,
+        "active_role": requested_role,
+        "login_time": datetime.now(timezone.utc).isoformat(),
+        "ip_address": get_client_ip(request),
+        "user_agent": get_user_agent(request),
+        "is_active": True,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.session_logs.insert_one(session)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=user_with_roles.get("email"),
+        action_type="ROLE_SELECT",
+        module="auth",
+        entity_type="session",
+        entity_id=session["id"],
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"User selected role: {requested_role}"
+    )
+    
+    # Create new token with active_role embedded
+    session_timeout = user_with_roles.get("session_timeout", 30)
+    token_data = {
+        "sub": user_id,
+        "email": user_with_roles.get("email"),
+        "role_ids": user_with_roles.get("role_ids", []),
+        "active_role": requested_role,
+        "permissions": user_with_roles.get("permissions", []),
+        "session_id": session["id"]
+    }
+    access_token = create_access_token(token_data, expires_delta=timedelta(minutes=session_timeout))
+    
+    # Remove sensitive fields from response
+    user_with_roles.pop("password_hash", None)
+    user_with_roles.pop("mfa_secret", None)
+    user_with_roles["active_role"] = requested_role
+    
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": user_with_roles,
+        "active_role": requested_role
+    }
+
+
 @api_router.get("/auth/me")
 async def get_me(current_user: Dict = Depends(get_current_user)):
     """Get current user profile"""
@@ -529,6 +605,11 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
     # Remove sensitive fields
     user_with_roles.pop("password_hash", None)
     user_with_roles.pop("mfa_secret", None)
+    
+    # Include active_role from token if present
+    active_role = current_user.get("active_role")
+    if active_role:
+        user_with_roles["active_role"] = active_role
     
     return user_with_roles
 
