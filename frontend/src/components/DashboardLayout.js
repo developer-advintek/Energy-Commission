@@ -1,0 +1,234 @@
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { 
+  LayoutDashboard, FileText, Calendar, Award, Users, Building2, 
+  ClipboardCheck, Shield, Bell, LogOut, Menu, X, ChevronDown,
+  Settings, User, BookOpen, AlertTriangle
+} from 'lucide-react';
+import { Button } from './ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
+import { Badge } from './ui/badge';
+
+const Logo = () => (
+  <Link to="/" className="flex items-center gap-3">
+    <div className="w-10 h-10 bg-primary-900 rounded-lg flex items-center justify-center">
+      <span className="text-white font-heading font-bold text-lg">ST</span>
+    </div>
+    <div className="hidden sm:block">
+      <p className="font-heading font-bold text-primary-900 text-sm leading-tight">Suruhanjaya Tenaga</p>
+      <p className="text-xs text-neutral-500">Energy Commission</p>
+    </div>
+  </Link>
+);
+
+const navItems = {
+  super_admin: [
+    { label: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
+    { label: 'Users', icon: Users, path: '/admin/users' },
+    { label: 'Roles', icon: Shield, path: '/admin/roles' },
+    { label: 'Exam Types', icon: BookOpen, path: '/admin/exam-types' },
+    { label: 'Exam Sessions', icon: Calendar, path: '/admin/exam-sessions' },
+    { label: 'Audit Logs', icon: ClipboardCheck, path: '/admin/audit-logs' },
+  ],
+  st_staff: [
+    { label: 'Dashboard', icon: LayoutDashboard, path: '/staff' },
+    { label: 'Applications', icon: FileText, path: '/staff/applications' },
+    { label: 'Exam Sessions', icon: Calendar, path: '/staff/exam-sessions' },
+    { label: 'Results', icon: Award, path: '/staff/results' },
+    { label: 'Certificates', icon: Award, path: '/staff/certificates' },
+    { label: 'Institutions', icon: Building2, path: '/staff/institutions' },
+  ],
+  candidate: [
+    { label: 'Dashboard', icon: LayoutDashboard, path: '/candidate' },
+    { label: 'My Applications', icon: FileText, path: '/candidate/applications' },
+    { label: 'My Bookings', icon: Calendar, path: '/candidate/bookings' },
+    { label: 'My Results', icon: Award, path: '/candidate/results' },
+    { label: 'My Certificates', icon: Award, path: '/candidate/certificates' },
+  ],
+  institution: [
+    { label: 'Dashboard', icon: LayoutDashboard, path: '/institution' },
+    { label: 'Accreditation', icon: Award, path: '/institution/accreditation' },
+    { label: 'Student Batches', icon: Users, path: '/institution/batches' },
+    { label: 'Audits', icon: ClipboardCheck, path: '/institution/audits' },
+  ],
+  interviewer: [
+    { label: 'Dashboard', icon: LayoutDashboard, path: '/interviewer' },
+    { label: 'Sessions', icon: Calendar, path: '/interviewer/sessions' },
+    { label: 'Evaluations', icon: ClipboardCheck, path: '/interviewer/evaluations' },
+  ],
+  auditor: [
+    { label: 'Dashboard', icon: LayoutDashboard, path: '/auditor' },
+    { label: 'Scheduled Audits', icon: Calendar, path: '/auditor/audits' },
+    { label: 'Reports', icon: FileText, path: '/auditor/reports' },
+  ],
+};
+
+export const DashboardLayout = ({ children }) => {
+  const { user, logout, getUserRole } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notificationCount] = useState(3);
+
+  const role = getUserRole();
+  const items = navItems[role] || [];
+
+  const handleLogout = () => {
+    logout();
+    navigate('/');
+  };
+
+  return (
+    <div className="min-h-screen bg-neutral-50">
+      {/* Header */}
+      <header className="glass-header h-16 px-4 lg:px-6">
+        <div className="h-full flex items-center justify-between max-w-[1920px] mx-auto">
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+              data-testid="mobile-menu-toggle"
+            >
+              {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
+            </Button>
+            <Logo />
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Notifications */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="relative" data-testid="notifications-btn">
+                  <Bell size={20} />
+                  {notificationCount > 0 && (
+                    <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs rounded-full flex items-center justify-center">
+                      {notificationCount}
+                    </span>
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80">
+                <div className="p-3 border-b">
+                  <p className="font-semibold">Notifications</p>
+                </div>
+                <div className="max-h-64 overflow-y-auto">
+                  <DropdownMenuItem className="flex flex-col items-start gap-1 p-3">
+                    <p className="text-sm">Your application has been approved</p>
+                    <p className="text-xs text-neutral-500">2 hours ago</p>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="flex flex-col items-start gap-1 p-3">
+                    <p className="text-sm">Exam session booking confirmed</p>
+                    <p className="text-xs text-neutral-500">1 day ago</p>
+                  </DropdownMenuItem>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem className="justify-center text-primary-900">
+                  View all notifications
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* User Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="gap-2" data-testid="user-menu-btn">
+                  <div className="w-8 h-8 bg-primary-900 rounded-full flex items-center justify-center">
+                    <span className="text-white text-sm font-medium">
+                      {user?.first_name?.[0]}{user?.last_name?.[0]}
+                    </span>
+                  </div>
+                  <span className="hidden md:inline text-sm">{user?.first_name}</span>
+                  <ChevronDown size={16} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <div className="p-3 border-b">
+                  <p className="font-semibold">{user?.first_name} {user?.last_name}</p>
+                  <p className="text-sm text-neutral-500">{user?.email}</p>
+                  <Badge variant="outline" className="mt-2 capitalize">
+                    {role?.replace('_', ' ')}
+                  </Badge>
+                </div>
+                <DropdownMenuItem onClick={() => navigate('/profile')}>
+                  <User size={16} className="mr-2" />
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate('/settings')}>
+                  <Settings size={16} className="mr-2" />
+                  Settings
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleLogout} className="text-red-600">
+                  <LogOut size={16} className="mr-2" />
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex">
+        {/* Sidebar */}
+        <aside className={`
+          fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white border-r border-neutral-200
+          transform transition-transform duration-200 ease-in-out
+          ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
+          pt-16 lg:pt-0
+        `}>
+          <nav className="p-4 space-y-1">
+            {items.map((item) => {
+              const isActive = location.pathname === item.path;
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setSidebarOpen(false)}
+                  data-testid={`nav-${item.label.toLowerCase().replace(' ', '-')}`}
+                  className={`
+                    flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium
+                    transition-colors duration-150
+                    ${isActive 
+                      ? 'bg-primary-900 text-white' 
+                      : 'text-neutral-700 hover:bg-neutral-100'
+                    }
+                  `}
+                >
+                  <Icon size={18} />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Overlay */}
+        {sidebarOpen && (
+          <div 
+            className="fixed inset-0 bg-black/50 z-30 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
+        {/* Main Content */}
+        <main className="flex-1 min-h-[calc(100vh-4rem)] p-4 lg:p-8">
+          <div className="max-w-7xl mx-auto">
+            {children}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default DashboardLayout;
