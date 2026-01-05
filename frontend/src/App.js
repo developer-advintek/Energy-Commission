@@ -160,6 +160,11 @@ function App() {
                 <NewApplication />
               </ProtectedRoute>
             } />
+            <Route path="/candidate/applications/:id" element={
+              <ProtectedRoute allowedRoles={['candidate']}>
+                <ApplicationDetail />
+              </ProtectedRoute>
+            } />
             <Route path="/candidate/bookings" element={
               <ProtectedRoute allowedRoles={['candidate']}>
                 <CandidateDashboard />
