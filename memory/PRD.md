@@ -134,6 +134,24 @@ Build a comprehensive examination and competency certification management system
 - GET `/api/documents/{id}/download` - Download document file
 
 **Admin:**
+- GET `/api/admin/users` - List all users
+- POST `/api/admin/users` - Create user
+- PUT `/api/admin/users/{id}/status` - Toggle user status
+- GET `/api/admin/roles` - List all roles
+- POST `/api/admin/roles` - Create role
+- PUT `/api/admin/roles/{id}` - Update role permissions
+- GET `/api/admin/exam-types` - List exam types
+- POST `/api/admin/exam-types` - Create exam type
+- GET `/api/exam-sessions` - List exam sessions
+- POST `/api/admin/exam-sessions` - Create exam session
+- GET `/api/admin/audit-logs` - Query audit logs
+
+**Staff:**
+- GET `/api/staff/applications` - List pending applications
+- PUT `/api/staff/applications/{id}/review` - Approve/reject/amend application
+
+**Public:**
+- GET `/api/verify/{certificate_number}` - Verify certificate (no auth)
 
 ## Prioritized Backlog
 
