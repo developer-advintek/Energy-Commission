@@ -17,6 +17,7 @@ import Register from "./pages/auth/Register";
 import CandidateDashboard from "./pages/candidate/Dashboard";
 import ApplicationsList from "./pages/candidate/ApplicationsList";
 import NewApplication from "./pages/candidate/NewApplication";
+import ApplicationDetail from "./pages/candidate/ApplicationDetail";
 
 // Admin Pages
 import AdminDashboard from "./pages/admin/Dashboard";
