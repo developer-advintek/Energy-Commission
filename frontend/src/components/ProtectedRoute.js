@@ -3,7 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export const ProtectedRoute = ({ children, allowedRoles = [] }) => {
-  const { isAuthenticated, loading, user, getUserRole } = useAuth();
+  const { isAuthenticated, loading, activeRole, getUserRole } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -21,9 +21,12 @@ export const ProtectedRoute = ({ children, allowedRoles = [] }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
+  // RBAC Enforcement: Check if user's ACTIVE role is allowed
   if (allowedRoles.length > 0) {
-    const userRole = getUserRole();
-    if (!allowedRoles.includes(userRole)) {
+    // Use activeRole (the role user selected at login) for authorization
+    const currentRole = activeRole || getUserRole();
+    if (!currentRole || !allowedRoles.includes(currentRole)) {
+      // User's active role is not authorized for this route
       return <Navigate to="/unauthorized" replace />;
     }
   }
@@ -32,7 +35,7 @@ export const ProtectedRoute = ({ children, allowedRoles = [] }) => {
 };
 
 export const PublicRoute = ({ children }) => {
-  const { isAuthenticated, loading, getUserRole } = useAuth();
+  const { isAuthenticated, loading, activeRole, getUserRole } = useAuth();
 
   if (loading) {
     return (
@@ -46,7 +49,8 @@ export const PublicRoute = ({ children }) => {
   }
 
   if (isAuthenticated) {
-    const role = getUserRole();
+    // Use active role (selected at login) for redirection
+    const role = activeRole || getUserRole();
     const dashboardRoutes = {
       super_admin: '/admin',
       st_staff: '/staff',
