@@ -20,6 +20,11 @@ import NewApplication from "./pages/candidate/NewApplication";
 
 // Admin Pages
 import AdminDashboard from "./pages/admin/Dashboard";
+import UserManagement from "./pages/admin/UserManagement";
+import RoleManagement from "./pages/admin/RoleManagement";
+import ExamTypeManagement from "./pages/admin/ExamTypeManagement";
+import ExamSessionManagement from "./pages/admin/ExamSessionManagement";
+import AuditLogs from "./pages/admin/AuditLogs";
 
 // Staff Pages
 import StaffApplications from "./pages/staff/Applications";
@@ -28,28 +33,28 @@ import StaffApplications from "./pages/staff/Applications";
 const StaffDashboard = () => (
   <div className="p-8">
     <h1 className="text-2xl font-bold">Staff Dashboard</h1>
-    <p>Coming soon...</p>
+    <p className="text-neutral-600 mt-2">Navigate using the sidebar to access features.</p>
   </div>
 );
 
 const InstitutionDashboard = () => (
   <div className="p-8">
     <h1 className="text-2xl font-bold">Institution Dashboard</h1>
-    <p>Coming soon...</p>
+    <p className="text-neutral-600 mt-2">Institution management features coming soon.</p>
   </div>
 );
 
 const InterviewerDashboard = () => (
   <div className="p-8">
     <h1 className="text-2xl font-bold">Interviewer Dashboard</h1>
-    <p>Coming soon...</p>
+    <p className="text-neutral-600 mt-2">Interview management features coming soon.</p>
   </div>
 );
 
 const AuditorDashboard = () => (
   <div className="p-8">
     <h1 className="text-2xl font-bold">Auditor Dashboard</h1>
-    <p>Coming soon...</p>
+    <p className="text-neutral-600 mt-2">Audit management features coming soon.</p>
   </div>
 );
 
@@ -102,9 +107,29 @@ function App() {
                 <AdminDashboard />
               </ProtectedRoute>
             } />
-            <Route path="/admin/*" element={
+            <Route path="/admin/users" element={
               <ProtectedRoute allowedRoles={['super_admin']}>
-                <AdminDashboard />
+                <UserManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/roles" element={
+              <ProtectedRoute allowedRoles={['super_admin']}>
+                <RoleManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/exam-types" element={
+              <ProtectedRoute allowedRoles={['super_admin']}>
+                <ExamTypeManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/exam-sessions" element={
+              <ProtectedRoute allowedRoles={['super_admin']}>
+                <ExamSessionManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/audit-logs" element={
+              <ProtectedRoute allowedRoles={['super_admin']}>
+                <AuditLogs />
               </ProtectedRoute>
             } />
 
@@ -119,9 +144,9 @@ function App() {
                 <StaffApplications />
               </ProtectedRoute>
             } />
-            <Route path="/staff/*" element={
+            <Route path="/staff/exam-sessions" element={
               <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
-                <StaffDashboard />
+                <ExamSessionManagement />
               </ProtectedRoute>
             } />
 
@@ -141,7 +166,17 @@ function App() {
                 <NewApplication />
               </ProtectedRoute>
             } />
-            <Route path="/candidate/*" element={
+            <Route path="/candidate/bookings" element={
+              <ProtectedRoute allowedRoles={['candidate']}>
+                <CandidateDashboard />
+              </ProtectedRoute>
+            } />
+            <Route path="/candidate/results" element={
+              <ProtectedRoute allowedRoles={['candidate']}>
+                <CandidateDashboard />
+              </ProtectedRoute>
+            } />
+            <Route path="/candidate/certificates" element={
               <ProtectedRoute allowedRoles={['candidate']}>
                 <CandidateDashboard />
               </ProtectedRoute>
