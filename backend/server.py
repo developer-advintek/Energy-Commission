@@ -622,7 +622,7 @@ async def list_users(
     limit: int = 20,
     role_type: Optional[str] = None,
     search: Optional[str] = None,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin']))
 ):
     """List all users (admin only)"""
     query = {}
