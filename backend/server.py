@@ -1002,7 +1002,7 @@ class ExamSessionCreate(BaseModel):
 async def create_exam_session(
     session_data: ExamSessionCreate,
     request: Request,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
 ):
     """Create a new exam session"""
     exam_type_id = session_data.exam_type_id
