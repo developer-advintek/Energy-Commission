@@ -761,7 +761,7 @@ async def update_user_status(
     user_id: str,
     is_active: bool,
     request: Request,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin']))
 ):
     """Activate/deactivate a user"""
     user = await db.users.find_one({"id": user_id}, {"_id": 0})
@@ -795,7 +795,7 @@ async def update_user_status(
 # ============ ROLE MANAGEMENT ============
 
 @api_router.get("/admin/roles")
-async def list_roles(current_user: Dict = Depends(get_current_user)):
+async def list_roles(current_user: Dict = Depends(require_role(['super_admin']))):
     """List all roles"""
     roles = await db.roles.find({}, {"_id": 0}).to_list(100)
     return {"roles": roles}
@@ -805,7 +805,7 @@ async def list_roles(current_user: Dict = Depends(get_current_user)):
 async def create_role(
     role_data: RoleCreate,
     request: Request,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin']))
 ):
     """Create a new role"""
     # Check if role name exists
