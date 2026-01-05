@@ -100,6 +100,43 @@ def require_permission(module: str, action: str):
     return permission_checker
 
 
+def require_role(allowed_roles: list):
+    """
+    Dependency to require specific role(s) for accessing an endpoint.
+    Checks the user's active_role from the JWT token.
+    
+    Usage:
+        @router.get("/admin/users")
+        async def list_users(current_user: Dict = Depends(require_role(['super_admin']))):
+            ...
+    """
+    async def role_checker(
+        current_user: Dict[str, Any] = Depends(get_current_user)
+    ):
+        # Get active_role from token (set during role selection at login)
+        active_role = current_user.get("active_role")
+        
+        # If no active_role in token, fall back to checking role_ids
+        if not active_role:
+            # For backward compatibility, check role_ids
+            # This should not happen in normal flow but handles edge cases
+            raise HTTPException(
+                status_code=403,
+                detail="No active role selected. Please log in again."
+            )
+        
+        # Check if the user's active role is in the allowed roles
+        if active_role not in allowed_roles:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Access denied. Required role: {', '.join(allowed_roles)}"
+            )
+        
+        return current_user
+    
+    return role_checker
+
+
 def get_client_ip(request: Request) -> str:
     """Get the client IP address from request"""
     forwarded = request.headers.get("X-Forwarded-For")
