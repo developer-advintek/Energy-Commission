@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -16,10 +16,13 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token'));
+  const [token, setToken] = useState(() => localStorage.getItem('token'));
   const [loading, setLoading] = useState(true);
   const [requiresMfa, setRequiresMfa] = useState(false);
   const [pendingMfaUserId, setPendingMfaUserId] = useState(null);
+  
+  // Track if initial auth check is done
+  const initialAuthCheck = useRef(false);
 
   const api = axios.create({
     baseURL: API,
@@ -37,37 +40,48 @@ export const AuthProvider = ({ children }) => {
     return config;
   });
 
-  // Handle 401 errors
+  // Handle 401 errors - but don't logout on initial load failure
   api.interceptors.response.use(
     (response) => response,
     (error) => {
-      if (error.response?.status === 401) {
+      if (error.response?.status === 401 && initialAuthCheck.current) {
+        // Only logout if this is not the initial auth check
         logout();
       }
       return Promise.reject(error);
     }
   );
 
-  const fetchUser = useCallback(async () => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const response = await api.get('/auth/me');
-      setUser(response.data);
-    } catch (error) {
-      console.error('Failed to fetch user:', error);
-      logout();
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
-
+  // Fetch user profile on mount if token exists
   useEffect(() => {
-    fetchUser();
-  }, [fetchUser]);
+    const initializeAuth = async () => {
+      const storedToken = localStorage.getItem('token');
+      
+      if (!storedToken) {
+        setLoading(false);
+        initialAuthCheck.current = true;
+        return;
+      }
+
+      try {
+        const response = await api.get('/auth/me');
+        setUser(response.data);
+        setToken(storedToken);
+      } catch (error) {
+        console.error('Failed to fetch user on init:', error);
+        // Clear invalid token
+        localStorage.removeItem('token');
+        localStorage.removeItem('mfa_token');
+        setToken(null);
+        setUser(null);
+      } finally {
+        setLoading(false);
+        initialAuthCheck.current = true;
+      }
+    };
+
+    initializeAuth();
+  }, []); // Only run once on mount
 
   const login = async (email, password) => {
     const response = await api.post('/auth/login', { email, password });
