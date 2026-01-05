@@ -1962,7 +1962,7 @@ async def issue_certificate(
     candidate_id: str,
     competency_class: CompetencyClass,
     request: Request,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
 ):
     """Issue a competency certificate"""
     candidate = await db.candidates.find_one({"id": candidate_id}, {"_id": 0})
