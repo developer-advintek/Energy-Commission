@@ -7,6 +7,7 @@ import { Label } from '../../components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Eye, EyeOff, AlertCircle, ArrowLeft, CheckCircle } from 'lucide-react';
+import { toast } from 'sonner';
 
 const Register = () => {
   const { register } = useAuth();
@@ -54,14 +55,18 @@ const Register = () => {
     setLoading(true);
 
     try {
-      await register({
+      const newUser = await register({
         first_name: formData.first_name,
         last_name: formData.last_name,
         email: formData.email,
         phone: formData.phone,
         password: formData.password,
       });
-      navigate('/candidate');
+      toast.success('Registration successful! Welcome to ST Energy Commission.');
+      // Small delay to ensure state is updated
+      setTimeout(() => {
+        navigate('/candidate');
+      }, 100);
     } catch (err) {
       setError(err.response?.data?.detail || 'Registration failed. Please try again.');
     } finally {
