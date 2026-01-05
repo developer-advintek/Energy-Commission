@@ -1139,16 +1139,24 @@ async def list_pending_applications(
     return {"applications": applications, "total": total, "skip": skip, "limit": limit}
 
 
+class ReviewApplicationData(BaseModel):
+    status: str  # approved, rejected, amendment_required
+    review_notes: Optional[str] = None
+    amendment_notes: Optional[str] = None
+
+
 @api_router.put("/staff/applications/{application_id}/review")
 async def review_application(
     application_id: str,
-    status: str,  # approved, rejected, amendment_required
-    review_notes: Optional[str] = None,
-    amendment_notes: Optional[str] = None,
+    review_data: ReviewApplicationData,
     request: Request = None,
     current_user: Dict = Depends(get_current_user)
 ):
     """Review and update application status"""
+    status = review_data.status
+    review_notes = review_data.review_notes
+    amendment_notes = review_data.amendment_notes
+    
     application = await db.written_exam_applications.find_one({"id": application_id}, {"_id": 0})
     if not application:
         raise HTTPException(status_code=404, detail="Application not found")
