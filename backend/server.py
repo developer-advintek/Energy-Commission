@@ -34,7 +34,7 @@ from models import (
 from auth import (
     hash_password, verify_password, create_access_token, decode_token,
     generate_mfa_secret, get_totp_uri, verify_mfa_code,
-    get_current_user, check_permission, get_client_ip, get_user_agent
+    get_current_user, check_permission, require_role, get_client_ip, get_user_agent
 )
 from utils import (
     generate_uuid, generate_application_number, generate_docket_number,
