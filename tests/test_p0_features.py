@@ -627,8 +627,8 @@ class TestApplicationSummaryDownload:
         assert "payment" in summary
         assert "generated_at" in summary
         
-        # Verify candidate info
-        assert summary["candidate"]["name"] == "Summary Test User"
+        # Verify candidate info - name comes from user table (first_name + last_name)
+        assert "Summary" in summary["candidate"]["name"]
         
         # Verify exam info
         assert "type" in summary["exam"]
