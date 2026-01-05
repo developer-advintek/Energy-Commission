@@ -117,18 +117,17 @@ Build a comprehensive examination and competency certification management system
 ## Prioritized Backlog
 
 ### P0 - Critical (Next Sprint)
-- [ ] Complete application detail view
-- [ ] Exam booking UI flow
-- [ ] Payment confirmation page
-- [ ] Result publishing workflow
-- [ ] Certificate PDF generation with QR
+- [ ] Document upload for exam applications (degrees, experience letters)
+- [ ] Exam booking UI with calendar-based session selection
+- [ ] Certificate PDF generation and download
+- [ ] Complete end-to-end exam workflow test
 
 ### P1 - High Priority
-- [ ] Interview scheduling and booking
-- [ ] Interview evaluation forms
-- [ ] Institution registration and accreditation
-- [ ] Student batch upload (CSV)
-- [ ] Reschedule request flow
+- [ ] Interview scheduling and booking after passing written exam
+- [ ] Interview evaluation forms for panel
+- [ ] Application detail view with status history
+- [ ] Payment confirmation page
+- [ ] Result publishing workflow
 
 ### P2 - Medium Priority
 - [ ] Question bank management
