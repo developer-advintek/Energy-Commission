@@ -7,7 +7,46 @@ import { Label } from '../../components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '../../components/ui/input-otp';
-import { Eye, EyeOff, AlertCircle, ArrowLeft, Shield } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, ArrowLeft, Shield, Users, Building2, ClipboardCheck, GraduationCap, Briefcase } from 'lucide-react';
+
+const roleInfo = {
+  super_admin: { 
+    label: 'Super Admin', 
+    icon: Shield, 
+    color: 'bg-red-100 text-red-700 border-red-200',
+    desc: 'Full system access'
+  },
+  st_staff: { 
+    label: 'ST Staff', 
+    icon: Briefcase, 
+    color: 'bg-blue-100 text-blue-700 border-blue-200',
+    desc: 'Application review & management'
+  },
+  candidate: { 
+    label: 'Candidate', 
+    icon: GraduationCap, 
+    color: 'bg-green-100 text-green-700 border-green-200',
+    desc: 'Exam applications & certificates'
+  },
+  institution: { 
+    label: 'Institution Admin', 
+    icon: Building2, 
+    color: 'bg-purple-100 text-purple-700 border-purple-200',
+    desc: 'Accreditation & student batches'
+  },
+  interviewer: { 
+    label: 'Interviewer', 
+    icon: Users, 
+    color: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+    desc: 'Interview sessions & evaluations'
+  },
+  auditor: { 
+    label: 'Auditor', 
+    icon: ClipboardCheck, 
+    color: 'bg-orange-100 text-orange-700 border-orange-200',
+    desc: 'Audit scheduling & reports'
+  },
+};
 
 const Login = () => {
   const { login, verifyMfa, requiresMfa } = useAuth();
@@ -19,6 +58,11 @@ const Login = () => {
   const [otpCode, setOtpCode] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  
+  // Role selection after login
+  const [showRoleSelection, setShowRoleSelection] = useState(false);
+  const [userRoles, setUserRoles] = useState([]);
+  const [userData, setUserData] = useState(null);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -27,23 +71,47 @@ const Login = () => {
 
     try {
       const result = await login(email, password);
-      if (!result.requiresMfa) {
-        const role = result.user.roles[0]?.role_type;
-        const routes = {
-          super_admin: '/admin',
-          st_staff: '/staff',
-          candidate: '/candidate',
-          institution: '/institution',
-          interviewer: '/interviewer',
-          auditor: '/auditor',
-        };
-        navigate(routes[role] || '/candidate');
+      
+      if (result.requiresMfa) {
+        // MFA flow handled in parent
+        return;
+      }
+      
+      const roles = result.user.roles || [];
+      
+      if (roles.length > 1) {
+        // Multiple roles - show selection
+        setUserRoles(roles);
+        setUserData(result.user);
+        setShowRoleSelection(true);
+      } else if (roles.length === 1) {
+        // Single role - redirect directly
+        redirectToDashboard(roles[0].role_type);
+      } else {
+        // No roles - default to candidate
+        redirectToDashboard('candidate');
       }
     } catch (err) {
       setError(err.response?.data?.detail || 'Login failed. Please check your credentials.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const redirectToDashboard = (roleType) => {
+    const routes = {
+      super_admin: '/admin',
+      st_staff: '/staff',
+      candidate: '/candidate',
+      institution: '/institution',
+      interviewer: '/interviewer',
+      auditor: '/auditor',
+    };
+    navigate(routes[roleType] || '/candidate');
+  };
+
+  const handleRoleSelect = (roleType) => {
+    redirectToDashboard(roleType);
   };
 
   const handleMfaVerify = async () => {
@@ -57,16 +125,17 @@ const Login = () => {
 
     try {
       const user = await verifyMfa(otpCode);
-      const role = user.roles[0]?.role_type;
-      const routes = {
-        super_admin: '/admin',
-        st_staff: '/staff',
-        candidate: '/candidate',
-        institution: '/institution',
-        interviewer: '/interviewer',
-        auditor: '/auditor',
-      };
-      navigate(routes[role] || '/candidate');
+      const roles = user.roles || [];
+      
+      if (roles.length > 1) {
+        setUserRoles(roles);
+        setUserData(user);
+        setShowRoleSelection(true);
+      } else if (roles.length === 1) {
+        redirectToDashboard(roles[0].role_type);
+      } else {
+        redirectToDashboard('candidate');
+      }
     } catch (err) {
       setError(err.response?.data?.detail || 'Invalid verification code');
       setOtpCode('');
@@ -75,6 +144,51 @@ const Login = () => {
     }
   };
 
+  // Role Selection Screen
+  if (showRoleSelection) {
+    return (
+      <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
+        <Card className="w-full max-w-lg">
+          <CardHeader className="text-center">
+            <div className="mx-auto w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center mb-4">
+              <Users className="w-6 h-6 text-primary-900" />
+            </div>
+            <CardTitle className="font-heading">Select Your Role</CardTitle>
+            <CardDescription>
+              Welcome, {userData?.first_name}! You have access to multiple roles. Please select which dashboard you'd like to access.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {userRoles.map((role) => {
+                const info = roleInfo[role.role_type] || { label: role.role_name, icon: Users, color: 'bg-gray-100 text-gray-700', desc: '' };
+                const Icon = info.icon;
+                
+                return (
+                  <button
+                    key={role.id}
+                    onClick={() => handleRoleSelect(role.role_type)}
+                    className={`w-full p-4 border rounded-lg hover:shadow-md transition-all text-left flex items-center gap-4 ${info.color}`}
+                    data-testid={`role-select-${role.role_type}`}
+                  >
+                    <div className="w-12 h-12 rounded-lg bg-white/50 flex items-center justify-center">
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <p className="font-semibold">{info.label}</p>
+                      <p className="text-sm opacity-80">{info.desc}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  // MFA Verification Screen
   if (requiresMfa) {
     return (
       <div className="min-h-screen bg-neutral-50 flex items-center justify-center p-4">
@@ -128,6 +242,7 @@ const Login = () => {
     );
   }
 
+  // Login Form
   return (
     <div className="min-h-screen bg-neutral-50 flex">
       {/* Left Panel - Form */}
@@ -150,7 +265,7 @@ const Login = () => {
                 </div>
               </div>
               <CardTitle className="font-heading text-2xl">Welcome Back</CardTitle>
-              <CardDescription>Sign in to access your account</CardDescription>
+              <CardDescription>Sign in to access your dashboard</CardDescription>
             </CardHeader>
             <CardContent>
               {error && (
@@ -223,10 +338,16 @@ const Login = () => {
                 </Link>
               </div>
 
-              {/* Demo credentials */}
+              {/* Demo credentials with role info */}
               <div className="mt-6 p-4 bg-neutral-100 rounded-lg">
-                <p className="text-xs font-semibold text-neutral-600 mb-2">Demo Credentials:</p>
-                <p className="text-xs text-neutral-500">Admin: admin@st-energy.gov.my / Admin@123</p>
+                <p className="text-xs font-semibold text-neutral-600 mb-3">Demo Credentials:</p>
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-3 w-3 text-red-600" />
+                    <span className="text-neutral-500">Admin: admin@st-energy.gov.my / Admin@123</span>
+                  </div>
+                  <p className="text-neutral-400 text-xs mt-2">Register as candidate to create a new account</p>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -244,9 +365,25 @@ const Login = () => {
         <div className="relative h-full flex items-center justify-center p-12">
           <div className="text-center text-white max-w-md">
             <h2 className="heading-hero text-white mb-4">Gas Competency Certification</h2>
-            <p className="text-lg text-white/80">
+            <p className="text-lg text-white/80 mb-8">
               Ensuring safety and excellence in Malaysia's gas industry through rigorous examination and certification standards.
             </p>
+            
+            {/* Available Roles Info */}
+            <div className="mt-8 p-6 bg-white/10 rounded-lg backdrop-blur">
+              <p className="font-semibold mb-4">Available System Roles:</p>
+              <div className="grid grid-cols-2 gap-3 text-left">
+                {Object.entries(roleInfo).map(([key, info]) => {
+                  const Icon = info.icon;
+                  return (
+                    <div key={key} className="flex items-center gap-2">
+                      <Icon className="h-4 w-4 text-white/70" />
+                      <span className="text-sm text-white/80">{info.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       </div>
