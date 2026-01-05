@@ -205,18 +205,28 @@ Build a comprehensive examination and competency certification management system
 - Add pagination for list views
 
 ## Next Actions
-1. Implement exam session booking with calendar UI
-2. Build certificate PDF generation with QR code
-3. Create interview scheduling module
-4. Implement institution accreditation workflow
-5. Add exam results publishing
+1. **PHASE 3:** End-to-end candidate exam flow (P01) - application -> staff review -> approval/amendment
+2. **PHASE 4:** Payment module (P01.6) - payment gating, receipt generation
+3. **PHASE 5:** Exam slot booking (P01.6C) - calendar UI, docket generation
+4. **PHASE 6:** Exam execution & results
+5. Build interview scheduling module
+6. Certificate PDF generation with QR code
 
 ## Test Reports
-- `/app/test_reports/iteration_4.json` - Latest (100% pass rate, 17 backend tests)
-- `/app/tests/test_p0_features.py` - Comprehensive P0 feature test suite
-- `/app/tests/test_backend_api.py` - Backend API tests (23 tests)
+- `/app/test_reports/iteration_6.json` - Phase 1 & 2 RBAC Tests (100% pass rate, 27 tests)
+- `/app/tests/test_phase1_security.py` - Security test suite
+- `/app/tests/test_phase2_rbac.py` - RBAC enforcement test suite
+- `/app/tests/test_p0_features.py` - P0 feature tests
 
 ## Test Credentials
 - **Admin**: admin@st-energy.gov.my / Admin@123
 - **Candidate**: Register new user via /register page
-- **Test Candidate (with paid app)**: test_payment_ui_1767594462@test.com / TestPass123!
+
+## Security Model
+- **Authentication:** JWT tokens with active_role embedded
+- **Authorization:** require_role() dependency checks active_role from token
+- **Audit:** All actions logged with user_id, ip_address, user_agent
+- **RBAC Matrix:**
+  - super_admin: Full access to admin and staff endpoints
+  - st_staff: Access to staff endpoints only
+  - candidate: Own applications, bookings, results only
