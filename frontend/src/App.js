@@ -27,15 +27,8 @@ import ExamSessionManagement from "./pages/admin/ExamSessionManagement";
 import AuditLogs from "./pages/admin/AuditLogs";
 
 // Staff Pages
+import StaffDashboard from "./pages/staff/Dashboard";
 import StaffApplications from "./pages/staff/Applications";
-
-// Placeholder pages for other roles
-const StaffDashboard = () => (
-  <div className="p-8">
-    <h1 className="text-2xl font-bold">Staff Dashboard</h1>
-    <p className="text-neutral-600 mt-2">Navigate using the sidebar to access features.</p>
-  </div>
-);
 
 const InstitutionDashboard = () => (
   <div className="p-8">
