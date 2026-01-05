@@ -102,6 +102,14 @@ Build a comprehensive examination and competency certification management system
 - [x] **P1 VERIFIED: Role-based login** - Users with multiple roles see role selection screen after login
 - [x] **P1 VERIFIED: Candidate registration** - Form submission correctly redirects to candidate dashboard
 
+### 2026-01-05 - P0 Feature Implementation (Session 3)
+- [x] **P0 FIXED: User-specific notifications** - Notifications now filtered by user_id, no cross-user visibility
+- [x] **P0 IMPLEMENTED: Document upload** - PDF/JPG/PNG support, 5MB max, validation rules enforced
+- [x] **P0 IMPLEMENTED: Mock payment flow** - Payment button for payment_pending applications, generates reference
+- [x] **P0 IMPLEMENTED: Payment slip download** - Printable receipt with all payment details
+- [x] **P0 IMPLEMENTED: Application summary download** - Complete application data export
+- [x] **P1 CREATED: ApplicationDetail page** - Full view with payment, documents, booking, timeline
+
 ### API Endpoints Implemented
 - Auth: register, login, MFA setup/verify
 - Users: CRUD, role assignment
