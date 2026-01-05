@@ -1,0 +1,549 @@
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { DashboardLayout } from '../../components/DashboardLayout';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Textarea } from '../../components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { Alert, AlertDescription } from '../../components/ui/alert';
+import { 
+  FileText, ArrowLeft, ArrowRight, CheckCircle, Upload, 
+  User, Building2, Briefcase, AlertCircle
+} from 'lucide-react';
+import { toast } from 'sonner';
+
+const NewApplication = () => {
+  const { api } = useAuth();
+  const navigate = useNavigate();
+  
+  const [step, setStep] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [examTypes, setExamTypes] = useState([]);
+  const [error, setError] = useState('');
+  
+  const [formData, setFormData] = useState({
+    exam_type_id: '',
+    applicant_details: {
+      full_name: '',
+      ic_passport: '',
+      date_of_birth: '',
+      sex: '',
+      nationality: 'Malaysian',
+      address: '',
+      phone: '',
+      email: '',
+    },
+    employer_details: {
+      company_name: '',
+      company_address: '',
+    },
+    experience_details: [
+      { employer: '', job_scope: '', position: '', period_from: '', period_to: '' }
+    ],
+  });
+
+  useEffect(() => {
+    const fetchExamTypes = async () => {
+      try {
+        const response = await api.get('/exam-types');
+        setExamTypes(response.data.exam_types || []);
+      } catch (error) {
+        console.error('Failed to fetch exam types:', error);
+        toast.error('Failed to load exam types');
+      }
+    };
+    fetchExamTypes();
+  }, [api]);
+
+  const handleInputChange = (section, field, value) => {
+    if (section) {
+      setFormData(prev => ({
+        ...prev,
+        [section]: {
+          ...prev[section],
+          [field]: value
+        }
+      }));
+    } else {
+      setFormData(prev => ({ ...prev, [field]: value }));
+    }
+  };
+
+  const handleExperienceChange = (index, field, value) => {
+    const newExperience = [...formData.experience_details];
+    newExperience[index] = { ...newExperience[index], [field]: value };
+    setFormData(prev => ({ ...prev, experience_details: newExperience }));
+  };
+
+  const addExperience = () => {
+    setFormData(prev => ({
+      ...prev,
+      experience_details: [
+        ...prev.experience_details,
+        { employer: '', job_scope: '', position: '', period_from: '', period_to: '' }
+      ]
+    }));
+  };
+
+  const removeExperience = (index) => {
+    if (formData.experience_details.length > 1) {
+      const newExperience = formData.experience_details.filter((_, i) => i !== index);
+      setFormData(prev => ({ ...prev, experience_details: newExperience }));
+    }
+  };
+
+  const validateStep = (stepNum) => {
+    switch (stepNum) {
+      case 1:
+        return !!formData.exam_type_id;
+      case 2:
+        const { full_name, ic_passport, email } = formData.applicant_details;
+        return full_name && ic_passport && email;
+      case 3:
+        return formData.employer_details.company_name;
+      case 4:
+        return formData.experience_details[0].employer && formData.experience_details[0].position;
+      default:
+        return true;
+    }
+  };
+
+  const handleSubmit = async () => {
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await api.post('/candidate/applications', {
+        exam_type_id: formData.exam_type_id,
+        applicant_details: formData.applicant_details,
+        employer_details: formData.employer_details,
+        experience_details: formData.experience_details,
+      });
+      
+      toast.success('Application submitted successfully!');
+      navigate(`/candidate/applications/${response.data.id}`);
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to submit application');
+      toast.error('Failed to submit application');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const selectedExamType = examTypes.find(e => e.id === formData.exam_type_id);
+
+  const steps = [
+    { num: 1, title: 'Exam Type', icon: FileText },
+    { num: 2, title: 'Personal Details', icon: User },
+    { num: 3, title: 'Employer', icon: Building2 },
+    { num: 4, title: 'Experience', icon: Briefcase },
+    { num: 5, title: 'Review', icon: CheckCircle },
+  ];
+
+  return (
+    <DashboardLayout>
+      <div className="max-w-4xl mx-auto" data-testid="new-application-page">
+        <Link to="/candidate/applications" className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 mb-6">
+          <ArrowLeft size={16} />
+          Back to Applications
+        </Link>
+
+        <div className="mb-8">
+          <h1 className="heading-section">New Exam Application</h1>
+          <p className="text-neutral-600 mt-1">Complete the form to apply for certification examination</p>
+        </div>
+
+        {/* Progress Steps */}
+        <div className="flex items-center justify-between mb-8 overflow-x-auto pb-2">
+          {steps.map((s, i) => (
+            <React.Fragment key={s.num}>
+              <div className="flex flex-col items-center min-w-fit">
+                <div className={`
+                  w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold
+                  ${step >= s.num ? 'bg-primary-900 text-white' : 'bg-neutral-200 text-neutral-500'}
+                `}>
+                  {step > s.num ? <CheckCircle className="h-5 w-5" /> : s.num}
+                </div>
+                <span className={`text-xs mt-2 ${step >= s.num ? 'text-primary-900' : 'text-neutral-500'}`}>
+                  {s.title}
+                </span>
+              </div>
+              {i < steps.length - 1 && (
+                <div className={`flex-1 h-1 mx-2 ${step > s.num ? 'bg-primary-900' : 'bg-neutral-200'}`} />
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+
+        {error && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle className="h-4 w-4" />
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+
+        <Card className="dashboard-card">
+          <CardContent className="p-6">
+            {/* Step 1: Exam Type Selection */}
+            {step === 1 && (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold">Select Examination Type</Label>
+                  <p className="text-sm text-neutral-500 mb-4">Choose the competency class you wish to be certified for</p>
+                </div>
+
+                <div className="grid gap-4">
+                  {examTypes.map((exam) => (
+                    <div
+                      key={exam.id}
+                      onClick={() => handleInputChange(null, 'exam_type_id', exam.id)}
+                      className={`
+                        p-4 border rounded-lg cursor-pointer transition-all
+                        ${formData.exam_type_id === exam.id 
+                          ? 'border-primary-900 bg-primary-50' 
+                          : 'border-neutral-200 hover:border-neutral-300'
+                        }
+                      `}
+                      data-testid={`exam-type-${exam.id}`}
+                    >
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="font-semibold">{exam.name}</p>
+                          <p className="text-sm text-neutral-600 mt-1">{exam.description}</p>
+                          <p className="text-xs text-neutral-500 mt-2">
+                            Duration: {exam.duration_minutes} minutes | Passing Score: {exam.passing_score}%
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-mono font-semibold text-primary-900">
+                            RM {(exam.exam_fee + exam.registration_fee).toFixed(2)}
+                          </p>
+                          <p className="text-xs text-neutral-500">Total Fee</p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Step 2: Personal Details */}
+            {step === 2 && (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold">Personal Details</Label>
+                  <p className="text-sm text-neutral-500 mb-4">Enter your personal information</p>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="md:col-span-2">
+                    <Label htmlFor="full_name">Full Name (as per IC/Passport)</Label>
+                    <Input
+                      id="full_name"
+                      value={formData.applicant_details.full_name}
+                      onChange={(e) => handleInputChange('applicant_details', 'full_name', e.target.value)}
+                      placeholder="Enter your full name"
+                      data-testid="input-full-name"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="ic_passport">IC / Passport Number</Label>
+                    <Input
+                      id="ic_passport"
+                      value={formData.applicant_details.ic_passport}
+                      onChange={(e) => handleInputChange('applicant_details', 'ic_passport', e.target.value)}
+                      placeholder="e.g., 901234-56-7890"
+                      data-testid="input-ic"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="date_of_birth">Date of Birth</Label>
+                    <Input
+                      id="date_of_birth"
+                      type="date"
+                      value={formData.applicant_details.date_of_birth}
+                      onChange={(e) => handleInputChange('applicant_details', 'date_of_birth', e.target.value)}
+                      data-testid="input-dob"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="sex">Sex</Label>
+                    <Select
+                      value={formData.applicant_details.sex}
+                      onValueChange={(value) => handleInputChange('applicant_details', 'sex', value)}
+                    >
+                      <SelectTrigger data-testid="select-sex">
+                        <SelectValue placeholder="Select" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="male">Male</SelectItem>
+                        <SelectItem value="female">Female</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="nationality">Nationality</Label>
+                    <Input
+                      id="nationality"
+                      value={formData.applicant_details.nationality}
+                      onChange={(e) => handleInputChange('applicant_details', 'nationality', e.target.value)}
+                      placeholder="e.g., Malaysian"
+                      data-testid="input-nationality"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="phone">Phone Number</Label>
+                    <Input
+                      id="phone"
+                      type="tel"
+                      value={formData.applicant_details.phone}
+                      onChange={(e) => handleInputChange('applicant_details', 'phone', e.target.value)}
+                      placeholder="+60 12-345 6789"
+                      data-testid="input-phone"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="email">Email Address</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      value={formData.applicant_details.email}
+                      onChange={(e) => handleInputChange('applicant_details', 'email', e.target.value)}
+                      placeholder="your@email.com"
+                      data-testid="input-email"
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <Label htmlFor="address">Residential Address</Label>
+                    <Textarea
+                      id="address"
+                      value={formData.applicant_details.address}
+                      onChange={(e) => handleInputChange('applicant_details', 'address', e.target.value)}
+                      placeholder="Enter your full address"
+                      rows={3}
+                      data-testid="input-address"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 3: Employer Details */}
+            {step === 3 && (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold">Employer Details</Label>
+                  <p className="text-sm text-neutral-500 mb-4">Enter your current employer information</p>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="company_name">Company Name</Label>
+                    <Input
+                      id="company_name"
+                      value={formData.employer_details.company_name}
+                      onChange={(e) => handleInputChange('employer_details', 'company_name', e.target.value)}
+                      placeholder="Enter company name"
+                      data-testid="input-company-name"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="company_address">Company Address</Label>
+                    <Textarea
+                      id="company_address"
+                      value={formData.employer_details.company_address}
+                      onChange={(e) => handleInputChange('employer_details', 'company_address', e.target.value)}
+                      placeholder="Enter company address"
+                      rows={3}
+                      data-testid="input-company-address"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Step 4: Experience */}
+            {step === 4 && (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold">Work Experience</Label>
+                  <p className="text-sm text-neutral-500 mb-4">Add your relevant work experience</p>
+                </div>
+
+                {formData.experience_details.map((exp, index) => (
+                  <div key={index} className="p-4 border rounded-lg space-y-4">
+                    <div className="flex justify-between items-center">
+                      <p className="font-semibold text-sm">Experience #{index + 1}</p>
+                      {formData.experience_details.length > 1 && (
+                        <Button 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={() => removeExperience(index)}
+                          className="text-red-600"
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div>
+                        <Label>Employer</Label>
+                        <Input
+                          value={exp.employer}
+                          onChange={(e) => handleExperienceChange(index, 'employer', e.target.value)}
+                          placeholder="Company name"
+                          data-testid={`exp-employer-${index}`}
+                        />
+                      </div>
+                      <div>
+                        <Label>Position</Label>
+                        <Input
+                          value={exp.position}
+                          onChange={(e) => handleExperienceChange(index, 'position', e.target.value)}
+                          placeholder="Your job title"
+                          data-testid={`exp-position-${index}`}
+                        />
+                      </div>
+                      <div className="md:col-span-2">
+                        <Label>Job Scope</Label>
+                        <Textarea
+                          value={exp.job_scope}
+                          onChange={(e) => handleExperienceChange(index, 'job_scope', e.target.value)}
+                          placeholder="Describe your responsibilities"
+                          rows={2}
+                          data-testid={`exp-scope-${index}`}
+                        />
+                      </div>
+                      <div>
+                        <Label>Period From</Label>
+                        <Input
+                          type="date"
+                          value={exp.period_from}
+                          onChange={(e) => handleExperienceChange(index, 'period_from', e.target.value)}
+                          data-testid={`exp-from-${index}`}
+                        />
+                      </div>
+                      <div>
+                        <Label>Period To</Label>
+                        <Input
+                          type="date"
+                          value={exp.period_to}
+                          onChange={(e) => handleExperienceChange(index, 'period_to', e.target.value)}
+                          data-testid={`exp-to-${index}`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                <Button variant="outline" onClick={addExperience} className="w-full">
+                  + Add Another Experience
+                </Button>
+              </div>
+            )}
+
+            {/* Step 5: Review */}
+            {step === 5 && (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold">Review Your Application</Label>
+                  <p className="text-sm text-neutral-500 mb-4">Please review all information before submitting</p>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Exam Type */}
+                  <div className="p-4 bg-primary-50 rounded-lg">
+                    <p className="text-sm font-semibold text-primary-900 mb-2">Examination Type</p>
+                    <p className="font-semibold">{selectedExamType?.name}</p>
+                    <p className="text-sm text-neutral-600 mt-1">
+                      Fee: RM {((selectedExamType?.exam_fee || 0) + (selectedExamType?.registration_fee || 0)).toFixed(2)}
+                    </p>
+                  </div>
+
+                  {/* Personal Details */}
+                  <div className="p-4 border rounded-lg">
+                    <p className="text-sm font-semibold mb-2">Personal Details</p>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <p className="text-neutral-500">Name:</p>
+                      <p>{formData.applicant_details.full_name}</p>
+                      <p className="text-neutral-500">IC/Passport:</p>
+                      <p>{formData.applicant_details.ic_passport}</p>
+                      <p className="text-neutral-500">Email:</p>
+                      <p>{formData.applicant_details.email}</p>
+                      <p className="text-neutral-500">Phone:</p>
+                      <p>{formData.applicant_details.phone}</p>
+                    </div>
+                  </div>
+
+                  {/* Employer */}
+                  <div className="p-4 border rounded-lg">
+                    <p className="text-sm font-semibold mb-2">Employer Details</p>
+                    <p className="text-sm">{formData.employer_details.company_name}</p>
+                    <p className="text-sm text-neutral-500">{formData.employer_details.company_address}</p>
+                  </div>
+
+                  {/* Experience */}
+                  <div className="p-4 border rounded-lg">
+                    <p className="text-sm font-semibold mb-2">Experience ({formData.experience_details.length})</p>
+                    {formData.experience_details.map((exp, i) => (
+                      <div key={i} className="text-sm mb-2">
+                        <p>{exp.position} at {exp.employer}</p>
+                        <p className="text-neutral-500">{exp.period_from} - {exp.period_to}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <Alert>
+                  <CheckCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    By submitting this application, you confirm that all information provided is accurate and complete.
+                  </AlertDescription>
+                </Alert>
+              </div>
+            )}
+
+            {/* Navigation Buttons */}
+            <div className="flex justify-between mt-8 pt-6 border-t">
+              <Button
+                variant="outline"
+                onClick={() => setStep(s => s - 1)}
+                disabled={step === 1}
+              >
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Previous
+              </Button>
+
+              {step < 5 ? (
+                <Button
+                  onClick={() => setStep(s => s + 1)}
+                  disabled={!validateStep(step)}
+                  className="bg-primary-900 hover:bg-primary-800"
+                  data-testid="next-step-btn"
+                >
+                  Next
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              ) : (
+                <Button
+                  onClick={handleSubmit}
+                  disabled={loading}
+                  className="bg-secondary-700 hover:bg-secondary-800"
+                  data-testid="submit-application-btn"
+                >
+                  {loading ? 'Submitting...' : 'Submit Application'}
+                  <CheckCircle className="ml-2 h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </DashboardLayout>
+  );
+};
+
+export default NewApplication;
