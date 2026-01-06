@@ -171,6 +171,16 @@ function App() {
                 <QuestionBank />
               </ProtectedRoute>
             } />
+            <Route path="/staff/interview-sessions" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <InterviewSessions />
+              </ProtectedRoute>
+            } />
+            <Route path="/staff/interview-sessions/:sessionId" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <InterviewSessionDetail />
+              </ProtectedRoute>
+            } />
 
             {/* Candidate Routes */}
             <Route path="/candidate" element={
