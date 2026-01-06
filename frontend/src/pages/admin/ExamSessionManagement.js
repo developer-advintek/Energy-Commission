@@ -359,6 +359,17 @@ const ExamSessionManagement = () => {
                         <TableCell>
                           {getStatusBadge(session.status)}
                         </TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => navigate(`/staff/exam-sessions/${session.id}`)}
+                            data-testid={`view-session-${session.id}`}
+                          >
+                            <ExternalLink className="h-4 w-4 mr-1" />
+                            Manage
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
