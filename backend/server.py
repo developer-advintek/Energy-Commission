@@ -1599,10 +1599,14 @@ async def review_application(
 
 # ============ PAYMENT (MOCK) ============
 
+class PaymentRequest(BaseModel):
+    payment_method: str = "online"
+
+
 @api_router.post("/candidate/applications/{application_id}/pay")
 async def process_payment(
     application_id: str,
-    payment_method: str = "online",
+    payment_data: PaymentRequest = None,
     request: Request = None,
     current_user: Dict = Depends(get_current_user)
 ):
@@ -1621,10 +1625,14 @@ async def process_payment(
         raise HTTPException(status_code=404, detail="Application not found")
     
     if application["status"] != "payment_pending":
-        raise HTTPException(status_code=400, detail="Application is not pending payment")
+        raise HTTPException(status_code=400, detail="Application is not pending payment. Current status: " + application["status"])
     
     # Mock payment processing
     payment_reference = f"PAY-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{generate_uuid()[:6].upper()}"
+    
+    # Get exam type for amount
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    payment_amount = (exam_type.get("exam_fee", 0) + exam_type.get("registration_fee", 0)) if exam_type else 0
     
     await db.written_exam_applications.update_one(
         {"id": application_id},
@@ -1633,6 +1641,7 @@ async def process_payment(
             "payment_status": "completed",
             "payment_date": datetime.now(timezone.utc).isoformat(),
             "payment_reference": payment_reference,
+            "payment_amount": payment_amount,
             "updated_at": datetime.now(timezone.utc).isoformat()
         }}
     )
