@@ -44,6 +44,7 @@ const navItems = {
     { label: 'Question Bank', icon: BookOpen, path: '/staff/question-bank' },
     { label: 'Batches', icon: Users, path: '/staff/batches' },
     { label: 'Exam Sessions', icon: Calendar, path: '/staff/exam-sessions' },
+    { label: 'Interviews', icon: Users, path: '/staff/interview-sessions' },
     { label: 'Results', icon: Award, path: '/staff/results' },
     { label: 'Institutions', icon: Building2, path: '/staff/institutions' },
   ],
@@ -51,6 +52,7 @@ const navItems = {
     { label: 'Dashboard', icon: LayoutDashboard, path: '/candidate' },
     { label: 'My Applications', icon: FileText, path: '/candidate/applications' },
     { label: 'My Bookings', icon: Calendar, path: '/candidate/bookings' },
+    { label: 'My Interviews', icon: Users, path: '/candidate/interviews' },
     { label: 'My Results', icon: Award, path: '/candidate/results' },
     { label: 'My Certificates', icon: Award, path: '/candidate/certificates' },
   ],
@@ -62,8 +64,6 @@ const navItems = {
   ],
   interviewer: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/interviewer' },
-    { label: 'Sessions', icon: Calendar, path: '/interviewer/sessions' },
-    { label: 'Evaluations', icon: ClipboardCheck, path: '/interviewer/evaluations' },
   ],
   auditor: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/auditor' },
