@@ -23,7 +23,7 @@ class RoleType(str, Enum):
     SUPER_ADMIN = "super_admin"
     ST_STAFF = "st_staff"
     CANDIDATE = "candidate"
-    INSTITUTION = "institution"
+    INSTITUTION_ADMIN = "institution_admin"  # For approved institution admins
     INTERVIEWER = "interviewer"
     AUDITOR = "auditor"
 
