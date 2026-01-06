@@ -130,6 +130,18 @@ Build a comprehensive examination and competency certification management system
 - [x] **Backend: PDF Generation** - Installed reportlab, added /payment-slip/pdf and /summary/pdf endpoints
 - [x] **Frontend: Download Buttons** - Updated ApplicationDetail.js with actual PDF download (blob response)
 
+### 2026-01-06 - P1 Implementation (Session 6)
+- [x] **Candidate Photo Upload** - New endpoint /api/candidate/applications/{id}/photo for photo upload
+- [x] **Photo Capture Component** - PhotoCapture.js with camera capture (mobile + desktop) and file upload
+- [x] **Photo Step in Application Form** - Added Step 3 for photo capture, mandatory before submission
+- [x] **Photo Validation** - Block application submission if photo is missing
+- [x] **Invalid Exam Type Removed** - Deleted "Test Exam Type 1767592176" from database
+- [x] **Hall Ticket PDF Generation** - Endpoint /api/candidate/applications/{id}/hall-ticket/pdf
+- [x] **Hall Ticket Content** - Includes candidate photo, QR code, exam details, docket, venue, guidelines
+- [x] **Hall Ticket Prerequisites** - Only available after payment completed AND exam session booked
+- [x] **Hall Ticket Audit Logging** - Downloads are logged with user_id, timestamp, and IP
+- [x] **Frontend Hall Ticket Button** - Added "Download Hall Ticket" button in ApplicationDetail.js
+
 ### API Endpoints Implemented
 **Authentication:**
 - POST `/api/auth/register` - User registration
