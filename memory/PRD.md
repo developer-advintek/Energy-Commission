@@ -299,11 +299,11 @@ Build a comprehensive examination and competency certification management system
 - GET `/api/verify/{certificate_number}` - Public verification (no auth)
 
 ## Next Actions
-1. **PHASE 6:** Exam execution & results - Attendance marking, auto-grading, result publishing
-2. **PHASE 7:** Interview module (P03) - Interview scheduling, panel assignment, evaluation
-3. **PHASE 8:** Certificate generation (M10/P03.6) - PDF with QR code, public verification
-4. **PHASE 9:** Institution accreditation (P05-P06)
-5. **PHASE 10:** Enforcement & appeals (P08-P12)
+1. **PHASE 6c:** Exam Execution & Results - Attendance marking, auto-grading, result publishing
+2. **PHASE 7:** Interview Module (P03) - Interview scheduling, panel assignment, evaluation
+3. **PHASE 8:** Interview Panel & Evaluation - Panel assignments, evaluation forms
+4. **PHASE 9:** Institution Accreditation (P05-P06)
+5. **PHASE 10:** Enforcement & Appeals (P08-P12)
 
 ## Test Reports
 - `/app/test_reports/iteration_7.json` - Phases 3-5 Tests (93% pass rate, 14/15 tests)
