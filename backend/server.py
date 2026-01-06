@@ -2043,6 +2043,185 @@ async def get_application_summary(
     }
 
 
+@api_router.get("/candidate/applications/{application_id}/summary/pdf")
+async def download_application_summary_pdf(
+    application_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Download application summary as PDF"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+    
+    booking = await db.exam_bookings.find_one({"application_id": application_id}, {"_id": 0})
+    session = None
+    if booking:
+        session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
+    
+    # Generate PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=2*cm, bottomMargin=2*cm, leftMargin=2*cm, rightMargin=2*cm)
+    
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], alignment=TA_CENTER, fontSize=18, textColor=HexColor('#1e3a8a'))
+    header_style = ParagraphStyle('Header', parent=styles['Heading2'], alignment=TA_CENTER, fontSize=14, textColor=HexColor('#1e40af'))
+    section_style = ParagraphStyle('Section', parent=styles['Heading3'], fontSize=12, textColor=HexColor('#1e3a8a'), spaceAfter=10)
+    normal_style = ParagraphStyle('Normal', parent=styles['Normal'], fontSize=10)
+    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=9, textColor=HexColor('#6b7280'), alignment=TA_CENTER)
+    
+    elements = []
+    
+    # Header
+    elements.append(Paragraph("SURUHANJAYA TENAGA", title_style))
+    elements.append(Paragraph("(Energy Commission)", header_style))
+    elements.append(Spacer(1, 0.5*cm))
+    elements.append(Paragraph("<b>APPLICATION SUMMARY</b>", ParagraphStyle('Summary', parent=styles['Heading2'], alignment=TA_CENTER, fontSize=16)))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Application Status Banner
+    status_color = '#22c55e' if application.get('status') == 'payment_completed' else '#eab308' if 'pending' in application.get('status', '') else '#3b82f6'
+    elements.append(Paragraph(f"Status: <b>{application.get('status', 'N/A').upper().replace('_', ' ')}</b>", 
+                              ParagraphStyle('Status', parent=styles['Normal'], alignment=TA_CENTER, fontSize=12, textColor=HexColor(status_color))))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Application Details
+    elements.append(Paragraph("APPLICATION DETAILS", section_style))
+    app_data = [
+        ["Application Number:", application.get("application_number", "N/A")],
+        ["Submission Date:", application.get("created_at", "N/A")[:10] if application.get("created_at") else "N/A"],
+    ]
+    app_table = Table(app_data, colWidths=[5*cm, 10*cm])
+    app_table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(app_table)
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Candidate Details
+    elements.append(Paragraph("CANDIDATE INFORMATION", section_style))
+    applicant_details = application.get("applicant_details", {})
+    candidate_data = [
+        ["Full Name:", applicant_details.get("full_name", f"{user.get('first_name', '')} {user.get('last_name', '')}")],
+        ["IC/Passport:", applicant_details.get("ic_number", "N/A")],
+        ["Email:", user.get("email", "N/A")],
+        ["Phone:", applicant_details.get("phone", "N/A")],
+        ["Address:", applicant_details.get("address", "N/A")],
+    ]
+    candidate_table = Table(candidate_data, colWidths=[5*cm, 10*cm])
+    candidate_table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(candidate_table)
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Examination Details
+    elements.append(Paragraph("EXAMINATION DETAILS", section_style))
+    exam_data = [
+        ["Exam Type:", exam_type.get("name", "N/A") if exam_type else "N/A"],
+        ["Competency Class:", exam_type.get("competency_class", "N/A") if exam_type else "N/A"],
+        ["Duration:", f"{exam_type.get('duration_minutes', 0)} minutes" if exam_type else "N/A"],
+        ["Passing Score:", f"{exam_type.get('passing_score', 0)}%" if exam_type else "N/A"],
+    ]
+    exam_table = Table(exam_data, colWidths=[5*cm, 10*cm])
+    exam_table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+    elements.append(exam_table)
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Employer Details
+    employer_details = application.get("employer_details", {})
+    if employer_details:
+        elements.append(Paragraph("EMPLOYER INFORMATION", section_style))
+        employer_data = [
+            ["Company Name:", employer_details.get("company_name", "N/A")],
+            ["Job Title:", employer_details.get("job_title", "N/A")],
+            ["Address:", employer_details.get("address", "N/A")],
+            ["Supervisor:", employer_details.get("supervisor_name", "N/A")],
+        ]
+        employer_table = Table(employer_data, colWidths=[5*cm, 10*cm])
+        employer_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        elements.append(employer_table)
+        elements.append(Spacer(1, 0.5*cm))
+    
+    # Payment Details
+    if application.get("payment_status") == "completed":
+        elements.append(Paragraph("PAYMENT INFORMATION", section_style))
+        payment_data = [
+            ["Payment Status:", "COMPLETED"],
+            ["Reference Number:", application.get("payment_reference", "N/A")],
+            ["Amount Paid:", f"RM {application.get('payment_amount', 0):.2f}"],
+            ["Payment Date:", application.get("payment_date", "N/A")[:10] if application.get("payment_date") else "N/A"],
+        ]
+        payment_table = Table(payment_data, colWidths=[5*cm, 10*cm])
+        payment_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        elements.append(payment_table)
+        elements.append(Spacer(1, 0.5*cm))
+    
+    # Booking Details
+    if booking and session:
+        elements.append(Paragraph("EXAM BOOKING", section_style))
+        booking_data = [
+            ["Docket Number:", booking.get("docket_number", "N/A")],
+            ["Session Date:", session.get("session_date", "N/A")],
+            ["Session Time:", f"{session.get('start_time', '')} - {session.get('end_time', '')}"],
+            ["Venue:", session.get("venue", "N/A")],
+        ]
+        booking_table = Table(booking_data, colWidths=[5*cm, 10*cm])
+        booking_table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ]))
+        elements.append(booking_table)
+    
+    elements.append(Spacer(1, 1.5*cm))
+    elements.append(Paragraph("This is a computer-generated document. No signature is required.", footer_style))
+    elements.append(Paragraph(f"Generated on: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC", footer_style))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    filename = f"application_summary_{application.get('application_number', 'unknown')}.pdf"
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
 @api_router.get("/candidate/bookings")
 async def list_candidate_bookings(current_user: Dict = Depends(get_current_user)):
     """List all bookings for the current candidate"""
