@@ -3685,6 +3685,452 @@ async def get_dashboard_stats(current_user: Dict = Depends(get_current_user)):
     return {"stats": stats, "role_type": role_type}
 
 
+# ============ CERTIFICATE GENERATION (Phase 8) ============
+
+def generate_certificate_number_func():
+    """Generate unique certificate number"""
+    year = datetime.now(timezone.utc).strftime("%Y")
+    random_part = uuid.uuid4().hex[:8].upper()
+    return f"CERT-{year}-{random_part}"
+
+
+@api_router.post("/staff/results/{result_id}/certificate")
+async def generate_certificate(
+    result_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Generate certificate for a passed exam result"""
+    result = await db.exam_results.find_one({"id": result_id}, {"_id": 0})
+    if not result:
+        raise HTTPException(status_code=404, detail="Result not found")
+    
+    if result["status"] != "pass":
+        raise HTTPException(status_code=400, detail="Certificate can only be generated for passed results")
+    
+    # Check if certificate already exists
+    existing = await db.certificates.find_one({"result_id": result_id}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Certificate already generated")
+    
+    # Get application and candidate details
+    application = await db.written_exam_applications.find_one({"id": result["application_id"]}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0}) if candidate else None
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    
+    # Generate certificate
+    certificate_number = generate_certificate_number_func()
+    issue_date = datetime.now(timezone.utc)
+    expiry_date = issue_date + timedelta(days=365 * 3)  # 3 years validity
+    
+    certificate_id = generate_uuid()
+    certificate = {
+        "id": certificate_id,
+        "certificate_number": certificate_number,
+        "result_id": result_id,
+        "application_id": application["id"],
+        "candidate_id": application["candidate_id"],
+        "candidate_name": application.get("applicant_details", {}).get("full_name"),
+        "candidate_ic": application.get("applicant_details", {}).get("ic_number"),
+        "exam_type_id": application["exam_type_id"],
+        "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+        "competency_class": exam_type.get("competency_class") if exam_type else "N/A",
+        "score": result["percentage"],
+        "issue_date": issue_date.isoformat(),
+        "expiry_date": expiry_date.isoformat(),
+        "status": "active",  # active, suspended, revoked, expired
+        "issued_by": current_user.get("sub"),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.certificates.insert_one(certificate)
+    
+    # Update application with certificate
+    await db.written_exam_applications.update_one(
+        {"id": application["id"]},
+        {"$set": {"certificate_id": certificate_id, "status": "certified", "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Notify candidate
+    if candidate:
+        notification = {
+            "id": generate_uuid(),
+            "user_id": candidate["user_id"],
+            "type": "certificate_issued",
+            "subject": "Certificate Issued",
+            "message": f"Your certificate ({certificate_number}) has been issued. Valid until {expiry_date.strftime('%Y-%m-%d')}.",
+            "reference_type": "certificate",
+            "reference_id": certificate_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="certificates",
+        entity_type="certificate",
+        entity_id=certificate_id,
+        new_value={"certificate_number": certificate_number},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Issued certificate: {certificate_number}"
+    )
+    
+    return {"id": certificate_id, "certificate_number": certificate_number, "message": "Certificate generated"}
+
+
+@api_router.get("/staff/certificates")
+async def list_certificates(
+    status: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all certificates"""
+    query = {}
+    if status:
+        query["status"] = status
+    
+    total = await db.certificates.count_documents(query)
+    certificates = await db.certificates.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    return {"certificates": certificates, "total": total}
+
+
+@api_router.get("/candidate/certificates")
+async def list_candidate_certificates(
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get certificates for the current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    certificates = await db.certificates.find({"candidate_id": candidate["id"]}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    
+    return {"certificates": certificates}
+
+
+@api_router.get("/candidate/certificates/{certificate_id}/pdf")
+async def download_certificate_pdf(
+    certificate_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Download certificate as PDF with QR code"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    certificate = await db.certificates.find_one(
+        {"id": certificate_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not certificate:
+        raise HTTPException(status_code=404, detail="Certificate not found")
+    
+    # Get application for photo
+    application = await db.written_exam_applications.find_one({"id": certificate["application_id"]}, {"_id": 0})
+    
+    # Generate QR code for verification
+    import qrcode
+    verification_url = f"{os.environ.get('FRONTEND_URL', 'https://stenergyexam.preview.emergentagent.com')}/verify/certificate/{certificate['certificate_number']}"
+    qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=5, border=2)
+    qr.add_data(verification_url)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    qr_buffer = BytesIO()
+    qr_img.save(qr_buffer, format="PNG")
+    qr_buffer.seek(0)
+    
+    # Generate PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=2*cm, bottomMargin=2*cm, leftMargin=2*cm, rightMargin=2*cm)
+    
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], alignment=TA_CENTER, fontSize=24, textColor=HexColor('#1e3a8a'), spaceAfter=10)
+    header_style = ParagraphStyle('Header', parent=styles['Heading2'], alignment=TA_CENTER, fontSize=14, textColor=HexColor('#1e40af'))
+    cert_style = ParagraphStyle('Cert', parent=styles['Normal'], alignment=TA_CENTER, fontSize=12)
+    name_style = ParagraphStyle('Name', parent=styles['Heading1'], alignment=TA_CENTER, fontSize=28, textColor=HexColor('#1e3a8a'), fontName='Helvetica-Bold')
+    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=9, textColor=HexColor('#6b7280'), alignment=TA_CENTER)
+    
+    elements = []
+    
+    # Header with border effect
+    elements.append(Paragraph("SURUHANJAYA TENAGA", title_style))
+    elements.append(Paragraph("(Energy Commission Malaysia)", header_style))
+    elements.append(Spacer(1, 0.5*cm))
+    elements.append(Paragraph("CERTIFICATE OF COMPETENCY", ParagraphStyle('CertTitle', alignment=TA_CENTER, fontSize=20, fontName='Helvetica-Bold', textColor=HexColor('#dc2626'))))
+    elements.append(Spacer(1, 1*cm))
+    
+    # Certificate body
+    elements.append(Paragraph("This is to certify that", cert_style))
+    elements.append(Spacer(1, 0.5*cm))
+    elements.append(Paragraph(certificate["candidate_name"].upper(), name_style))
+    elements.append(Spacer(1, 0.3*cm))
+    elements.append(Paragraph(f"IC/Passport: {certificate.get('candidate_ic', 'N/A')}", cert_style))
+    elements.append(Spacer(1, 0.5*cm))
+    elements.append(Paragraph("has successfully completed the examination for", cert_style))
+    elements.append(Spacer(1, 0.3*cm))
+    elements.append(Paragraph(f"<b>{certificate['exam_type_name']}</b>", ParagraphStyle('ExamName', alignment=TA_CENTER, fontSize=16, textColor=HexColor('#1e3a8a'))))
+    elements.append(Spacer(1, 0.3*cm))
+    elements.append(Paragraph(f"Competency Class: {certificate.get('competency_class', 'N/A').replace('_', ' ').upper()}", cert_style))
+    elements.append(Spacer(1, 0.5*cm))
+    elements.append(Paragraph(f"with a score of <b>{certificate['score']:.1f}%</b>", cert_style))
+    elements.append(Spacer(1, 1*cm))
+    
+    # Certificate details table
+    issue_date = certificate.get("issue_date", "")[:10]
+    expiry_date = certificate.get("expiry_date", "")[:10]
+    
+    details = [
+        ["Certificate Number:", certificate["certificate_number"]],
+        ["Issue Date:", issue_date],
+        ["Valid Until:", expiry_date],
+    ]
+    details_table = Table(details, colWidths=[5*cm, 8*cm])
+    details_table.setStyle(TableStyle([
+        ('FONTSIZE', (0, 0), (-1, -1), 11),
+        ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+        ('ALIGN', (1, 0), (1, -1), 'LEFT'),
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+    ]))
+    elements.append(details_table)
+    elements.append(Spacer(1, 1*cm))
+    
+    # QR Code
+    qr_img_reportlab = Image(qr_buffer, width=3*cm, height=3*cm)
+    qr_table = Table([[qr_img_reportlab]], colWidths=[17*cm])
+    qr_table.setStyle(TableStyle([('ALIGN', (0, 0), (-1, -1), 'CENTER')]))
+    elements.append(qr_table)
+    elements.append(Paragraph("Scan QR code to verify certificate authenticity", footer_style))
+    
+    elements.append(Spacer(1, 1*cm))
+    elements.append(Paragraph("This certificate is issued under the Gas Supply Act 1993 and", footer_style))
+    elements.append(Paragraph("Gas Supply Regulations. It is valid for gas competency work in Malaysia.", footer_style))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    filename = f"certificate_{certificate['certificate_number']}.pdf"
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
+# ============ PUBLIC CERTIFICATE VERIFICATION ============
+
+@api_router.get("/verify/certificate/{certificate_number}")
+async def verify_certificate(certificate_number: str):
+    """Public endpoint to verify certificate authenticity"""
+    certificate = await db.certificates.find_one(
+        {"certificate_number": certificate_number},
+        {"_id": 0}
+    )
+    
+    if not certificate:
+        return {
+            "valid": False,
+            "message": "Certificate not found"
+        }
+    
+    # Check status
+    is_valid = certificate["status"] == "active"
+    
+    # Check expiry
+    expiry_date = datetime.fromisoformat(certificate["expiry_date"].replace("Z", "+00:00"))
+    is_expired = expiry_date < datetime.now(timezone.utc)
+    
+    if is_expired and certificate["status"] == "active":
+        is_valid = False
+        await db.certificates.update_one(
+            {"id": certificate["id"]},
+            {"$set": {"status": "expired"}}
+        )
+    
+    return {
+        "valid": is_valid and not is_expired,
+        "certificate_number": certificate["certificate_number"],
+        "holder_name": certificate["candidate_name"],
+        "exam_type": certificate["exam_type_name"],
+        "competency_class": certificate.get("competency_class", "N/A"),
+        "issue_date": certificate["issue_date"][:10],
+        "expiry_date": certificate["expiry_date"][:10],
+        "status": "expired" if is_expired else certificate["status"],
+        "message": "Certificate is valid and active" if (is_valid and not is_expired) else f"Certificate status: {certificate['status']}"
+    }
+
+
+# ============ INTERVIEW MODULE (Phase 7) ============
+
+class InterviewScheduleCreate(BaseModel):
+    result_id: str  # Written exam result
+    interview_date: str
+    start_time: str
+    end_time: str
+    venue: str
+    panel_members: List[str] = []  # List of interviewer user IDs
+
+
+@api_router.post("/staff/interviews/schedule")
+async def schedule_interview(
+    data: InterviewScheduleCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Schedule an interview for a passed written exam candidate"""
+    result = await db.exam_results.find_one({"id": data.result_id}, {"_id": 0})
+    if not result:
+        raise HTTPException(status_code=404, detail="Result not found")
+    
+    if result["status"] != "pass":
+        raise HTTPException(status_code=400, detail="Interview can only be scheduled for passed candidates")
+    
+    # Check if interview already scheduled
+    existing = await db.interview_schedules.find_one({"result_id": data.result_id}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail="Interview already scheduled for this result")
+    
+    application = await db.written_exam_applications.find_one({"id": result["application_id"]}, {"_id": 0})
+    
+    interview_id = generate_uuid()
+    interview = {
+        "id": interview_id,
+        "result_id": data.result_id,
+        "application_id": result["application_id"],
+        "candidate_id": application["candidate_id"],
+        "interview_date": data.interview_date,
+        "start_time": data.start_time,
+        "end_time": data.end_time,
+        "venue": data.venue,
+        "panel_members": data.panel_members,
+        "status": "scheduled",  # scheduled, completed, cancelled, no_show
+        "scheduled_by": current_user.get("sub"),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.interview_schedules.insert_one(interview)
+    
+    # Notify candidate
+    candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    if candidate:
+        notification = {
+            "id": generate_uuid(),
+            "user_id": candidate["user_id"],
+            "type": "interview_scheduled",
+            "subject": "Interview Scheduled",
+            "message": f"Your interview has been scheduled for {data.interview_date} at {data.start_time}. Venue: {data.venue}",
+            "reference_type": "interview",
+            "reference_id": interview_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    return {"id": interview_id, "message": "Interview scheduled successfully"}
+
+
+@api_router.get("/staff/interviews")
+async def list_interviews(
+    status: Optional[str] = None,
+    date: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff", "interviewer"]))
+):
+    """List scheduled interviews"""
+    query = {}
+    if status:
+        query["status"] = status
+    if date:
+        query["interview_date"] = date
+    
+    interviews = await db.interview_schedules.find(query, {"_id": 0}).sort("interview_date", 1).to_list(100)
+    
+    # Enrich with candidate details
+    for interview in interviews:
+        application = await db.written_exam_applications.find_one(
+            {"id": interview["application_id"]},
+            {"_id": 0, "applicant_details": 1, "application_number": 1}
+        )
+        if application:
+            interview["candidate_name"] = application.get("applicant_details", {}).get("full_name")
+            interview["application_number"] = application.get("application_number")
+    
+    return {"interviews": interviews}
+
+
+class InterviewEvaluationCreate(BaseModel):
+    score: int  # 1-10
+    remarks: str
+    recommendation: str  # pass, fail, re-interview
+
+
+@api_router.post("/staff/interviews/{interview_id}/evaluate")
+async def submit_interview_evaluation(
+    interview_id: str,
+    data: InterviewEvaluationCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff", "interviewer"]))
+):
+    """Submit interview evaluation"""
+    interview = await db.interview_schedules.find_one({"id": interview_id}, {"_id": 0})
+    if not interview:
+        raise HTTPException(status_code=404, detail="Interview not found")
+    
+    evaluation_id = generate_uuid()
+    evaluation = {
+        "id": evaluation_id,
+        "interview_id": interview_id,
+        "evaluator_id": current_user.get("sub"),
+        "score": data.score,
+        "remarks": data.remarks,
+        "recommendation": data.recommendation,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.interview_evaluations.insert_one(evaluation)
+    
+    # Update interview status
+    await db.interview_schedules.update_one(
+        {"id": interview_id},
+        {"$set": {"status": "completed", "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # If passed, update application for certificate eligibility
+    if data.recommendation == "pass":
+        await db.written_exam_applications.update_one(
+            {"id": interview["application_id"]},
+            {"$set": {"interview_status": "passed", "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+    
+    return {"id": evaluation_id, "message": "Evaluation submitted"}
+
+
+@api_router.get("/candidate/interviews")
+async def list_candidate_interviews(
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get interviews for current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    interviews = await db.interview_schedules.find({"candidate_id": candidate["id"]}, {"_id": 0}).to_list(50)
+    
+    return {"interviews": interviews}
+
+
 # ============ INSTITUTION ENDPOINTS ============
 
 @api_router.post("/institutions/register")
