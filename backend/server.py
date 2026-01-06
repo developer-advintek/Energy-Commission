@@ -1012,7 +1012,103 @@ async def create_exam_type(
     }
     await db.exam_types.insert_one(exam_type)
     
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="admin",
+        entity_type="exam_type",
+        entity_id=exam_type_id,
+        new_value={"name": name},
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Created exam type: {name}"
+    )
+    
     return {"id": exam_type_id, "message": "Exam type created successfully"}
+
+
+@api_router.put("/admin/exam-types/{exam_type_id}")
+async def update_exam_type(
+    exam_type_id: str,
+    exam_data: ExamTypeCreate,
+    request: Request = None,
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
+):
+    """Update an exam type"""
+    existing = await db.exam_types.find_one({"id": exam_type_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    fees = get_exam_fee(exam_data.competency_class.value)
+    
+    update_data = {
+        "name": exam_data.name,
+        "competency_class": exam_data.competency_class.value,
+        "description": exam_data.description,
+        "exam_fee": fees["exam"],
+        "registration_fee": fees["registration"],
+        "duration_minutes": exam_data.duration_minutes,
+        "passing_score": exam_data.passing_score,
+        "eligibility_requirements": exam_data.eligibility_requirements,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.exam_types.update_one({"id": exam_type_id}, {"$set": update_data})
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="admin",
+        entity_type="exam_type",
+        entity_id=exam_type_id,
+        old_value={"name": existing.get("name")},
+        new_value={"name": exam_data.name},
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Updated exam type: {exam_data.name}"
+    )
+    
+    return {"message": "Exam type updated successfully"}
+
+
+@api_router.put("/admin/exam-types/{exam_type_id}/toggle")
+async def toggle_exam_type(
+    exam_type_id: str,
+    request: Request = None,
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
+):
+    """Enable or disable an exam type"""
+    existing = await db.exam_types.find_one({"id": exam_type_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    new_status = not existing.get("is_active", True)
+    
+    await db.exam_types.update_one(
+        {"id": exam_type_id},
+        {"$set": {"is_active": new_status, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="admin",
+        entity_type="exam_type",
+        entity_id=exam_type_id,
+        old_value={"is_active": existing.get("is_active")},
+        new_value={"is_active": new_status},
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"{'Enabled' if new_status else 'Disabled'} exam type: {existing.get('name')}"
+    )
+    
+    return {"message": f"Exam type {'enabled' if new_status else 'disabled'}", "is_active": new_status}
 
 
 # ============ EXAM SESSION MANAGEMENT ============
