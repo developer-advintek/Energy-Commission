@@ -266,10 +266,11 @@ const NewApplication = () => {
   const steps = [
     { num: 1, title: 'Exam Type', icon: FileText },
     { num: 2, title: 'Personal Details', icon: User },
-    { num: 3, title: 'Employer', icon: Building2 },
-    { num: 4, title: 'Experience', icon: Briefcase },
-    { num: 5, title: 'Documents', icon: Upload },
-    { num: 6, title: 'Review', icon: CheckCircle },
+    { num: 3, title: 'Photo', icon: Camera },
+    { num: 4, title: 'Employer', icon: Building2 },
+    { num: 5, title: 'Experience', icon: Briefcase },
+    { num: 6, title: 'Documents', icon: Upload },
+    { num: 7, title: 'Review', icon: CheckCircle },
   ];
 
   const getDocTypeLabel = (type) => DOCUMENT_TYPES.find(d => d.value === type)?.label || type;
