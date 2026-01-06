@@ -1901,8 +1901,8 @@ async def auto_grade_exam(
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
     
-    if booking.get("attendance_status") != "present":
-        raise HTTPException(status_code=400, detail="Candidate not marked present for this exam")
+    if booking.get("attendance_status") not in ["present", "late"]:
+        raise HTTPException(status_code=400, detail="Candidate must be marked present or late for this exam")
     
     # Get session and paper
     session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
