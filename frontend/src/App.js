@@ -206,7 +206,7 @@ function App() {
             } />
             <Route path="/candidate/results" element={
               <ProtectedRoute allowedRoles={['candidate']}>
-                <CandidateDashboard />
+                <ResultsPage />
               </ProtectedRoute>
             } />
             <Route path="/candidate/certificates" element={
