@@ -3130,6 +3130,791 @@ async def list_institutions(
     return {"institutions": institutions, "total": total}
 
 
+# ============ ST STAFF: INSTITUTION APPROVAL ============
+
+@api_router.put("/staff/institutions/{institution_id}/approve")
+async def approve_institution(
+    institution_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """ST Staff approves an institution registration"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"id": institution_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    if institution.get("is_active"):
+        raise HTTPException(status_code=400, detail="Institution is already approved")
+    
+    # Approve institution
+    await db.institutions.update_one(
+        {"id": institution_id},
+        {
+            "$set": {
+                "is_active": True,
+                "accreditation_status": "approved",
+                "approved_by": user_id,
+                "approved_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Activate the admin user
+    if institution.get("user_id"):
+        await db.users.update_one(
+            {"id": institution["user_id"]},
+            {"$set": {"is_active": True, "is_verified": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        # Notify institution admin
+        notification = {
+            "id": generate_uuid(),
+            "user_id": institution["user_id"],
+            "type": "institution_approved",
+            "subject": "Institution Registration Approved",
+            "message": f"Your institution '{institution['name']}' has been approved. You can now log in and manage your institution.",
+            "reference_type": "institution",
+            "reference_id": institution_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="APPROVE",
+        module="institutions",
+        entity_type="institution",
+        entity_id=institution_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Approved institution: {institution['name']}"
+    )
+    
+    return {"message": "Institution approved successfully"}
+
+
+@api_router.put("/staff/institutions/{institution_id}/reject")
+async def reject_institution(
+    institution_id: str,
+    rejection_reason: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """ST Staff rejects an institution registration"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"id": institution_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    # Reject institution
+    await db.institutions.update_one(
+        {"id": institution_id},
+        {
+            "$set": {
+                "accreditation_status": "rejected",
+                "rejection_reason": rejection_reason,
+                "rejected_by": user_id,
+                "rejected_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Notify institution admin
+    if institution.get("user_id"):
+        notification = {
+            "id": generate_uuid(),
+            "user_id": institution["user_id"],
+            "type": "institution_rejected",
+            "subject": "Institution Registration Rejected",
+            "message": f"Your institution registration has been rejected. Reason: {rejection_reason}",
+            "reference_type": "institution",
+            "reference_id": institution_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    return {"message": "Institution rejected"}
+
+
+# ============ INSTITUTION ADMIN: BATCH UPLOAD ============
+
+def generate_batch_number():
+    """Generate unique batch reference number"""
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    random_part = uuid.uuid4().hex[:6].upper()
+    return f"BATCH-{timestamp}-{random_part}"
+
+
+@api_router.get("/institution/dashboard")
+async def get_institution_dashboard(
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Get institution admin dashboard data"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    institution_id = institution["id"]
+    
+    # Get stats
+    total_batches = await db.student_batches.count_documents({"institution_id": institution_id})
+    pending_batches = await db.student_batches.count_documents({"institution_id": institution_id, "status": {"$in": ["submitted", "under_review"]}})
+    approved_batches = await db.student_batches.count_documents({"institution_id": institution_id, "status": "approved"})
+    total_students = await db.batch_students.count_documents({"institution_id": institution_id})
+    
+    return {
+        "institution": institution,
+        "stats": {
+            "total_batches": total_batches,
+            "pending_batches": pending_batches,
+            "approved_batches": approved_batches,
+            "total_students": total_students
+        }
+    }
+
+
+@api_router.post("/institution/batches")
+async def create_student_batch(
+    batch_name: str,
+    exam_type_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Create a new student batch"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    if not institution.get("is_active"):
+        raise HTTPException(status_code=403, detail="Institution is not active")
+    
+    # Verify exam type exists
+    exam_type = await db.exam_types.find_one({"id": exam_type_id}, {"_id": 0})
+    if not exam_type:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    batch_id = generate_uuid()
+    batch = {
+        "id": batch_id,
+        "institution_id": institution["id"],
+        "exam_type_id": exam_type_id,
+        "batch_name": batch_name,
+        "batch_number": generate_batch_number(),
+        "student_count": 0,
+        "status": "draft",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.student_batches.insert_one(batch)
+    
+    return {"id": batch_id, "batch_number": batch["batch_number"], "message": "Batch created successfully"}
+
+
+@api_router.get("/institution/batches")
+async def list_institution_batches(
+    status: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 20,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """List batches for the current institution"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    query = {"institution_id": institution["id"]}
+    if status:
+        query["status"] = status
+    
+    total = await db.student_batches.count_documents(query)
+    batches = await db.student_batches.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    # Enrich with exam type names
+    for batch in batches:
+        exam_type = await db.exam_types.find_one({"id": batch["exam_type_id"]}, {"_id": 0, "name": 1})
+        batch["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+    
+    return {"batches": batches, "total": total}
+
+
+@api_router.get("/institution/batches/{batch_id}")
+async def get_batch_details(
+    batch_id: str,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Get batch details with students"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    # Get exam type
+    exam_type = await db.exam_types.find_one({"id": batch["exam_type_id"]}, {"_id": 0})
+    batch["exam_type"] = exam_type
+    
+    # Get students
+    students = await db.batch_students.find(
+        {"batch_id": batch_id},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    return {"batch": batch, "students": students}
+
+
+class StudentUploadData(BaseModel):
+    name: str
+    email: EmailStr
+    ic_number: str
+    phone: Optional[str] = None
+
+
+@api_router.post("/institution/batches/{batch_id}/students")
+async def add_students_to_batch(
+    batch_id: str,
+    students: List[StudentUploadData],
+    request: Request,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Add students to a batch (manual or from parsed CSV/Excel)"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    if batch["status"] not in ["draft", "amendment_required"]:
+        raise HTTPException(status_code=400, detail="Cannot add students to a submitted batch")
+    
+    # Validate for duplicates within this batch and across institution
+    errors = []
+    valid_students = []
+    
+    for idx, student in enumerate(students):
+        # Check duplicate email within batch
+        existing_email = await db.batch_students.find_one({
+            "batch_id": batch_id,
+            "email": student.email
+        })
+        if existing_email:
+            errors.append({"row": idx + 1, "field": "email", "error": f"Duplicate email: {student.email}"})
+            continue
+        
+        # Check duplicate IC within batch
+        existing_ic = await db.batch_students.find_one({
+            "batch_id": batch_id,
+            "ic_number": student.ic_number
+        })
+        if existing_ic:
+            errors.append({"row": idx + 1, "field": "ic_number", "error": f"Duplicate IC: {student.ic_number}"})
+            continue
+        
+        valid_students.append(student)
+    
+    # Insert valid students
+    inserted_count = 0
+    for student in valid_students:
+        student_record = {
+            "id": generate_uuid(),
+            "batch_id": batch_id,
+            "institution_id": institution["id"],
+            "name": student.name,
+            "email": student.email,
+            "ic_number": student.ic_number,
+            "phone": student.phone,
+            "status": "pending",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.batch_students.insert_one(student_record)
+        inserted_count += 1
+    
+    # Update batch student count
+    total_students = await db.batch_students.count_documents({"batch_id": batch_id})
+    await db.student_batches.update_one(
+        {"id": batch_id},
+        {"$set": {"student_count": total_students, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {
+        "inserted": inserted_count,
+        "errors": errors,
+        "total_students": total_students,
+        "message": f"Added {inserted_count} students to batch"
+    }
+
+
+@api_router.delete("/institution/batches/{batch_id}/students/{student_id}")
+async def remove_student_from_batch(
+    batch_id: str,
+    student_id: str,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Remove a student from a batch"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    if batch["status"] not in ["draft", "amendment_required"]:
+        raise HTTPException(status_code=400, detail="Cannot remove students from a submitted batch")
+    
+    result = await db.batch_students.delete_one({"id": student_id, "batch_id": batch_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Student not found")
+    
+    # Update count
+    total_students = await db.batch_students.count_documents({"batch_id": batch_id})
+    await db.student_batches.update_one(
+        {"id": batch_id},
+        {"$set": {"student_count": total_students, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": "Student removed", "total_students": total_students}
+
+
+@api_router.post("/institution/batches/{batch_id}/submit")
+async def submit_batch_for_review(
+    batch_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Submit a batch for ST Staff review"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    if batch["status"] not in ["draft", "amendment_required"]:
+        raise HTTPException(status_code=400, detail="Batch cannot be submitted in current status")
+    
+    if batch["student_count"] == 0:
+        raise HTTPException(status_code=400, detail="Cannot submit empty batch")
+    
+    # Update status
+    await db.student_batches.update_one(
+        {"id": batch_id},
+        {
+            "$set": {
+                "status": "submitted",
+                "submitted_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Notify ST Staff
+    staff_roles = await db.roles.find({"role_type": {"$in": ["super_admin", "st_staff"]}}, {"_id": 0, "id": 1}).to_list(100)
+    staff_role_ids = [r["id"] for r in staff_roles]
+    staff_users = await db.users.find({"role_ids": {"$in": staff_role_ids}, "is_active": True}, {"_id": 0, "id": 1}).to_list(100)
+    
+    for staff in staff_users:
+        notification = {
+            "id": generate_uuid(),
+            "user_id": staff["id"],
+            "type": "batch_submitted",
+            "subject": "New Student Batch Submitted",
+            "message": f"Institution '{institution['name']}' has submitted batch '{batch['batch_name']}' with {batch['student_count']} students for review.",
+            "reference_type": "batch",
+            "reference_id": batch_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="SUBMIT",
+        module="batches",
+        entity_type="batch",
+        entity_id=batch_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Submitted batch {batch['batch_number']} for review"
+    )
+    
+    return {"message": "Batch submitted for review"}
+
+
+# ============ ST STAFF: BATCH REVIEW ============
+
+@api_router.get("/staff/batches")
+async def list_batches_for_review(
+    status: Optional[str] = "submitted",
+    institution_id: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 20,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List student batches for staff review"""
+    query = {}
+    if status:
+        if status == "pending":
+            query["status"] = {"$in": ["submitted", "under_review"]}
+        else:
+            query["status"] = status
+    if institution_id:
+        query["institution_id"] = institution_id
+    
+    total = await db.student_batches.count_documents(query)
+    batches = await db.student_batches.find(query, {"_id": 0}).sort("submitted_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    # Enrich with institution and exam type names
+    for batch in batches:
+        institution = await db.institutions.find_one({"id": batch["institution_id"]}, {"_id": 0, "name": 1})
+        exam_type = await db.exam_types.find_one({"id": batch["exam_type_id"]}, {"_id": 0, "name": 1})
+        batch["institution_name"] = institution.get("name") if institution else "N/A"
+        batch["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+    
+    return {"batches": batches, "total": total}
+
+
+@api_router.get("/staff/batches/{batch_id}")
+async def get_batch_for_review(
+    batch_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get batch details for staff review"""
+    batch = await db.student_batches.find_one({"id": batch_id}, {"_id": 0})
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    # Enrich
+    institution = await db.institutions.find_one({"id": batch["institution_id"]}, {"_id": 0})
+    exam_type = await db.exam_types.find_one({"id": batch["exam_type_id"]}, {"_id": 0})
+    batch["institution"] = institution
+    batch["exam_type"] = exam_type
+    
+    # Get students
+    students = await db.batch_students.find({"batch_id": batch_id}, {"_id": 0}).to_list(1000)
+    
+    return {"batch": batch, "students": students}
+
+
+class BatchReviewData(BaseModel):
+    status: str  # approved, rejected, amendment_required
+    review_notes: Optional[str] = None
+    amendment_notes: Optional[str] = None
+
+
+@api_router.put("/staff/batches/{batch_id}/review")
+async def review_batch(
+    batch_id: str,
+    review_data: BatchReviewData,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Review a student batch (approve/reject/request amendment)"""
+    user_id = current_user.get("sub")
+    
+    batch = await db.student_batches.find_one({"id": batch_id}, {"_id": 0})
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    if batch["status"] not in ["submitted", "under_review"]:
+        raise HTTPException(status_code=400, detail="Batch is not pending review")
+    
+    # Validate status
+    if review_data.status not in ["approved", "rejected", "amendment_required"]:
+        raise HTTPException(status_code=400, detail="Invalid review status")
+    
+    update_data = {
+        "status": review_data.status,
+        "reviewed_by": user_id,
+        "review_date": datetime.now(timezone.utc).isoformat(),
+        "review_notes": review_data.review_notes,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    if review_data.status == "amendment_required":
+        update_data["amendment_notes"] = review_data.amendment_notes
+    
+    await db.student_batches.update_one({"id": batch_id}, {"$set": update_data})
+    
+    # Get institution for notification
+    institution = await db.institutions.find_one({"id": batch["institution_id"]}, {"_id": 0})
+    
+    # If approved, create candidate records and applications
+    if review_data.status == "approved":
+        exam_type = await db.exam_types.find_one({"id": batch["exam_type_id"]}, {"_id": 0})
+        students = await db.batch_students.find({"batch_id": batch_id}, {"_id": 0}).to_list(1000)
+        
+        # Calculate payment
+        total_fee = (exam_type.get("exam_fee", 0) + exam_type.get("registration_fee", 0)) * len(students)
+        
+        await db.student_batches.update_one(
+            {"id": batch_id},
+            {"$set": {"payment_amount": total_fee, "payment_status": "pending"}}
+        )
+        
+        # Process each student
+        for student in students:
+            try:
+                # Create user account
+                temp_password = f"Temp@{uuid.uuid4().hex[:8]}"
+                new_user_id = generate_uuid()
+                
+                # Get candidate role
+                candidate_role = await db.roles.find_one({"role_type": "candidate"}, {"_id": 0})
+                if not candidate_role:
+                    continue
+                
+                user = {
+                    "id": new_user_id,
+                    "email": student["email"],
+                    "password_hash": hash_password(temp_password),
+                    "first_name": student["name"].split()[0],
+                    "last_name": " ".join(student["name"].split()[1:]) if len(student["name"].split()) > 1 else "",
+                    "phone": student.get("phone"),
+                    "mfa_enabled": False,
+                    "is_active": True,
+                    "is_verified": False,  # Will need to verify
+                    "failed_attempts": 0,
+                    "role_ids": [candidate_role["id"]],
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.users.insert_one(user)
+                
+                # Create candidate profile
+                candidate_id = generate_uuid()
+                candidate_profile = {
+                    "id": candidate_id,
+                    "user_id": new_user_id,
+                    "institution_id": batch["institution_id"],
+                    "batch_id": batch_id,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.candidates.insert_one(candidate_profile)
+                
+                # Create application
+                application_id = generate_uuid()
+                application = {
+                    "id": application_id,
+                    "candidate_id": candidate_id,
+                    "exam_type_id": batch["exam_type_id"],
+                    "application_number": generate_application_number(),
+                    "status": "payment_pending",  # Batch applications start at payment_pending
+                    "applicant_details": {
+                        "full_name": student["name"],
+                        "ic_number": student["ic_number"],
+                        "email": student["email"],
+                        "phone": student.get("phone")
+                    },
+                    "employer_details": {
+                        "company_name": institution["name"],
+                        "job_title": "Student",
+                        "address": institution["address"]
+                    },
+                    "experience_details": [],
+                    "documents": [],
+                    "source": "institution_batch",
+                    "batch_id": batch_id,
+                    "institution_id": batch["institution_id"],
+                    "payment_status": "pending",
+                    "payment_amount": exam_type.get("exam_fee", 0) + exam_type.get("registration_fee", 0),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.written_exam_applications.insert_one(application)
+                
+                # Update student record
+                await db.batch_students.update_one(
+                    {"id": student["id"]},
+                    {
+                        "$set": {
+                            "user_id": new_user_id,
+                            "candidate_id": candidate_id,
+                            "application_id": application_id,
+                            "status": "application_created",
+                            "updated_at": datetime.now(timezone.utc).isoformat()
+                        }
+                    }
+                )
+                
+            except Exception as e:
+                # Log error for this student
+                await db.batch_students.update_one(
+                    {"id": student["id"]},
+                    {
+                        "$set": {
+                            "status": "error",
+                            "error_message": str(e),
+                            "updated_at": datetime.now(timezone.utc).isoformat()
+                        }
+                    }
+                )
+    
+    # Notify institution admin
+    if institution and institution.get("user_id"):
+        status_msg = {
+            "approved": f"Your batch '{batch['batch_name']}' has been approved. Payment required for {batch['student_count']} students.",
+            "rejected": f"Your batch '{batch['batch_name']}' has been rejected. Reason: {review_data.review_notes or 'N/A'}",
+            "amendment_required": f"Amendment required for batch '{batch['batch_name']}'. Notes: {review_data.amendment_notes or 'N/A'}"
+        }
+        
+        notification = {
+            "id": generate_uuid(),
+            "user_id": institution["user_id"],
+            "type": f"batch_{review_data.status}",
+            "subject": f"Batch Review: {review_data.status.replace('_', ' ').title()}",
+            "message": status_msg.get(review_data.status),
+            "reference_type": "batch",
+            "reference_id": batch_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="REVIEW",
+        module="batches",
+        entity_type="batch",
+        entity_id=batch_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Reviewed batch {batch['batch_number']}: {review_data.status}"
+    )
+    
+    return {"message": f"Batch {review_data.status}"}
+
+
+# ============ INSTITUTION: BATCH PAYMENT ============
+
+@api_router.post("/institution/batches/{batch_id}/pay")
+async def pay_for_batch(
+    batch_id: str,
+    payment_method: str = "mock",
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Process payment for an approved batch (per-candidate payment)"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    if batch["status"] != "approved":
+        raise HTTPException(status_code=400, detail="Batch must be approved before payment")
+    
+    if batch.get("payment_status") == "completed":
+        raise HTTPException(status_code=400, detail="Payment already completed")
+    
+    # Mock payment
+    payment_ref = f"BPAY-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6].upper()}"
+    
+    # Update batch payment
+    await db.student_batches.update_one(
+        {"id": batch_id},
+        {
+            "$set": {
+                "payment_status": "completed",
+                "payment_reference": payment_ref,
+                "payment_date": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Update all student applications to payment_completed
+    students = await db.batch_students.find({"batch_id": batch_id, "application_id": {"$ne": None}}, {"_id": 0}).to_list(1000)
+    
+    for student in students:
+        if student.get("application_id"):
+            await db.written_exam_applications.update_one(
+                {"id": student["application_id"]},
+                {
+                    "$set": {
+                        "status": "payment_completed",
+                        "payment_status": "completed",
+                        "payment_reference": payment_ref,
+                        "payment_date": datetime.now(timezone.utc).isoformat(),
+                        "updated_at": datetime.now(timezone.utc).isoformat()
+                    }
+                }
+            )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="PAYMENT",
+        module="batches",
+        entity_type="batch",
+        entity_id=batch_id,
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Paid for batch {batch['batch_number']}: {payment_ref}"
+    )
+    
+    return {
+        "payment_reference": payment_ref,
+        "amount": batch.get("payment_amount", 0),
+        "students_count": len(students),
+        "message": "Payment successful. Students can now book exam sessions."
+    }
+
+
 # ============ SEED DATA ============
 
 @api_router.post("/seed")
