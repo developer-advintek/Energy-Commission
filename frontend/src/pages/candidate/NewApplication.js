@@ -858,7 +858,7 @@ const NewApplication = () => {
                 Previous
               </Button>
 
-              {step < 6 ? (
+              {step < 7 ? (
                 <Button
                   onClick={() => setStep(s => s + 1)}
                   disabled={!validateStep(step)}
@@ -871,11 +871,11 @@ const NewApplication = () => {
               ) : (
                 <Button
                   onClick={handleSubmit}
-                  disabled={loading}
+                  disabled={loading || uploadingPhoto}
                   className="bg-secondary-700 hover:bg-secondary-800"
                   data-testid="submit-application-btn"
                 >
-                  {loading ? 'Submitting...' : 'Submit Application'}
+                  {loading || uploadingPhoto ? 'Submitting...' : 'Submit Application'}
                   <CheckCircle className="ml-2 h-4 w-4" />
                 </Button>
               )}
