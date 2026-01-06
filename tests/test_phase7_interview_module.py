@@ -287,7 +287,8 @@ class TestInterviewBooking:
             "interview_app_id": "some-app-id",
             "interview_session_id": "invalid-session-id"
         })
-        assert response.status_code in [400, 404]
+        # 403 if candidate not found, 400/404 for invalid data
+        assert response.status_code in [400, 403, 404]
         print("✓ Booking with invalid session fails as expected")
 
 
