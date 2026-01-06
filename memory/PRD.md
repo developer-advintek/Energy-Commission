@@ -143,7 +143,15 @@ Build a comprehensive examination and competency certification management system
 - [x] **Batch Payment** - Per-candidate payment processed as single batch payment
 - [x] **Batch Applications** - Students' applications marked with `source=institution_batch`
 
-### New API Endpoints (P2)
+### 2026-01-06 - RBAC & Admin Fixes (Session 6 cont.)
+- [x] **FIX: Institution Admin Role Type** - Changed from 'institution' to 'institution_admin' across frontend
+- [x] **FIX: Emergent Branding Removed** - Deleted "Made with Emergent" badge from index.html
+- [x] **Dynamic Role Management** - Enhanced RoleManagement.js with permission matrix UI
+- [x] **Permission Matrix** - Module-based permissions (view, create, update, approve, delete)
+- [x] **Exam Management Page** - New ExamManagement.js for create/edit/toggle exam types
+- [x] **Role User Count** - API returns user count for each role
+- [x] **Exam Type Toggle** - Enable/disable exam types via API
+- [x] **Navigation Updates** - Updated admin nav to include Exams, Staff nav to include Batches
 **Institution Admin:**
 - GET `/api/institution/dashboard` - Institution dashboard stats
 - POST `/api/institution/batches` - Create student batch
