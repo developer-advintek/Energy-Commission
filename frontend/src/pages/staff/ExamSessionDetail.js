@@ -790,7 +790,7 @@ const ExamSessionDetail = () => {
           <DialogHeader>
             <DialogTitle>Grade Exam - {selectedBooking?.candidate_name}</DialogTitle>
             <DialogDescription>
-              Enter candidate's answers. Docket: {selectedBooking?.docket_number}
+              Enter candidate&apos;s answers. Docket: {selectedBooking?.docket_number}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
