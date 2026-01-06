@@ -172,6 +172,11 @@ function App() {
                 <ApplicationDetail />
               </ProtectedRoute>
             } />
+            <Route path="/candidate/applications/:id/book" element={
+              <ProtectedRoute allowedRoles={['candidate']}>
+                <ExamBooking />
+              </ProtectedRoute>
+            } />
             <Route path="/candidate/bookings" element={
               <ProtectedRoute allowedRoles={['candidate']}>
                 <CandidateDashboard />
