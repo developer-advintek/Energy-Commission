@@ -1111,6 +1111,584 @@ async def toggle_exam_type(
     return {"message": f"Exam type {'enabled' if new_status else 'disabled'}", "is_active": new_status}
 
 
+# ============ QUESTION BANK MANAGEMENT (ST STAFF) ============
+
+class QuestionCreate(BaseModel):
+    question_text: str
+    question_type: str = "mcq"  # mcq, true_false
+    options: List[Dict[str, Any]] = []
+    correct_answer: str
+    difficulty: str = "medium"  # easy, medium, hard
+    category: Optional[str] = None
+    marks: int = 1
+
+
+class QuestionBankCreate(BaseModel):
+    exam_type_id: str
+    name: str
+    version: str = "1.0"
+
+
+@api_router.post("/staff/question-banks")
+async def create_question_bank(
+    data: QuestionBankCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Create a new question bank for an exam type"""
+    user_id = current_user.get("sub")
+    
+    # Verify exam type exists
+    exam_type = await db.exam_types.find_one({"id": data.exam_type_id}, {"_id": 0})
+    if not exam_type:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    bank_id = generate_uuid()
+    bank = {
+        "id": bank_id,
+        "exam_type_id": data.exam_type_id,
+        "name": data.name,
+        "version": data.version,
+        "is_active": True,
+        "status": "draft",  # draft, approved, active
+        "question_count": 0,
+        "created_by": user_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.question_banks.insert_one(bank)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="question_bank",
+        entity_type="question_bank",
+        entity_id=bank_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Created question bank: {data.name}"
+    )
+    
+    return {"id": bank_id, "message": "Question bank created successfully"}
+
+
+@api_router.get("/staff/question-banks")
+async def list_question_banks(
+    exam_type_id: Optional[str] = None,
+    status: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List question banks"""
+    query = {}
+    if exam_type_id:
+        query["exam_type_id"] = exam_type_id
+    if status:
+        query["status"] = status
+    
+    banks = await db.question_banks.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    # Enrich with exam type names
+    for bank in banks:
+        exam_type = await db.exam_types.find_one({"id": bank["exam_type_id"]}, {"_id": 0, "name": 1})
+        bank["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+    
+    return {"question_banks": banks}
+
+
+@api_router.get("/staff/question-banks/{bank_id}")
+async def get_question_bank(
+    bank_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get question bank details with questions"""
+    bank = await db.question_banks.find_one({"id": bank_id}, {"_id": 0})
+    if not bank:
+        raise HTTPException(status_code=404, detail="Question bank not found")
+    
+    # Get exam type
+    exam_type = await db.exam_types.find_one({"id": bank["exam_type_id"]}, {"_id": 0})
+    bank["exam_type"] = exam_type
+    
+    # Get questions
+    questions = await db.questions.find({"bank_id": bank_id}, {"_id": 0}).to_list(500)
+    
+    # Stats
+    stats = {
+        "total": len(questions),
+        "easy": len([q for q in questions if q.get("difficulty") == "easy"]),
+        "medium": len([q for q in questions if q.get("difficulty") == "medium"]),
+        "hard": len([q for q in questions if q.get("difficulty") == "hard"]),
+        "active": len([q for q in questions if q.get("is_active", True)]),
+    }
+    
+    return {"bank": bank, "questions": questions, "stats": stats}
+
+
+@api_router.put("/staff/question-banks/{bank_id}")
+async def update_question_bank(
+    bank_id: str,
+    data: QuestionBankCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Update question bank details"""
+    bank = await db.question_banks.find_one({"id": bank_id}, {"_id": 0})
+    if not bank:
+        raise HTTPException(status_code=404, detail="Question bank not found")
+    
+    await db.question_banks.update_one(
+        {"id": bank_id},
+        {
+            "$set": {
+                "name": data.name,
+                "version": data.version,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    return {"message": "Question bank updated"}
+
+
+@api_router.put("/staff/question-banks/{bank_id}/status")
+async def update_question_bank_status(
+    bank_id: str,
+    status: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Update question bank status (draft, approved, active)"""
+    if status not in ["draft", "approved", "active"]:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    
+    bank = await db.question_banks.find_one({"id": bank_id}, {"_id": 0})
+    if not bank:
+        raise HTTPException(status_code=404, detail="Question bank not found")
+    
+    await db.question_banks.update_one(
+        {"id": bank_id},
+        {
+            "$set": {
+                "status": status,
+                "is_active": status == "active",
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="question_bank",
+        entity_type="question_bank",
+        entity_id=bank_id,
+        old_value={"status": bank.get("status")},
+        new_value={"status": status},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Updated question bank status to {status}"
+    )
+    
+    return {"message": f"Question bank status updated to {status}"}
+
+
+@api_router.post("/staff/question-banks/{bank_id}/questions")
+async def create_question(
+    bank_id: str,
+    data: QuestionCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Add a question to a question bank"""
+    bank = await db.question_banks.find_one({"id": bank_id}, {"_id": 0})
+    if not bank:
+        raise HTTPException(status_code=404, detail="Question bank not found")
+    
+    question_id = generate_uuid()
+    question = {
+        "id": question_id,
+        "bank_id": bank_id,
+        "question_text": data.question_text,
+        "question_type": data.question_type,
+        "options": data.options,
+        "correct_answer": data.correct_answer,
+        "difficulty": data.difficulty,
+        "category": data.category,
+        "marks": data.marks,
+        "is_active": True,
+        "created_by": current_user.get("sub"),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.questions.insert_one(question)
+    
+    # Update question count in bank
+    count = await db.questions.count_documents({"bank_id": bank_id})
+    await db.question_banks.update_one(
+        {"id": bank_id},
+        {"$set": {"question_count": count, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"id": question_id, "message": "Question created successfully"}
+
+
+@api_router.put("/staff/questions/{question_id}")
+async def update_question(
+    question_id: str,
+    data: QuestionCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Update a question"""
+    question = await db.questions.find_one({"id": question_id}, {"_id": 0})
+    if not question:
+        raise HTTPException(status_code=404, detail="Question not found")
+    
+    await db.questions.update_one(
+        {"id": question_id},
+        {
+            "$set": {
+                "question_text": data.question_text,
+                "question_type": data.question_type,
+                "options": data.options,
+                "correct_answer": data.correct_answer,
+                "difficulty": data.difficulty,
+                "category": data.category,
+                "marks": data.marks,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    return {"message": "Question updated"}
+
+
+@api_router.put("/staff/questions/{question_id}/toggle")
+async def toggle_question(
+    question_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Enable/disable a question"""
+    question = await db.questions.find_one({"id": question_id}, {"_id": 0})
+    if not question:
+        raise HTTPException(status_code=404, detail="Question not found")
+    
+    new_status = not question.get("is_active", True)
+    await db.questions.update_one(
+        {"id": question_id},
+        {"$set": {"is_active": new_status, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": f"Question {'enabled' if new_status else 'disabled'}", "is_active": new_status}
+
+
+@api_router.delete("/staff/questions/{question_id}")
+async def delete_question(
+    question_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Delete a question"""
+    question = await db.questions.find_one({"id": question_id}, {"_id": 0})
+    if not question:
+        raise HTTPException(status_code=404, detail="Question not found")
+    
+    bank_id = question["bank_id"]
+    await db.questions.delete_one({"id": question_id})
+    
+    # Update count
+    count = await db.questions.count_documents({"bank_id": bank_id})
+    await db.question_banks.update_one(
+        {"id": bank_id},
+        {"$set": {"question_count": count, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": "Question deleted"}
+
+
+# ============ EXAM ATTENDANCE & RESULTS ============
+
+@api_router.get("/staff/exam-sessions/{session_id}/attendance")
+async def get_session_attendance(
+    session_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get attendance list for an exam session"""
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Get all bookings for this session
+    bookings = await db.exam_bookings.find({"exam_session_id": session_id}, {"_id": 0}).to_list(500)
+    
+    # Enrich with candidate details
+    attendance_list = []
+    for booking in bookings:
+        application = await db.written_exam_applications.find_one(
+            {"id": booking["application_id"]}, 
+            {"_id": 0, "candidate_id": 1, "applicant_details": 1, "application_number": 1}
+        )
+        if application:
+            candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+            user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "email": 1}) if candidate else None
+            
+            attendance_list.append({
+                "booking_id": booking["id"],
+                "docket_number": booking.get("docket_number"),
+                "application_number": application.get("application_number"),
+                "candidate_name": application.get("applicant_details", {}).get("full_name"),
+                "candidate_email": user.get("email") if user else None,
+                "attendance_status": booking.get("attendance_status", "not_marked"),
+                "check_in_time": booking.get("check_in_time"),
+                "booking_date": booking.get("booking_date")
+            })
+    
+    return {
+        "session": session,
+        "attendance": attendance_list,
+        "total": len(attendance_list),
+        "present": len([a for a in attendance_list if a["attendance_status"] == "present"]),
+        "absent": len([a for a in attendance_list if a["attendance_status"] == "absent"])
+    }
+
+
+@api_router.put("/staff/bookings/{booking_id}/attendance")
+async def mark_attendance(
+    booking_id: str,
+    status: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Mark attendance for a candidate"""
+    if status not in ["present", "absent", "late"]:
+        raise HTTPException(status_code=400, detail="Invalid status. Use: present, absent, late")
+    
+    booking = await db.exam_bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    update_data = {
+        "attendance_status": status,
+        "attendance_marked_by": current_user.get("sub"),
+        "attendance_marked_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    if status == "present":
+        update_data["check_in_time"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.exam_bookings.update_one({"id": booking_id}, {"$set": update_data})
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="attendance",
+        entity_type="booking",
+        entity_id=booking_id,
+        new_value={"attendance_status": status},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Marked attendance as {status}"
+    )
+    
+    return {"message": f"Attendance marked as {status}"}
+
+
+@api_router.put("/staff/exam-sessions/{session_id}/lock-attendance")
+async def lock_session_attendance(
+    session_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Lock attendance for a session (no more changes allowed)"""
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Mark absent for all unmarked bookings
+    await db.exam_bookings.update_many(
+        {"exam_session_id": session_id, "attendance_status": {"$exists": False}},
+        {"$set": {"attendance_status": "absent", "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    await db.exam_bookings.update_many(
+        {"exam_session_id": session_id, "attendance_status": "not_marked"},
+        {"$set": {"attendance_status": "absent", "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Lock session
+    await db.exam_sessions.update_one(
+        {"id": session_id},
+        {
+            "$set": {
+                "attendance_locked": True,
+                "attendance_locked_by": current_user.get("sub"),
+                "attendance_locked_at": datetime.now(timezone.utc).isoformat(),
+                "status": "completed",
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    return {"message": "Attendance locked for session"}
+
+
+# ============ EXAM RESULTS ============
+
+class ResultCreate(BaseModel):
+    score: float
+    total_marks: float
+    status: str = "pending"  # pending, pass, fail
+    remarks: Optional[str] = None
+
+
+@api_router.post("/staff/bookings/{booking_id}/result")
+async def submit_exam_result(
+    booking_id: str,
+    data: ResultCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Submit exam result for a candidate"""
+    booking = await db.exam_bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    # Get application and exam type for pass threshold
+    application = await db.written_exam_applications.find_one({"id": booking["application_id"]}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    passing_score = exam_type.get("passing_score", 60) if exam_type else 60
+    
+    # Calculate percentage and determine pass/fail
+    percentage = (data.score / data.total_marks * 100) if data.total_marks > 0 else 0
+    result_status = "pass" if percentage >= passing_score else "fail"
+    
+    result_id = generate_uuid()
+    result = {
+        "id": result_id,
+        "booking_id": booking_id,
+        "application_id": booking["application_id"],
+        "candidate_id": application["candidate_id"],
+        "exam_type_id": application["exam_type_id"],
+        "session_id": booking["exam_session_id"],
+        "score": data.score,
+        "total_marks": data.total_marks,
+        "percentage": round(percentage, 2),
+        "passing_score": passing_score,
+        "status": result_status,
+        "remarks": data.remarks,
+        "graded_by": current_user.get("sub"),
+        "graded_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.exam_results.insert_one(result)
+    
+    # Update application status
+    new_app_status = "passed" if result_status == "pass" else "failed"
+    await db.written_exam_applications.update_one(
+        {"id": booking["application_id"]},
+        {"$set": {"status": new_app_status, "result_id": result_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Create notification for candidate
+    candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    if candidate:
+        notification = {
+            "id": generate_uuid(),
+            "user_id": candidate["user_id"],
+            "type": "exam_result",
+            "subject": f"Exam Result: {result_status.upper()}",
+            "message": f"Your exam result has been published. Score: {data.score}/{data.total_marks} ({percentage:.1f}%). Status: {result_status.upper()}",
+            "reference_type": "result",
+            "reference_id": result_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="results",
+        entity_type="exam_result",
+        entity_id=result_id,
+        new_value={"score": data.score, "status": result_status},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Submitted result: {result_status}"
+    )
+    
+    return {"id": result_id, "status": result_status, "percentage": percentage, "message": "Result submitted"}
+
+
+@api_router.get("/staff/results")
+async def list_exam_results(
+    session_id: Optional[str] = None,
+    status: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List exam results"""
+    query = {}
+    if session_id:
+        query["session_id"] = session_id
+    if status:
+        query["status"] = status
+    
+    total = await db.exam_results.count_documents(query)
+    results = await db.exam_results.find(query, {"_id": 0}).sort("graded_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    # Enrich with candidate and exam info
+    for result in results:
+        application = await db.written_exam_applications.find_one(
+            {"id": result["application_id"]},
+            {"_id": 0, "applicant_details": 1, "application_number": 1}
+        )
+        if application:
+            result["candidate_name"] = application.get("applicant_details", {}).get("full_name")
+            result["application_number"] = application.get("application_number")
+        
+        exam_type = await db.exam_types.find_one({"id": result["exam_type_id"]}, {"_id": 0, "name": 1})
+        result["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+    
+    return {"results": results, "total": total}
+
+
+@api_router.get("/candidate/results")
+async def list_candidate_results(
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get exam results for the current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    results = await db.exam_results.find({"candidate_id": candidate["id"]}, {"_id": 0}).sort("graded_at", -1).to_list(50)
+    
+    # Enrich
+    for result in results:
+        exam_type = await db.exam_types.find_one({"id": result["exam_type_id"]}, {"_id": 0, "name": 1})
+        result["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+        
+        session = await db.exam_sessions.find_one({"id": result["session_id"]}, {"_id": 0, "session_date": 1})
+        result["exam_date"] = session.get("session_date") if session else "N/A"
+    
+    return {"results": results}
+
+
 # ============ EXAM SESSION MANAGEMENT ============
 
 @api_router.get("/exam-sessions")
