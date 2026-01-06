@@ -30,6 +30,7 @@ import AuditLogs from "./pages/admin/AuditLogs";
 // Staff Pages
 import StaffDashboard from "./pages/staff/Dashboard";
 import StaffApplications from "./pages/staff/Applications";
+import StaffApplicationDetail from "./pages/staff/ApplicationDetail";
 
 const InstitutionDashboard = () => (
   <div className="p-8">
