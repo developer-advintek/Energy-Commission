@@ -575,8 +575,8 @@ const NewApplication = () => {
               </div>
             )}
 
-            {/* Step 4: Experience */}
-            {step === 4 && (
+            {/* Step 5: Experience */}
+            {step === 5 && (
               <div className="space-y-6">
                 <div>
                   <Label className="text-base font-semibold">Work Experience</Label>
