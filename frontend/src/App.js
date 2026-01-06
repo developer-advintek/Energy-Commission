@@ -35,22 +35,21 @@ import StaffApplications from "./pages/staff/Applications";
 import StaffApplicationDetail from "./pages/staff/ApplicationDetail";
 import QuestionBank from "./pages/staff/QuestionBank";
 import ExamSessionDetail from "./pages/staff/ExamSessionDetail";
+import InterviewSessions from "./pages/staff/InterviewSessions";
+import InterviewSessionDetail from "./pages/staff/InterviewSessionDetail";
 
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
 import ResultsPage from "./pages/candidate/Results";
+import CandidateInterviews from "./pages/candidate/Interviews";
+
+// Interviewer Pages
+import InterviewerDashboardPage from "./pages/interviewer/Dashboard";
 
 const InstitutionDashboard = () => (
   <div className="p-8">
     <h1 className="text-2xl font-bold">Institution Dashboard</h1>
     <p className="text-neutral-600 mt-2">Institution management features coming soon.</p>
-  </div>
-);
-
-const InterviewerDashboard = () => (
-  <div className="p-8">
-    <h1 className="text-2xl font-bold">Interviewer Dashboard</h1>
-    <p className="text-neutral-600 mt-2">Interview management features coming soon.</p>
   </div>
 );
 
