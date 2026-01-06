@@ -190,17 +190,20 @@ const StaffApplications = () => {
 
                     <div className="flex items-center gap-3">
                       {(app.status === 'submitted' || app.status === 'under_review') && (
-                        <Button 
-                          onClick={() => openReviewDialog(app)}
-                          className="bg-primary-900 hover:bg-primary-800"
-                          data-testid={`review-btn-${app.id}`}
-                        >
-                          Review
-                        </Button>
+                        <Link to={`/staff/applications/${app.id}`}>
+                          <Button 
+                            className="bg-primary-900 hover:bg-primary-800"
+                            data-testid={`review-btn-${app.id}`}
+                          >
+                            Review
+                          </Button>
+                        </Link>
                       )}
-                      <Button variant="outline" size="sm">
-                        View Details <ArrowRight className="ml-1 h-4 w-4" />
-                      </Button>
+                      <Link to={`/staff/applications/${app.id}`}>
+                        <Button variant="outline" size="sm">
+                          View Details <ArrowRight className="ml-1 h-4 w-4" />
+                        </Button>
+                      </Link>
                     </div>
                   </div>
 
