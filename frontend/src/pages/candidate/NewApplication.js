@@ -655,8 +655,8 @@ const NewApplication = () => {
               </div>
             )}
 
-            {/* Step 5: Document Upload */}
-            {step === 5 && (
+            {/* Step 6: Document Upload */}
+            {step === 6 && (
               <div className="space-y-6">
                 <div>
                   <Label className="text-base font-semibold">Upload Documents</Label>
