@@ -119,6 +119,11 @@ function App() {
                 <ExamTypeManagement />
               </ProtectedRoute>
             } />
+            <Route path="/admin/exams" element={
+              <ProtectedRoute allowedRoles={['super_admin', 'st_staff']}>
+                <ExamManagement />
+              </ProtectedRoute>
+            } />
             <Route path="/admin/exam-sessions" element={
               <ProtectedRoute allowedRoles={['super_admin']}>
                 <ExamSessionManagement />
