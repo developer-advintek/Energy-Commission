@@ -2195,6 +2195,61 @@ async def list_exam_sessions(
     return {"sessions": sessions}
 
 
+@api_router.get("/staff/exam-sessions/{session_id}")
+async def get_session_details(
+    session_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get detailed session information including attendance, paper, and results"""
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Enrich with exam type
+    exam_type = await db.exam_types.find_one({"id": session["exam_type_id"]}, {"_id": 0})
+    session["exam_type"] = exam_type
+    
+    # Get exam paper
+    paper = None
+    if session.get("exam_paper_id"):
+        paper = await db.exam_papers.find_one({"id": session["exam_paper_id"]}, {"_id": 0, "questions": 0})
+        if paper:
+            bank = await db.question_banks.find_one({"id": paper["question_bank_id"]}, {"_id": 0, "name": 1})
+            paper["question_bank"] = bank
+    session["exam_paper"] = paper
+    
+    # Get attendance stats
+    bookings = await db.exam_bookings.find({"exam_session_id": session_id}, {"_id": 0}).to_list(500)
+    attendance_stats = {
+        "total": len(bookings),
+        "present": len([b for b in bookings if b.get("attendance_status") == "present"]),
+        "absent": len([b for b in bookings if b.get("attendance_status") == "absent"]),
+        "late": len([b for b in bookings if b.get("attendance_status") == "late"]),
+        "not_marked": len([b for b in bookings if b.get("attendance_status") in [None, "not_marked"]])
+    }
+    session["attendance_stats"] = attendance_stats
+    
+    # Get results stats
+    results = await db.exam_results.find({"session_id": session_id}, {"_id": 0, "status": 1, "is_published": 1}).to_list(500)
+    results_stats = {
+        "total": len(results),
+        "pass": len([r for r in results if r.get("status") == "pass"]),
+        "fail": len([r for r in results if r.get("status") == "fail"]),
+        "published": len([r for r in results if r.get("is_published")]),
+        "pending_publish": len([r for r in results if not r.get("is_published")])
+    }
+    session["results_stats"] = results_stats
+    
+    # Get available question banks for paper generation
+    question_banks = await db.question_banks.find(
+        {"exam_type_id": session["exam_type_id"], "status": "active"},
+        {"_id": 0, "id": 1, "name": 1, "version": 1, "question_count": 1}
+    ).to_list(50)
+    session["available_question_banks"] = question_banks
+    
+    return session
+
+
 class ExamSessionCreate(BaseModel):
     exam_type_id: str
     session_date: str
