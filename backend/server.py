@@ -144,14 +144,16 @@ async def notify_users_by_role(
     if not role_ids:
         return
     
-    # Get all user_roles with these role_ids
-    user_roles = await db.user_roles.find({"role_id": {"$in": role_ids}}, {"_id": 0, "user_id": 1}).to_list(1000)
-    user_ids = list(set([ur["user_id"] for ur in user_roles]))
+    # Get all users who have any of these role_ids in their role_ids array
+    users = await db.users.find(
+        {"role_ids": {"$in": role_ids}, "is_active": True},
+        {"_id": 0, "id": 1}
+    ).to_list(1000)
     
     # Create notification for each user
-    for user_id in user_ids:
+    for user in users:
         await create_notification(
-            user_id=user_id,
+            user_id=user["id"],
             subject=subject,
             message=message,
             notification_type=notification_type,
