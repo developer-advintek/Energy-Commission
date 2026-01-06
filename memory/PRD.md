@@ -149,8 +149,10 @@ Build a comprehensive examination and competency certification management system
 - GET `/api/candidate/applications/{id}/documents` - List documents
 - DELETE `/api/candidate/applications/{id}/documents/{doc_id}` - Delete document
 - POST `/api/candidate/applications/{id}/pay` - Process mock payment
-- GET `/api/candidate/applications/{id}/payment-slip` - Get payment slip data
-- GET `/api/candidate/applications/{id}/summary` - Get application summary
+- GET `/api/candidate/applications/{id}/payment-slip` - Get payment slip data (JSON)
+- GET `/api/candidate/applications/{id}/payment-slip/pdf` - Download payment slip PDF
+- GET `/api/candidate/applications/{id}/summary` - Get application summary (JSON)
+- GET `/api/candidate/applications/{id}/summary/pdf` - Download application summary PDF
 - POST `/api/candidate/applications/{id}/book` - Book exam session
 - GET `/api/documents/{id}/download` - Download document file
 
