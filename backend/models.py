@@ -504,20 +504,41 @@ class AccreditationCertificate(BaseDocument):
 
 class StudentBatch(BaseDocument):
     institution_id: str
-    course_id: str
+    exam_type_id: str  # Links to exam type for batch candidates
     batch_name: str
-    batch_year: int
+    batch_number: Optional[str] = None  # Auto-generated batch reference
     student_count: int = 0
-    status: str = "active"  # active, completed
+    status: str = "draft"  # draft, submitted, under_review, approved, rejected, amendment_required
+    submitted_at: Optional[datetime] = None
+    reviewed_by: Optional[str] = None
+    review_date: Optional[datetime] = None
+    review_notes: Optional[str] = None
+    amendment_notes: Optional[str] = None
+    
+    # Payment tracking
+    payment_status: str = "pending"  # pending, completed
+    payment_amount: Optional[float] = None
+    payment_date: Optional[datetime] = None
+    payment_reference: Optional[str] = None
 
 
-class StudentRegistration(BaseDocument):
+class BatchStudent(BaseDocument):
+    """Individual student in a batch - creates application automatically"""
     batch_id: str
     institution_id: str
     name: str
     email: EmailStr
     ic_number: str
     phone: Optional[str] = None
+    
+    # Auto-generated application reference
+    application_id: Optional[str] = None
+    candidate_id: Optional[str] = None
+    user_id: Optional[str] = None
+    
+    # Status tracking
+    status: str = "pending"  # pending, user_created, application_created, error
+    error_message: Optional[str] = None
     certificate_issued: bool = False
     certificate_id: Optional[str] = None
 
