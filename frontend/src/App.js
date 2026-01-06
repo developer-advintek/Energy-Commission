@@ -195,12 +195,12 @@ function App() {
 
             {/* Institution Routes */}
             <Route path="/institution" element={
-              <ProtectedRoute allowedRoles={['institution']}>
+              <ProtectedRoute allowedRoles={['institution_admin']}>
                 <InstitutionDashboard />
               </ProtectedRoute>
             } />
             <Route path="/institution/*" element={
-              <ProtectedRoute allowedRoles={['institution']}>
+              <ProtectedRoute allowedRoles={['institution_admin']}>
                 <InstitutionDashboard />
               </ProtectedRoute>
             } />
