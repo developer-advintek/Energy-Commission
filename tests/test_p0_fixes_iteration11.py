@@ -184,7 +184,7 @@ class TestP0Fixes:
         if not results:
             pytest.skip("No passed results available for testing")
             
-        # Try to generate certificate for a result
+        # Try to generate certificate for a passed result (should fail if interview not passed)
         result_id = results[0]["id"]
         
         response = self.session.post(f"{BASE_URL}/api/staff/results/{result_id}/certificate", headers=headers)
