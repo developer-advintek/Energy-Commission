@@ -349,6 +349,22 @@ Build a comprehensive examination and competency certification management system
 **Results (Candidate):**
 - GET `/api/candidate/results` - List candidate's exam results
 
+**Interview Module (Phase 7 - Staff/Interviewer/Candidate):**
+- POST `/api/staff/interview-sessions` - Create interview session
+- GET `/api/staff/interview-sessions` - List interview sessions
+- GET `/api/staff/interview-sessions/{id}` - Get session details with candidates, evaluations
+- PUT `/api/staff/interview-sessions/{id}/panel` - Assign panel members
+- GET `/api/admin/interviewers` - List interviewers
+- GET `/api/candidate/interview-eligibility` - Check if eligible for interview (passed written)
+- GET `/api/candidate/interview-sessions?exam_type_id=` - List available sessions
+- POST `/api/candidate/interview-bookings` - Book interview session
+- GET `/api/candidate/interview-bookings` - List candidate's bookings
+- GET `/api/interview/evaluation-criteria` - Get evaluation criteria config
+- POST `/api/interviewer/bookings/{id}/evaluate` - Submit multi-criteria evaluation
+- POST `/api/staff/interview-bookings/{id}/finalize` - Finalize interview result
+- PUT `/api/staff/interview-results/{id}/publish` - Publish interview result
+- GET `/api/interviewer/dashboard` - Get interviewer dashboard data
+
 ## Next Actions
 1. **PHASE 7:** Interview Module (P03) - Interview scheduling, panel assignment, evaluation
 2. **PHASE 8:** Interview Panel & Evaluation - Panel assignments, evaluation forms
