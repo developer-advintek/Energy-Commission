@@ -425,6 +425,7 @@ Build a comprehensive examination and competency certification management system
 3. **Backlog:** Bulk question import, Question versioning, Multiple certificate templates
 
 ## Test Reports
+- `/app/test_reports/iteration_12.json` - Bookings & Reschedule Tests (100% - 19/19 tests)
 - `/app/test_reports/iteration_11.json` - P0 Fixes Tests (100% - 20/20 tests)
 - `/app/test_reports/iteration_10.json` - Phase 7 Interview Module Tests (100% - 21/21 tests)
 - `/app/test_reports/iteration_9.json` - Phase 6c Exam Execution Tests (100% - 21/21 tests)
