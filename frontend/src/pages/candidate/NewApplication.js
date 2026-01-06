@@ -10,9 +10,10 @@ import { Textarea } from '../../components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Progress } from '../../components/ui/progress';
+import PhotoCapture from '../../components/PhotoCapture';
 import { 
   FileText, ArrowLeft, ArrowRight, CheckCircle, Upload, 
-  User, Building2, Briefcase, AlertCircle, File, X, Loader2
+  User, Building2, Briefcase, AlertCircle, File, X, Loader2, Camera
 } from 'lucide-react';
 import { toast } from 'sonner';
 
