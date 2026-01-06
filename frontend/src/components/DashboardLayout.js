@@ -34,16 +34,16 @@ const navItems = {
     { label: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
     { label: 'Users', icon: Users, path: '/admin/users' },
     { label: 'Roles', icon: Shield, path: '/admin/roles' },
-    { label: 'Exam Types', icon: BookOpen, path: '/admin/exam-types' },
+    { label: 'Exams', icon: BookOpen, path: '/admin/exams' },
     { label: 'Exam Sessions', icon: Calendar, path: '/admin/exam-sessions' },
     { label: 'Audit Logs', icon: ClipboardCheck, path: '/admin/audit-logs' },
   ],
   st_staff: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/staff' },
     { label: 'Applications', icon: FileText, path: '/staff/applications' },
+    { label: 'Batches', icon: Users, path: '/staff/batches' },
     { label: 'Exam Sessions', icon: Calendar, path: '/staff/exam-sessions' },
     { label: 'Results', icon: Award, path: '/staff/results' },
-    { label: 'Certificates', icon: Award, path: '/staff/certificates' },
     { label: 'Institutions', icon: Building2, path: '/staff/institutions' },
   ],
   candidate: [
