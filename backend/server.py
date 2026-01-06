@@ -4238,9 +4238,26 @@ async def get_dashboard_stats(current_user: Dict = Depends(get_current_user)):
         candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
         if candidate:
             stats["my_applications"] = await db.written_exam_applications.count_documents({"candidate_id": candidate["id"]})
-            stats["upcoming_exams"] = await db.exam_bookings.count_documents({"candidate_id": candidate["id"], "status": "confirmed"})
+            # Upcoming exams: only confirmed bookings where application is NOT passed/failed
+            pipeline = [
+                {"$match": {"candidate_id": candidate["id"], "status": "confirmed"}},
+                {"$lookup": {
+                    "from": "written_exam_applications",
+                    "localField": "application_id",
+                    "foreignField": "id",
+                    "as": "application"
+                }},
+                {"$unwind": "$application"},
+                {"$match": {"application.status": {"$nin": ["passed", "failed"]}}}
+            ]
+            upcoming_bookings = await db.exam_bookings.aggregate(pipeline).to_list(100)
+            stats["upcoming_exams"] = len(upcoming_bookings)
             stats["my_certificates"] = await db.certificates.count_documents({"candidate_id": candidate["id"]})
-            stats["pending_interviews"] = await db.interview_applications.count_documents({"candidate_id": candidate["id"], "status": {"$in": ["draft", "submitted"]}})
+            # Pending interviews: eligible to book (status=pending) or booked (status=booked)
+            stats["pending_interviews"] = await db.interview_applications.count_documents({
+                "candidate_id": candidate["id"], 
+                "status": {"$in": ["pending", "booked"]}
+            })
     
     elif role_type == "institution_admin":
         institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
