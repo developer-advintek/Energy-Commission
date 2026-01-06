@@ -118,6 +118,33 @@ const NewApplication = () => {
     }
   };
 
+  // Handle photo capture/upload
+  const handlePhotoCapture = (file, previewUrl) => {
+    setPhotoFile(file);
+    setPhotoPreview(previewUrl);
+  };
+
+  // Upload photo to server (after application is created)
+  const uploadPhoto = async (appId) => {
+    if (!photoFile) return true; // No new photo to upload
+    
+    setUploadingPhoto(true);
+    const formDataUpload = new FormData();
+    formDataUpload.append('file', photoFile);
+    
+    try {
+      await api.post(`/candidate/applications/${appId}/photo`, formDataUpload, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      return true;
+    } catch (err) {
+      toast.error('Failed to upload photo');
+      return false;
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const validateStep = (stepNum) => {
     switch (stepNum) {
       case 1:
