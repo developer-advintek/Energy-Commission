@@ -213,6 +213,11 @@ function App() {
                 <CertificatesPage />
               </ProtectedRoute>
             } />
+            <Route path="/candidate/interviews" element={
+              <ProtectedRoute allowedRoles={['candidate']}>
+                <CandidateInterviews />
+              </ProtectedRoute>
+            } />
 
             {/* Institution Routes */}
             <Route path="/institution" element={
