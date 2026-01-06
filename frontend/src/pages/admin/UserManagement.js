@@ -249,7 +249,7 @@ const UserManagement = () => {
                   <SelectItem value="super_admin">Super Admin</SelectItem>
                   <SelectItem value="st_staff">ST Staff</SelectItem>
                   <SelectItem value="candidate">Candidate</SelectItem>
-                  <SelectItem value="institution">Institution</SelectItem>
+                  <SelectItem value="institution_admin">Institution Admin</SelectItem>
                   <SelectItem value="interviewer">Interviewer</SelectItem>
                   <SelectItem value="auditor">Auditor</SelectItem>
                 </SelectContent>
