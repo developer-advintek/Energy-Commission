@@ -3873,27 +3873,76 @@ async def download_application_summary_pdf(
 
 @api_router.get("/candidate/bookings")
 async def list_candidate_bookings(current_user: Dict = Depends(get_current_user)):
-    """List all bookings for the current candidate"""
+    """List all bookings for the current candidate - BOTH exam and interview bookings"""
     user_id = current_user.get("sub")
     
     candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate profile not found")
     
-    bookings = await db.exam_bookings.find({"candidate_id": candidate["id"]}, {"_id": 0}).to_list(100)
+    all_bookings = []
     
-    # Enrich with session and application info
-    for booking in bookings:
+    # Get exam bookings
+    exam_bookings = await db.exam_bookings.find(
+        {"candidate_id": candidate["id"], "status": {"$in": ["confirmed", "completed", "cancelled"]}},
+        {"_id": 0}
+    ).to_list(100)
+    
+    for booking in exam_bookings:
         session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
-        booking["session"] = session
-        
         application = await db.written_exam_applications.find_one({"id": booking["application_id"]}, {"_id": 0})
+        
+        exam_type = None
         if application:
-            exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
-            application["exam_type"] = exam_type
-        booking["application"] = application
+            exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0, "name": 1})
+        
+        all_bookings.append({
+            "id": booking["id"],
+            "type": "exam",
+            "type_label": "Written Exam",
+            "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+            "session_date": session.get("session_date") if session else None,
+            "start_time": session.get("start_time") if session else None,
+            "end_time": session.get("end_time") if session else None,
+            "venue": session.get("venue") if session else "N/A",
+            "status": booking.get("status", "confirmed"),
+            "docket_number": booking.get("docket_number"),
+            "booked_at": booking.get("booked_at"),
+            "application_status": application.get("status") if application else None
+        })
     
-    return {"bookings": bookings}
+    # Get interview bookings
+    interview_bookings = await db.interview_bookings.find(
+        {"candidate_id": candidate["id"], "status": {"$in": ["confirmed", "evaluated", "completed", "cancelled"]}},
+        {"_id": 0}
+    ).to_list(100)
+    
+    for booking in interview_bookings:
+        session = await db.interview_sessions.find_one({"id": booking["interview_session_id"]}, {"_id": 0})
+        interview_app = await db.interview_applications.find_one({"id": booking["interview_app_id"]}, {"_id": 0})
+        
+        exam_type = None
+        if interview_app:
+            exam_type = await db.exam_types.find_one({"id": interview_app["exam_type_id"]}, {"_id": 0, "name": 1})
+        
+        all_bookings.append({
+            "id": booking["id"],
+            "type": "interview",
+            "type_label": "Interview",
+            "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+            "session_date": session.get("session_date") if session else None,
+            "start_time": session.get("start_time") if session else None,
+            "end_time": session.get("end_time") if session else None,
+            "venue": session.get("venue") if session else "N/A",
+            "status": booking.get("status", "confirmed"),
+            "booked_at": booking.get("booked_at"),
+            "interview_result": booking.get("result")
+        })
+    
+    # Sort by session_date (newest first)
+    all_bookings.sort(key=lambda x: x.get("session_date") or "", reverse=True)
+    
+    return {"bookings": all_bookings}
 
 
 # ============ EXAM RESULTS ============
