@@ -1450,6 +1450,385 @@ async def delete_document(
     return {"message": "Document deleted successfully"}
 
 
+# Photo upload directory
+PHOTO_DIR = Path("/app/uploads/photos")
+PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+PHOTO_ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
+PHOTO_MAX_SIZE = 2 * 1024 * 1024  # 2MB for photos
+
+
+@api_router.post("/candidate/applications/{application_id}/photo")
+async def upload_candidate_photo(
+    application_id: str,
+    file: UploadFile = File(...),
+    request: Request = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Upload candidate photo for an application (required for hall ticket)"""
+    user_id = current_user.get("sub")
+    
+    # Validate file extension
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="No file provided")
+    ext = file.filename.rsplit(".", 1)[-1].lower()
+    if ext not in PHOTO_ALLOWED_EXTENSIONS:
+        raise HTTPException(status_code=400, detail="Invalid file type. Only JPG and PNG allowed for photos.")
+    
+    # Read and validate file size
+    content = await file.read()
+    if len(content) > PHOTO_MAX_SIZE:
+        raise HTTPException(status_code=400, detail="Photo size exceeds 2MB limit")
+    
+    # Get candidate and application
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Delete old photo if exists
+    old_photo = application.get("candidate_photo")
+    if old_photo:
+        old_path = PHOTO_DIR / old_photo.get("stored_filename", "")
+        if old_path.exists():
+            old_path.unlink()
+    
+    # Generate unique filename
+    photo_id = generate_uuid()
+    filename = f"photo_{application_id}_{photo_id}.{ext}"
+    filepath = PHOTO_DIR / filename
+    
+    # Save file
+    with open(filepath, "wb") as f:
+        f.write(content)
+    
+    # Create photo record
+    photo_record = {
+        "id": photo_id,
+        "stored_filename": filename,
+        "original_filename": file.filename,
+        "file_size": len(content),
+        "mime_type": file.content_type,
+        "uploaded_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    # Update application with photo
+    await db.written_exam_applications.update_one(
+        {"id": application_id},
+        {
+            "$set": {
+                "candidate_photo": photo_record,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="UPLOAD",
+        module="applications",
+        entity_type="photo",
+        entity_id=photo_id,
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Uploaded candidate photo for application {application_id}"
+    )
+    
+    return {
+        "id": photo_id,
+        "filename": filename,
+        "message": "Photo uploaded successfully"
+    }
+
+
+@api_router.get("/candidate/applications/{application_id}/photo")
+async def get_candidate_photo(
+    application_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get candidate photo for an application"""
+    from fastapi.responses import FileResponse
+    
+    user_id = current_user.get("sub")
+    
+    # Get application (allow candidate or staff access)
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    application = None
+    
+    if candidate:
+        application = await db.written_exam_applications.find_one(
+            {"id": application_id, "candidate_id": candidate["id"]},
+            {"_id": 0}
+        )
+    
+    # If not found as candidate, check if staff/admin
+    if not application:
+        user_with_roles = await get_user_with_roles(user_id)
+        role_types = [r.get("role_type") for r in user_with_roles.get("roles", [])]
+        if "super_admin" in role_types or "st_staff" in role_types:
+            application = await db.written_exam_applications.find_one(
+                {"id": application_id}, {"_id": 0}
+            )
+    
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    photo = application.get("candidate_photo")
+    if not photo:
+        raise HTTPException(status_code=404, detail="No photo uploaded for this application")
+    
+    filepath = PHOTO_DIR / photo["stored_filename"]
+    if not filepath.exists():
+        raise HTTPException(status_code=404, detail="Photo file not found")
+    
+    return FileResponse(
+        path=str(filepath),
+        filename=photo.get("original_filename", "photo.jpg"),
+        media_type=photo.get("mime_type", "image/jpeg")
+    )
+
+
+def generate_hall_ticket_number():
+    """Generate unique hall ticket number"""
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    random_part = uuid.uuid4().hex[:6].upper()
+    return f"HT-{timestamp}-{random_part}"
+
+
+@api_router.get("/candidate/applications/{application_id}/hall-ticket/pdf")
+async def download_hall_ticket_pdf(
+    application_id: str,
+    request: Request = None,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Download hall ticket (admit card) as PDF - requires payment completed and exam booked"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Check payment completed
+    if application.get("payment_status") != "completed":
+        raise HTTPException(status_code=400, detail="Payment must be completed before downloading hall ticket")
+    
+    # Check booking exists
+    booking = await db.exam_bookings.find_one({"application_id": application_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=400, detail="Exam session must be booked before downloading hall ticket")
+    
+    # Check candidate photo exists
+    if not application.get("candidate_photo"):
+        raise HTTPException(status_code=400, detail="Candidate photo is required for hall ticket")
+    
+    # Get session details
+    session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Exam session not found")
+    
+    # Get exam type
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    
+    # Get user details
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "email": 1, "first_name": 1, "last_name": 1})
+    
+    # Generate or retrieve hall ticket number
+    hall_ticket_number = application.get("hall_ticket_number")
+    if not hall_ticket_number:
+        hall_ticket_number = generate_hall_ticket_number()
+        await db.written_exam_applications.update_one(
+            {"id": application_id},
+            {"$set": {"hall_ticket_number": hall_ticket_number, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+    
+    # Generate QR code for verification
+    import qrcode
+    from io import BytesIO
+    
+    verification_url = f"{os.environ.get('FRONTEND_URL', 'https://stenergyexam.preview.emergentagent.com')}/verify/application/{application_id}"
+    qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=4, border=2)
+    qr.add_data(verification_url)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    qr_buffer = BytesIO()
+    qr_img.save(qr_buffer, format="PNG")
+    qr_buffer.seek(0)
+    
+    # Load candidate photo
+    photo_path = PHOTO_DIR / application["candidate_photo"]["stored_filename"]
+    
+    # Generate PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=1.5*cm, bottomMargin=1.5*cm, leftMargin=1.5*cm, rightMargin=1.5*cm)
+    
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], alignment=TA_CENTER, fontSize=20, textColor=HexColor('#1e3a8a'), spaceAfter=5)
+    header_style = ParagraphStyle('Header', parent=styles['Heading2'], alignment=TA_CENTER, fontSize=12, textColor=HexColor('#1e40af'))
+    section_style = ParagraphStyle('Section', parent=styles['Heading3'], fontSize=11, textColor=HexColor('#1e3a8a'), spaceBefore=10, spaceAfter=5)
+    normal_style = ParagraphStyle('Normal', parent=styles['Normal'], fontSize=10)
+    bold_style = ParagraphStyle('Bold', parent=styles['Normal'], fontSize=10, fontName='Helvetica-Bold')
+    center_style = ParagraphStyle('Center', parent=styles['Normal'], fontSize=10, alignment=TA_CENTER)
+    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=8, textColor=HexColor('#6b7280'), alignment=TA_CENTER)
+    warning_style = ParagraphStyle('Warning', parent=styles['Normal'], fontSize=9, textColor=HexColor('#dc2626'))
+    
+    elements = []
+    
+    # Header
+    elements.append(Paragraph("SURUHANJAYA TENAGA", title_style))
+    elements.append(Paragraph("(Energy Commission Malaysia)", header_style))
+    elements.append(Spacer(1, 0.3*cm))
+    elements.append(Paragraph("<b>HALL TICKET / ADMIT CARD</b>", ParagraphStyle('HallTicket', parent=styles['Heading2'], alignment=TA_CENTER, fontSize=16, textColor=HexColor('#dc2626'))))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Hall Ticket Number banner
+    elements.append(Table(
+        [[Paragraph(f"<b>HALL TICKET NO: {hall_ticket_number}</b>", ParagraphStyle('HT', alignment=TA_CENTER, fontSize=14, textColor=HexColor('#ffffff')))]],
+        colWidths=[17*cm],
+        style=TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), HexColor('#1e3a8a')),
+            ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+            ('TOPPADDING', (0, 0), (-1, -1), 10),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ])
+    ))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Photo and QR code section
+    photo_img = None
+    qr_img_reportlab = None
+    try:
+        if photo_path.exists():
+            photo_img = Image(str(photo_path), width=3*cm, height=4*cm)
+        qr_img_reportlab = Image(qr_buffer, width=3*cm, height=3*cm)
+    except Exception:
+        pass
+    
+    # Main details table with photo and QR
+    applicant_details = application.get("applicant_details", {})
+    candidate_name = applicant_details.get("full_name", f"{user.get('first_name', '')} {user.get('last_name', '')}")
+    
+    main_data = [
+        [photo_img or "Photo", "", qr_img_reportlab or "QR Code"],
+        ["", "", ""],
+    ]
+    
+    details_data = [
+        ["Candidate Name:", candidate_name],
+        ["IC/Passport:", applicant_details.get("ic_number", applicant_details.get("ic_passport", "N/A"))],
+        ["Application No:", application.get("application_number", "N/A")],
+        ["Email:", user.get("email", "N/A")],
+    ]
+    
+    details_table = Table(details_data, colWidths=[4*cm, 7*cm])
+    details_table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+    ]))
+    
+    photo_qr_table = Table(
+        [[photo_img or "", details_table, qr_img_reportlab or ""]],
+        colWidths=[3.5*cm, 10*cm, 3.5*cm]
+    )
+    photo_qr_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (0, 0), 'CENTER'),
+        ('ALIGN', (2, 0), (2, 0), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('BOX', (0, 0), (-1, -1), 1, HexColor('#1e3a8a')),
+        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('LEFTPADDING', (0, 0), (-1, -1), 10),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
+    ]))
+    elements.append(photo_qr_table)
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Examination Details
+    elements.append(Paragraph("EXAMINATION DETAILS", section_style))
+    exam_data = [
+        ["Examination:", exam_type.get("name", "N/A") if exam_type else "N/A"],
+        ["Competency Class:", exam_type.get("competency_class", "N/A").replace("_", " ").title() if exam_type else "N/A"],
+        ["Date:", session.get("session_date", "N/A")],
+        ["Time:", f"{session.get('start_time', '')} - {session.get('end_time', '')}"],
+        ["Venue:", session.get("venue", "N/A")],
+        ["Docket Number:", booking.get("docket_number", "N/A")],
+    ]
+    exam_table = Table(exam_data, colWidths=[4*cm, 13*cm])
+    exam_table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+        ('BOX', (0, 0), (-1, -1), 1, HexColor('#e5e7eb')),
+        ('INNERGRID', (0, 0), (-1, -1), 0.5, HexColor('#e5e7eb')),
+        ('BACKGROUND', (0, 0), (0, -1), HexColor('#f3f4f6')),
+    ]))
+    elements.append(exam_table)
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Guidelines
+    elements.append(Paragraph("IMPORTANT INSTRUCTIONS", section_style))
+    guidelines = [
+        "1. Report to the examination venue at least 30 minutes before the scheduled time.",
+        "2. Bring this Hall Ticket along with a valid photo ID (IC/Passport) for verification.",
+        "3. Electronic devices (phones, smartwatches, calculators) are NOT allowed inside the exam hall.",
+        "4. Candidates arriving more than 15 minutes late will NOT be allowed to enter.",
+        "5. No candidate will be allowed to leave the exam hall during the first 30 minutes.",
+        "6. Possession of unauthorized materials will result in immediate disqualification.",
+        "7. Follow all instructions from the invigilators.",
+        "8. The QR code on this ticket is for verification purposes only.",
+    ]
+    for g in guidelines:
+        elements.append(Paragraph(g, normal_style))
+        elements.append(Spacer(1, 2))
+    
+    elements.append(Spacer(1, 0.5*cm))
+    elements.append(Paragraph("<b>PROHIBITED ITEMS:</b> Mobile phones, smart watches, Bluetooth devices, programmable calculators, any written material or notes.", warning_style))
+    
+    elements.append(Spacer(1, 1*cm))
+    elements.append(Paragraph("This is a computer-generated document and is valid without signature.", footer_style))
+    elements.append(Paragraph(f"Generated on: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC", footer_style))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="DOWNLOAD",
+        module="hall_ticket",
+        entity_type="hall_ticket",
+        entity_id=hall_ticket_number,
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Downloaded hall ticket for application {application_id}"
+    )
+    
+    filename = f"hall_ticket_{hall_ticket_number}.pdf"
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
 @api_router.get("/candidate/applications/{application_id}")
 async def get_application(application_id: str, current_user: Dict = Depends(get_current_user)):
     """Get application details"""
