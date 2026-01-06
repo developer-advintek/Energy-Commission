@@ -514,8 +514,35 @@ const NewApplication = () => {
               </div>
             )}
 
-            {/* Step 3: Employer Details */}
+            {/* Step 3: Photo */}
             {step === 3 && (
+              <div className="space-y-6">
+                <div>
+                  <Label className="text-base font-semibold">Candidate Photo *</Label>
+                  <p className="text-sm text-neutral-500 mb-4">
+                    Upload or capture a recent passport-size photograph. This photo will appear on your Hall Ticket.
+                  </p>
+                </div>
+
+                <PhotoCapture 
+                  onPhotoCapture={handlePhotoCapture}
+                  existingPhoto={photoPreview}
+                  disabled={false}
+                />
+
+                {!photoFile && !photoPreview && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>
+                      Photo is mandatory. You cannot proceed without uploading a photo.
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+            )}
+
+            {/* Step 4: Employer Details */}
+            {step === 4 && (
               <div className="space-y-6">
                 <div>
                   <Label className="text-base font-semibold">Employer Details</Label>
