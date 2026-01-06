@@ -41,6 +41,14 @@ from utils import (
     generate_certificate_number, generate_qr_code, calculate_expiry_date,
     get_exam_fee, serialize_datetime
 )
+from fastapi.responses import StreamingResponse
+from io import BytesIO
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.units import cm
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.colors import HexColor
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 
 
 ROOT_DIR = Path(__file__).parent
