@@ -65,22 +65,27 @@ const StaffApplications = () => {
     
     setReviewLoading(true);
     try {
-      await api.put(`/staff/applications/${selectedApp.id}/review`, null, {
-        params: {
-          status: decision,
-          review_notes: reviewNotes,
-          amendment_notes: decision === 'amendment_required' ? amendmentNotes : undefined
-        }
+      // Use JSON body instead of query params
+      await api.put(`/staff/applications/${selectedApp.id}/review`, {
+        status: decision,
+        review_notes: reviewNotes,
+        amendment_notes: decision === 'amendment_required' ? amendmentNotes : null
       });
       
-      toast.success(`Application ${decision === 'approved' ? 'approved' : decision === 'rejected' ? 'rejected' : 'sent for amendment'}`);
+      const actionText = decision === 'approved' 
+        ? 'approved - payment unlocked' 
+        : decision === 'rejected' 
+          ? 'rejected' 
+          : 'sent for amendment';
+      
+      toast.success(`Application ${actionText}`);
       setReviewDialog(false);
       setSelectedApp(null);
       setReviewNotes('');
       setAmendmentNotes('');
       fetchApplications();
     } catch (error) {
-      toast.error('Failed to update application');
+      toast.error(error.response?.data?.detail || 'Failed to update application');
     } finally {
       setReviewLoading(false);
     }
