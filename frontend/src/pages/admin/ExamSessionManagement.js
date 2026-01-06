@@ -12,12 +12,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Calendar } from '../../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import { 
-  Calendar as CalendarIcon, Plus, MapPin, Users, Clock, Filter
+  Calendar as CalendarIcon, Plus, MapPin, Users, Clock, Filter, ExternalLink
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { useNavigate } from 'react-router-dom';
 
 const ExamSessionManagement = () => {
+  const navigate = useNavigate();
   const { api } = useAuth();
   const [sessions, setSessions] = useState([]);
   const [examTypes, setExamTypes] = useState([]);
