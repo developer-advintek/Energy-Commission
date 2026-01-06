@@ -295,6 +295,8 @@ Build a comprehensive examination and competency certification management system
 | Gate 2 | PDF Downloads (Payment Slip & Application Summary) | ✅ Complete |
 | P1 | Candidate Photo + Hall Ticket + Cleanup Invalid Exam Types | ✅ Complete |
 | P2 | Institution Admin Role + Batch Upload + Batch Review | ✅ Complete |
-| Phase 6 | Exam Execution - Question Bank, Results, Grading | 🔲 Next |
+| Phase 6a | Question Bank UI - CRUD, search/filter, status management | ✅ Complete |
+| Phase 6b | Certificate Download UI - List, PDF download, verification info | ✅ Complete |
+| Phase 6c | Exam Execution - Attendance, auto-grading, result publishing | 🔲 Next |
 | Phase 7 | Interview Module | 🔲 Not Started |
-| Phase 8 | Certificate Generation | 🔲 Not Started |
+| Phase 8 | Interview Panel & Evaluation | 🔲 Not Started |
