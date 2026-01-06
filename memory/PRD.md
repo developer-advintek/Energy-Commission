@@ -205,18 +205,17 @@ Build a comprehensive examination and competency certification management system
 - Add pagination for list views
 
 ## Next Actions
-1. **PHASE 3:** End-to-end candidate exam flow (P01) - application -> staff review -> approval/amendment
-2. **PHASE 4:** Payment module (P01.6) - payment gating, receipt generation
-3. **PHASE 5:** Exam slot booking (P01.6C) - calendar UI, docket generation
-4. **PHASE 6:** Exam execution & results
-5. Build interview scheduling module
-6. Certificate PDF generation with QR code
+1. **PHASE 6:** Exam execution & results - Attendance marking, auto-grading, result publishing
+2. **PHASE 7:** Interview module (P03) - Interview scheduling, panel assignment, evaluation
+3. **PHASE 8:** Certificate generation (M10/P03.6) - PDF with QR code, public verification
+4. **PHASE 9:** Institution accreditation (P05-P06)
+5. **PHASE 10:** Enforcement & appeals (P08-P12)
 
 ## Test Reports
-- `/app/test_reports/iteration_6.json` - Phase 1 & 2 RBAC Tests (100% pass rate, 27 tests)
-- `/app/tests/test_phase1_security.py` - Security test suite
+- `/app/test_reports/iteration_7.json` - Phases 3-5 Tests (93% pass rate, 14/15 tests)
+- `/app/test_reports/iteration_6.json` - Phase 1-2 Security/RBAC Tests (100%)
+- `/app/tests/test_phases_3_5_exam_flow.py` - Comprehensive exam flow test suite
 - `/app/tests/test_phase2_rbac.py` - RBAC enforcement test suite
-- `/app/tests/test_p0_features.py` - P0 feature tests
 
 ## Test Credentials
 - **Admin**: admin@st-energy.gov.my / Admin@123
@@ -230,3 +229,15 @@ Build a comprehensive examination and competency certification management system
   - super_admin: Full access to admin and staff endpoints
   - st_staff: Access to staff endpoints only
   - candidate: Own applications, bookings, results only
+
+## Completed Phases Summary
+| Phase | Description | Status |
+|-------|-------------|--------|
+| Phase 1 | Security - Remove demo credentials, role selection after auth | ✅ Complete |
+| Phase 2 | RBAC Enforcement - require_role on all endpoints | ✅ Complete |
+| Phase 3 | Application Flow - Submit, staff review, approve/amend/reject | ✅ Complete |
+| Phase 4 | Payment Module - Mock payment, payment slip download | ✅ Complete |
+| Phase 5 | Exam Booking - Calendar UI, docket generation | ✅ Complete |
+| Phase 6 | Exam Execution | 🔲 Not Started |
+| Phase 7 | Interview Module | 🔲 Not Started |
+| Phase 8 | Certificate Generation | 🔲 Not Started |
