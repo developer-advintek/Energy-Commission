@@ -55,7 +55,7 @@ export const PublicRoute = ({ children }) => {
       super_admin: '/admin',
       st_staff: '/staff',
       candidate: '/candidate',
-      institution: '/institution',
+      institution_admin: '/institution',
       interviewer: '/interviewer',
       auditor: '/auditor',
     };
