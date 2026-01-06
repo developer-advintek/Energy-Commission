@@ -1689,6 +1689,476 @@ async def list_candidate_results(
     return {"results": results}
 
 
+# ============ EXAM PAPER GENERATOR ============
+
+class ExamPaperConfig(BaseModel):
+    session_id: str
+    question_bank_id: str
+    total_questions: int = 50
+    easy_percentage: int = 20  # 20% easy
+    medium_percentage: int = 60  # 60% medium
+    hard_percentage: int = 20  # 20% hard
+
+
+@api_router.post("/staff/exam-papers/generate")
+async def generate_exam_paper(
+    config: ExamPaperConfig,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Auto-generate exam paper with difficulty distribution"""
+    import random
+    
+    # Validate session
+    session = await db.exam_sessions.find_one({"id": config.session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Exam session not found")
+    
+    # Validate question bank
+    bank = await db.question_banks.find_one({"id": config.question_bank_id}, {"_id": 0})
+    if not bank:
+        raise HTTPException(status_code=404, detail="Question bank not found")
+    
+    if bank.get("status") != "active":
+        raise HTTPException(status_code=400, detail="Question bank must be active to generate papers")
+    
+    # Get active questions from bank
+    all_questions = await db.questions.find(
+        {"bank_id": config.question_bank_id, "is_active": True},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    if len(all_questions) < config.total_questions:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Not enough questions. Bank has {len(all_questions)}, need {config.total_questions}"
+        )
+    
+    # Group by difficulty
+    easy_questions = [q for q in all_questions if q.get("difficulty") == "easy"]
+    medium_questions = [q for q in all_questions if q.get("difficulty") == "medium"]
+    hard_questions = [q for q in all_questions if q.get("difficulty") == "hard"]
+    
+    # Calculate counts
+    easy_count = int(config.total_questions * config.easy_percentage / 100)
+    hard_count = int(config.total_questions * config.hard_percentage / 100)
+    medium_count = config.total_questions - easy_count - hard_count
+    
+    # Validate availability
+    if len(easy_questions) < easy_count:
+        raise HTTPException(status_code=400, detail=f"Not enough easy questions. Have {len(easy_questions)}, need {easy_count}")
+    if len(medium_questions) < medium_count:
+        raise HTTPException(status_code=400, detail=f"Not enough medium questions. Have {len(medium_questions)}, need {medium_count}")
+    if len(hard_questions) < hard_count:
+        raise HTTPException(status_code=400, detail=f"Not enough hard questions. Have {len(hard_questions)}, need {hard_count}")
+    
+    # Random selection
+    selected_easy = random.sample(easy_questions, easy_count)
+    selected_medium = random.sample(medium_questions, medium_count)
+    selected_hard = random.sample(hard_questions, hard_count)
+    
+    # Combine and shuffle
+    selected_questions = selected_easy + selected_medium + selected_hard
+    random.shuffle(selected_questions)
+    
+    # Calculate total marks
+    total_marks = sum(q.get("marks", 1) for q in selected_questions)
+    
+    # Generate paper code
+    paper_code = f"EP-{session['session_date'].replace('-', '')}-{generate_uuid()[:6].upper()}"
+    
+    # Create exam paper
+    paper_id = generate_uuid()
+    paper = {
+        "id": paper_id,
+        "paper_code": paper_code,
+        "session_id": config.session_id,
+        "question_bank_id": config.question_bank_id,
+        "question_ids": [q["id"] for q in selected_questions],
+        "questions": selected_questions,  # Store full questions for exam
+        "total_questions": config.total_questions,
+        "total_marks": total_marks,
+        "difficulty_distribution": {
+            "easy": easy_count,
+            "medium": medium_count,
+            "hard": hard_count
+        },
+        "generated_by": current_user.get("sub"),
+        "status": "draft",  # draft, active, archived
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.exam_papers.insert_one(paper)
+    
+    # Update session with paper
+    await db.exam_sessions.update_one(
+        {"id": config.session_id},
+        {"$set": {"exam_paper_id": paper_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="exam_paper",
+        entity_type="exam_paper",
+        entity_id=paper_id,
+        new_value={"paper_code": paper_code, "total_questions": config.total_questions},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Generated exam paper: {paper_code}"
+    )
+    
+    return {
+        "id": paper_id,
+        "paper_code": paper_code,
+        "total_questions": config.total_questions,
+        "total_marks": total_marks,
+        "difficulty_distribution": paper["difficulty_distribution"],
+        "message": "Exam paper generated successfully"
+    }
+
+
+@api_router.get("/staff/exam-papers")
+async def list_exam_papers(
+    session_id: Optional[str] = None,
+    status: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List exam papers"""
+    query = {}
+    if session_id:
+        query["session_id"] = session_id
+    if status:
+        query["status"] = status
+    
+    papers = await db.exam_papers.find(query, {"_id": 0, "questions": 0}).sort("created_at", -1).to_list(100)
+    
+    # Enrich with session info
+    for paper in papers:
+        session = await db.exam_sessions.find_one({"id": paper["session_id"]}, {"_id": 0, "session_date": 1, "venue": 1})
+        paper["session"] = session
+    
+    return {"papers": papers}
+
+
+@api_router.get("/staff/exam-papers/{paper_id}")
+async def get_exam_paper(
+    paper_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get exam paper details with questions"""
+    paper = await db.exam_papers.find_one({"id": paper_id}, {"_id": 0})
+    if not paper:
+        raise HTTPException(status_code=404, detail="Exam paper not found")
+    
+    # Get session
+    session = await db.exam_sessions.find_one({"id": paper["session_id"]}, {"_id": 0})
+    paper["session"] = session
+    
+    # Get question bank
+    bank = await db.question_banks.find_one({"id": paper["question_bank_id"]}, {"_id": 0, "name": 1})
+    paper["question_bank"] = bank
+    
+    return paper
+
+
+@api_router.put("/staff/exam-papers/{paper_id}/activate")
+async def activate_exam_paper(
+    paper_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Activate exam paper for the session"""
+    paper = await db.exam_papers.find_one({"id": paper_id}, {"_id": 0})
+    if not paper:
+        raise HTTPException(status_code=404, detail="Exam paper not found")
+    
+    await db.exam_papers.update_one(
+        {"id": paper_id},
+        {"$set": {"status": "active", "activated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {"message": "Exam paper activated"}
+
+
+# ============ AUTO-GRADING ============
+
+class CandidateAnswers(BaseModel):
+    booking_id: str
+    answers: Dict[str, str]  # {question_id: selected_option}
+
+
+@api_router.post("/staff/exam/auto-grade")
+async def auto_grade_exam(
+    data: CandidateAnswers,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Auto-grade MCQ exam based on candidate answers"""
+    # Get booking
+    booking = await db.exam_bookings.find_one({"id": data.booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    if booking.get("attendance_status") != "present":
+        raise HTTPException(status_code=400, detail="Candidate not marked present for this exam")
+    
+    # Get session and paper
+    session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    paper_id = session.get("exam_paper_id")
+    if not paper_id:
+        raise HTTPException(status_code=400, detail="No exam paper assigned to this session")
+    
+    paper = await db.exam_papers.find_one({"id": paper_id}, {"_id": 0})
+    if not paper:
+        raise HTTPException(status_code=404, detail="Exam paper not found")
+    
+    # Grade answers
+    questions = paper.get("questions", [])
+    total_marks = 0
+    score = 0
+    grading_details = []
+    
+    for question in questions:
+        q_id = question["id"]
+        correct_answer = question.get("correct_answer")
+        marks = question.get("marks", 1)
+        total_marks += marks
+        
+        candidate_answer = data.answers.get(q_id)
+        is_correct = candidate_answer == correct_answer
+        
+        if is_correct:
+            score += marks
+        
+        grading_details.append({
+            "question_id": q_id,
+            "candidate_answer": candidate_answer,
+            "correct_answer": correct_answer,
+            "is_correct": is_correct,
+            "marks_obtained": marks if is_correct else 0,
+            "max_marks": marks
+        })
+    
+    # Calculate percentage
+    percentage = (score / total_marks * 100) if total_marks > 0 else 0
+    
+    # Get passing score from exam type
+    application = await db.written_exam_applications.find_one({"id": booking["application_id"]}, {"_id": 0})
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    passing_score = exam_type.get("passing_score", 60) if exam_type else 60
+    
+    result_status = "pass" if percentage >= passing_score else "fail"
+    
+    # Store candidate answers
+    answer_record_id = generate_uuid()
+    answer_record = {
+        "id": answer_record_id,
+        "booking_id": data.booking_id,
+        "paper_id": paper_id,
+        "answers": data.answers,
+        "grading_details": grading_details,
+        "score": score,
+        "total_marks": total_marks,
+        "percentage": round(percentage, 2),
+        "graded_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.candidate_answers.insert_one(answer_record)
+    
+    # Create result
+    result_id = generate_uuid()
+    result = {
+        "id": result_id,
+        "booking_id": data.booking_id,
+        "application_id": booking["application_id"],
+        "candidate_id": application["candidate_id"],
+        "exam_type_id": application["exam_type_id"],
+        "session_id": booking["exam_session_id"],
+        "paper_id": paper_id,
+        "answer_record_id": answer_record_id,
+        "score": score,
+        "total_marks": total_marks,
+        "percentage": round(percentage, 2),
+        "passing_score": passing_score,
+        "status": result_status,
+        "grading_method": "auto",
+        "graded_by": current_user.get("sub"),
+        "graded_at": datetime.now(timezone.utc).isoformat(),
+        "is_published": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.exam_results.insert_one(result)
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="grading",
+        entity_type="exam_result",
+        entity_id=result_id,
+        new_value={"score": score, "percentage": percentage, "status": result_status},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Auto-graded exam: {result_status}"
+    )
+    
+    return {
+        "result_id": result_id,
+        "score": score,
+        "total_marks": total_marks,
+        "percentage": round(percentage, 2),
+        "passing_score": passing_score,
+        "status": result_status,
+        "correct_count": len([g for g in grading_details if g["is_correct"]]),
+        "total_questions": len(questions),
+        "message": f"Exam graded: {result_status.upper()}"
+    }
+
+
+@api_router.put("/staff/results/{result_id}/publish")
+async def publish_result(
+    result_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Publish exam result to candidate"""
+    result = await db.exam_results.find_one({"id": result_id}, {"_id": 0})
+    if not result:
+        raise HTTPException(status_code=404, detail="Result not found")
+    
+    if result.get("is_published"):
+        raise HTTPException(status_code=400, detail="Result already published")
+    
+    # Update result
+    await db.exam_results.update_one(
+        {"id": result_id},
+        {
+            "$set": {
+                "is_published": True,
+                "published_at": datetime.now(timezone.utc).isoformat(),
+                "published_by": current_user.get("sub")
+            }
+        }
+    )
+    
+    # Update application status
+    new_app_status = "passed" if result["status"] == "pass" else "failed"
+    await db.written_exam_applications.update_one(
+        {"id": result["application_id"]},
+        {"$set": {"status": new_app_status, "result_id": result_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Create notification for candidate
+    candidate = await db.candidates.find_one({"id": result["candidate_id"]}, {"_id": 0})
+    if candidate:
+        notification = {
+            "id": generate_uuid(),
+            "user_id": candidate["user_id"],
+            "type": "exam_result",
+            "subject": f"Exam Result Published: {result['status'].upper()}",
+            "message": f"Your exam result has been published. Score: {result['score']}/{result['total_marks']} ({result['percentage']:.1f}%). Status: {result['status'].upper()}",
+            "reference_type": "result",
+            "reference_id": result_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="results",
+        entity_type="exam_result",
+        entity_id=result_id,
+        new_value={"is_published": True},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Published result: {result['status']}"
+    )
+    
+    return {"message": "Result published successfully", "status": result["status"]}
+
+
+@api_router.put("/staff/sessions/{session_id}/publish-all-results")
+async def publish_all_session_results(
+    session_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Publish all unpublished results for a session"""
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Get all unpublished results for this session
+    results = await db.exam_results.find(
+        {"session_id": session_id, "is_published": {"$ne": True}},
+        {"_id": 0}
+    ).to_list(500)
+    
+    published_count = 0
+    for result in results:
+        # Update result
+        await db.exam_results.update_one(
+            {"id": result["id"]},
+            {
+                "$set": {
+                    "is_published": True,
+                    "published_at": datetime.now(timezone.utc).isoformat(),
+                    "published_by": current_user.get("sub")
+                }
+            }
+        )
+        
+        # Update application status
+        new_app_status = "passed" if result["status"] == "pass" else "failed"
+        await db.written_exam_applications.update_one(
+            {"id": result["application_id"]},
+            {"$set": {"status": new_app_status, "result_id": result["id"], "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        # Create notification
+        candidate = await db.candidates.find_one({"id": result["candidate_id"]}, {"_id": 0})
+        if candidate:
+            notification = {
+                "id": generate_uuid(),
+                "user_id": candidate["user_id"],
+                "type": "exam_result",
+                "subject": f"Exam Result Published: {result['status'].upper()}",
+                "message": f"Your exam result has been published. Score: {result['score']}/{result['total_marks']} ({result['percentage']:.1f}%). Status: {result['status'].upper()}",
+                "reference_type": "result",
+                "reference_id": result["id"],
+                "is_read": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.notifications.insert_one(notification)
+        
+        published_count += 1
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="results",
+        entity_type="session",
+        entity_id=session_id,
+        new_value={"published_count": published_count},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Bulk published {published_count} results"
+    )
+    
+    return {"message": f"Published {published_count} results", "published_count": published_count}
+
+
 # ============ EXAM SESSION MANAGEMENT ============
 
 @api_router.get("/exam-sessions")
