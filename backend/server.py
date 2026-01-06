@@ -4298,7 +4298,7 @@ async def generate_certificate(
     request: Request,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """Generate certificate for a passed exam result"""
+    """Generate certificate for a passed exam result - requires BOTH written AND interview pass"""
     result = await db.exam_results.find_one({"id": result_id}, {"_id": 0})
     if not result:
         raise HTTPException(status_code=404, detail="Result not found")
@@ -4315,6 +4315,21 @@ async def generate_certificate(
     application = await db.written_exam_applications.find_one({"id": result["application_id"]}, {"_id": 0})
     if not application:
         raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Check if interview is required and passed
+    interview_app = await db.interview_applications.find_one({
+        "candidate_id": application["candidate_id"],
+        "exam_type_id": application["exam_type_id"],
+        "status": "passed"  # Interview must be passed
+    }, {"_id": 0})
+    
+    # For now, if there's no interview app, check if interview_passed flag is set
+    interview_passed = application.get("interview_passed", False)
+    if not interview_passed and not interview_app:
+        raise HTTPException(
+            status_code=400, 
+            detail="Certificate requires BOTH written exam AND interview to be passed. Interview not yet completed or passed."
+        )
     
     candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
     user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0}) if candidate else None
