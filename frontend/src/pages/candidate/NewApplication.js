@@ -126,10 +126,13 @@ const NewApplication = () => {
         const { full_name, ic_passport, email } = formData.applicant_details;
         return full_name && ic_passport && email;
       case 3:
-        return formData.employer_details.company_name;
+        // Photo is mandatory
+        return !!photoFile || !!photoPreview;
       case 4:
-        return formData.experience_details[0].employer && formData.experience_details[0].position;
+        return formData.employer_details.company_name;
       case 5:
+        return formData.experience_details[0].employer && formData.experience_details[0].position;
+      case 6:
         // Check required documents
         const requiredDocs = DOCUMENT_TYPES.filter(d => d.required).map(d => d.value);
         const uploadedTypes = documents.map(d => d.document_type);
