@@ -911,7 +911,15 @@ async def update_role(
     if not role:
         raise HTTPException(status_code=404, detail="Role not found")
     
+    # Allow updating is_active even for system roles, but not other fields
     if role.get("is_system_role"):
+        # Only allow toggling is_active for system roles
+        if hasattr(role_data, 'is_active'):
+            await db.roles.update_one(
+                {"id": role_id}, 
+                {"$set": {"is_active": role_data.is_active, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+            return {"message": "Role status updated"}
         raise HTTPException(status_code=400, detail="Cannot modify system roles")
     
     update_data = {
@@ -920,6 +928,7 @@ async def update_role(
         "permissions": [p.model_dump() for p in role_data.permissions],
         "requires_mfa": role_data.requires_mfa,
         "session_timeout_minutes": role_data.session_timeout_minutes,
+        "is_active": role_data.is_active if hasattr(role_data, 'is_active') else True,
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     
