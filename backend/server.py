@@ -1456,6 +1456,29 @@ async def list_pending_applications(
     return {"applications": applications, "total": total, "skip": skip, "limit": limit}
 
 
+@api_router.get("/staff/applications/{application_id}")
+async def get_application_for_review(
+    application_id: str,
+    current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
+):
+    """Get a single application details for staff review"""
+    application = await db.written_exam_applications.find_one({"id": application_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Enrich with candidate info
+    candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    if candidate:
+        user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "email": 1, "first_name": 1, "last_name": 1})
+        application["candidate"] = {**candidate, "user": user}
+    
+    # Enrich with exam type info
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    application["exam_type"] = exam_type
+    
+    return application
+
+
 class ReviewApplicationData(BaseModel):
     status: str  # approved, rejected, amendment_required
     review_notes: Optional[str] = None
