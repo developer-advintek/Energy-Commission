@@ -4500,6 +4500,745 @@ async def verify_certificate(certificate_number: str):
 
 # ============ INTERVIEW MODULE (Phase 7) ============
 
+# Interview Session Management
+class InterviewSessionCreate(BaseModel):
+    exam_type_id: str
+    session_date: str
+    start_time: str
+    end_time: str
+    venue: str
+    capacity: int = 10
+
+
+@api_router.post("/staff/interview-sessions")
+async def create_interview_session(
+    data: InterviewSessionCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Create a new interview session"""
+    exam_type = await db.exam_types.find_one({"id": data.exam_type_id}, {"_id": 0})
+    if not exam_type:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    session_id = generate_uuid()
+    session = {
+        "id": session_id,
+        "exam_type_id": data.exam_type_id,
+        "session_date": data.session_date,
+        "start_time": data.start_time,
+        "end_time": data.end_time,
+        "venue": data.venue,
+        "capacity": data.capacity,
+        "booked_count": 0,
+        "status": "open",  # open, full, in_progress, completed, cancelled
+        "panel_members": [],
+        "created_by": current_user.get("sub"),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.interview_sessions.insert_one(session)
+    
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="interview",
+        entity_type="interview_session",
+        entity_id=session_id,
+        new_value={"session_date": data.session_date, "venue": data.venue},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Created interview session for {data.session_date}"
+    )
+    
+    return {"id": session_id, "message": "Interview session created"}
+
+
+@api_router.get("/staff/interview-sessions")
+async def list_interview_sessions(
+    exam_type_id: Optional[str] = None,
+    status: Optional[str] = None,
+    from_date: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff", "interviewer"]))
+):
+    """List interview sessions"""
+    query = {}
+    if exam_type_id:
+        query["exam_type_id"] = exam_type_id
+    if status:
+        query["status"] = status
+    if from_date:
+        query["session_date"] = {"$gte": from_date}
+    
+    sessions = await db.interview_sessions.find(query, {"_id": 0}).sort("session_date", 1).to_list(100)
+    
+    # Enrich with exam type and panel info
+    for session in sessions:
+        exam_type = await db.exam_types.find_one({"id": session["exam_type_id"]}, {"_id": 0, "name": 1})
+        session["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+        
+        # Get panel member details
+        panel_details = []
+        for member_id in session.get("panel_members", []):
+            interviewer = await db.interviewers.find_one({"id": member_id}, {"_id": 0})
+            if interviewer:
+                user = await db.users.find_one({"id": interviewer["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1})
+                if user:
+                    panel_details.append({
+                        "id": member_id,
+                        "name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+                        "role": "Panel Member"
+                    })
+        session["panel_details"] = panel_details
+    
+    return {"sessions": sessions}
+
+
+@api_router.get("/staff/interview-sessions/{session_id}")
+async def get_interview_session_detail(
+    session_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff", "interviewer"]))
+):
+    """Get interview session details"""
+    session = await db.interview_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Enrich with exam type
+    exam_type = await db.exam_types.find_one({"id": session["exam_type_id"]}, {"_id": 0})
+    session["exam_type"] = exam_type
+    
+    # Get panel members with details
+    panel_details = []
+    for member_id in session.get("panel_members", []):
+        interviewer = await db.interviewers.find_one({"id": member_id}, {"_id": 0})
+        if interviewer:
+            user = await db.users.find_one({"id": interviewer["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+            if user:
+                panel_details.append({
+                    "id": member_id,
+                    "user_id": interviewer["user_id"],
+                    "name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+                    "email": user.get("email"),
+                    "specialization": interviewer.get("specialization")
+                })
+    session["panel_details"] = panel_details
+    
+    # Get bookings for this session
+    bookings = await db.interview_bookings.find({"interview_session_id": session_id}, {"_id": 0}).to_list(100)
+    for booking in bookings:
+        # Get candidate details
+        interview_app = await db.interview_applications.find_one({"id": booking["interview_app_id"]}, {"_id": 0})
+        if interview_app:
+            candidate = await db.candidates.find_one({"id": interview_app["candidate_id"]}, {"_id": 0})
+            user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1}) if candidate else None
+            booking["candidate_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+        
+        # Get evaluations for this booking
+        evaluations = await db.interview_evaluations.find({"booking_id": booking["id"]}, {"_id": 0}).to_list(10)
+        booking["evaluations"] = evaluations
+        booking["evaluation_count"] = len(evaluations)
+    
+    session["bookings"] = bookings
+    
+    # Available interviewers for panel assignment
+    interviewers = await db.interviewers.find({"is_active": True}, {"_id": 0}).to_list(50)
+    available_interviewers = []
+    for interviewer in interviewers:
+        if interviewer["id"] not in session.get("panel_members", []):
+            user = await db.users.find_one({"id": interviewer["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1})
+            if user:
+                available_interviewers.append({
+                    "id": interviewer["id"],
+                    "name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+                    "specialization": interviewer.get("specialization")
+                })
+    session["available_interviewers"] = available_interviewers
+    
+    return session
+
+
+# Panel Assignment
+class PanelAssignmentData(BaseModel):
+    interviewer_ids: List[str]
+
+
+@api_router.put("/staff/interview-sessions/{session_id}/panel")
+async def assign_panel_members(
+    session_id: str,
+    data: PanelAssignmentData,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Assign interviewers to a session's panel"""
+    session = await db.interview_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    # Validate all interviewer IDs exist
+    for interviewer_id in data.interviewer_ids:
+        interviewer = await db.interviewers.find_one({"id": interviewer_id}, {"_id": 0})
+        if not interviewer:
+            raise HTTPException(status_code=400, detail=f"Interviewer {interviewer_id} not found")
+    
+    await db.interview_sessions.update_one(
+        {"id": session_id},
+        {"$set": {"panel_members": data.interviewer_ids, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Create panel records
+    for interviewer_id in data.interviewer_ids:
+        existing_panel = await db.interview_panels.find_one({
+            "interview_session_id": session_id,
+            "interviewer_id": interviewer_id
+        })
+        if not existing_panel:
+            panel_record = {
+                "id": generate_uuid(),
+                "interview_session_id": session_id,
+                "interviewer_id": interviewer_id,
+                "role": "member",
+                "assigned_by": current_user.get("sub"),
+                "assigned_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.interview_panels.insert_one(panel_record)
+    
+    # Remove unassigned panel members
+    await db.interview_panels.delete_many({
+        "interview_session_id": session_id,
+        "interviewer_id": {"$nin": data.interviewer_ids}
+    })
+    
+    return {"message": f"Assigned {len(data.interviewer_ids)} panel members"}
+
+
+# Interviewer Management
+@api_router.get("/admin/interviewers")
+async def list_interviewers(
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all interviewers"""
+    interviewers = await db.interviewers.find({}, {"_id": 0}).to_list(100)
+    
+    # Enrich with user details
+    for interviewer in interviewers:
+        user = await db.users.find_one({"id": interviewer["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+        if user:
+            interviewer["name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+            interviewer["email"] = user.get("email")
+        
+        # Get assigned sessions count
+        interviewer["assigned_sessions"] = await db.interview_panels.count_documents({"interviewer_id": interviewer["id"]})
+    
+    return {"interviewers": interviewers}
+
+
+# Candidate Interview Booking
+@api_router.get("/candidate/interview-eligibility")
+async def check_interview_eligibility(
+    current_user: Dict = Depends(get_current_user)
+):
+    """Check if candidate is eligible to book interviews"""
+    user_id = current_user.get("sub")
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    # Get passed written exams with pending interviews
+    eligible_apps = await db.interview_applications.find({
+        "candidate_id": candidate["id"],
+        "status": {"$in": ["draft", "pending"]}
+    }, {"_id": 0}).to_list(50)
+    
+    eligible_interviews = []
+    for app in eligible_apps:
+        # Check if already booked
+        existing_booking = await db.interview_bookings.find_one({
+            "interview_app_id": app["id"],
+            "status": {"$nin": ["cancelled"]}
+        })
+        if not existing_booking:
+            # Get the written exam result
+            result = await db.exam_results.find_one({"id": app["written_result_id"]}, {"_id": 0})
+            if result:
+                exam_type = await db.exam_types.find_one({"id": result["exam_type_id"]}, {"_id": 0, "name": 1})
+                eligible_interviews.append({
+                    "interview_app_id": app["id"],
+                    "exam_type_id": result["exam_type_id"],
+                    "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+                    "written_score": result.get("percentage"),
+                    "eligible_until": app.get("eligible_until")
+                })
+    
+    return {"eligible_interviews": eligible_interviews}
+
+
+@api_router.get("/candidate/interview-sessions")
+async def list_available_interview_sessions(
+    exam_type_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """List available interview sessions for booking"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    sessions = await db.interview_sessions.find({
+        "exam_type_id": exam_type_id,
+        "status": "open",
+        "session_date": {"$gte": today}
+    }, {"_id": 0}).to_list(50)
+    
+    # Filter sessions with available capacity
+    available_sessions = []
+    for session in sessions:
+        if session["booked_count"] < session["capacity"]:
+            exam_type = await db.exam_types.find_one({"id": session["exam_type_id"]}, {"_id": 0, "name": 1})
+            session["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+            session["available_slots"] = session["capacity"] - session["booked_count"]
+            available_sessions.append(session)
+    
+    return {"sessions": available_sessions}
+
+
+class InterviewBookingCreate(BaseModel):
+    interview_app_id: str
+    interview_session_id: str
+
+
+@api_router.post("/candidate/interview-bookings")
+async def book_interview(
+    data: InterviewBookingCreate,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Book an interview session"""
+    user_id = current_user.get("sub")
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    # Validate interview application
+    interview_app = await db.interview_applications.find_one({
+        "id": data.interview_app_id,
+        "candidate_id": candidate["id"]
+    }, {"_id": 0})
+    if not interview_app:
+        raise HTTPException(status_code=404, detail="Interview eligibility not found")
+    
+    # Check if already booked
+    existing_booking = await db.interview_bookings.find_one({
+        "interview_app_id": data.interview_app_id,
+        "status": {"$nin": ["cancelled"]}
+    })
+    if existing_booking:
+        raise HTTPException(status_code=400, detail="Interview already booked")
+    
+    # Validate session
+    session = await db.interview_sessions.find_one({"id": data.interview_session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    if session["status"] != "open":
+        raise HTTPException(status_code=400, detail="Session is not open for booking")
+    
+    if session["booked_count"] >= session["capacity"]:
+        raise HTTPException(status_code=400, detail="Session is full")
+    
+    # Create booking
+    booking_id = generate_uuid()
+    booking = {
+        "id": booking_id,
+        "interview_app_id": data.interview_app_id,
+        "interview_session_id": data.interview_session_id,
+        "candidate_id": candidate["id"],
+        "status": "confirmed",
+        "booked_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.interview_bookings.insert_one(booking)
+    
+    # Update session count
+    new_count = session["booked_count"] + 1
+    update_data = {"booked_count": new_count, "updated_at": datetime.now(timezone.utc).isoformat()}
+    if new_count >= session["capacity"]:
+        update_data["status"] = "full"
+    await db.interview_sessions.update_one({"id": data.interview_session_id}, {"$set": update_data})
+    
+    # Update interview application status
+    await db.interview_applications.update_one(
+        {"id": data.interview_app_id},
+        {"$set": {"status": "booked", "booking_id": booking_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Notify candidate
+    notification = {
+        "id": generate_uuid(),
+        "user_id": user_id,
+        "type": "interview_booked",
+        "subject": "Interview Booked",
+        "message": f"Your interview has been booked for {session['session_date']} at {session['start_time']}. Venue: {session['venue']}",
+        "reference_type": "interview_booking",
+        "reference_id": booking_id,
+        "is_read": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.notifications.insert_one(notification)
+    
+    return {"id": booking_id, "message": "Interview booked successfully"}
+
+
+@api_router.get("/candidate/interview-bookings")
+async def list_candidate_interview_bookings(
+    current_user: Dict = Depends(get_current_user)
+):
+    """List candidate's interview bookings"""
+    user_id = current_user.get("sub")
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    bookings = await db.interview_bookings.find({"candidate_id": candidate["id"]}, {"_id": 0}).to_list(50)
+    
+    for booking in bookings:
+        session = await db.interview_sessions.find_one({"id": booking["interview_session_id"]}, {"_id": 0})
+        if session:
+            booking["session_date"] = session.get("session_date")
+            booking["start_time"] = session.get("start_time")
+            booking["end_time"] = session.get("end_time")
+            booking["venue"] = session.get("venue")
+            
+            exam_type = await db.exam_types.find_one({"id": session["exam_type_id"]}, {"_id": 0, "name": 1})
+            booking["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+        
+        # Get interview result if available
+        interview_result = await db.interview_results.find_one({"booking_id": booking["id"]}, {"_id": 0})
+        booking["result"] = interview_result
+    
+    return {"bookings": bookings}
+
+
+# Interview Evaluation (Multi-criteria)
+EVALUATION_CRITERIA = [
+    {"id": "technical_knowledge", "name": "Technical Knowledge", "max_score": 10, "weight": 30},
+    {"id": "communication", "name": "Communication Skills", "max_score": 10, "weight": 20},
+    {"id": "safety_awareness", "name": "Safety Awareness", "max_score": 10, "weight": 30},
+    {"id": "overall_impression", "name": "Overall Impression", "max_score": 10, "weight": 20}
+]
+
+
+@api_router.get("/interview/evaluation-criteria")
+async def get_evaluation_criteria(
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff", "interviewer"]))
+):
+    """Get evaluation criteria configuration"""
+    return {"criteria": EVALUATION_CRITERIA, "passing_score": 60}
+
+
+class CriteriaScore(BaseModel):
+    criteria_id: str
+    score: int
+    comment: Optional[str] = None
+
+
+class InterviewEvaluationSubmit(BaseModel):
+    criteria_scores: List[CriteriaScore]
+    overall_comment: Optional[str] = None
+
+
+@api_router.post("/interviewer/bookings/{booking_id}/evaluate")
+async def submit_evaluation(
+    booking_id: str,
+    data: InterviewEvaluationSubmit,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff", "interviewer"]))
+):
+    """Submit multi-criteria evaluation for an interview"""
+    # Get booking
+    booking = await db.interview_bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    # Get interviewer record
+    user_id = current_user.get("sub")
+    interviewer = await db.interviewers.find_one({"user_id": user_id}, {"_id": 0})
+    interviewer_id = interviewer["id"] if interviewer else user_id
+    
+    # Check if already evaluated by this interviewer
+    existing = await db.interview_evaluations.find_one({
+        "booking_id": booking_id,
+        "interviewer_id": interviewer_id
+    })
+    if existing:
+        raise HTTPException(status_code=400, detail="You have already submitted an evaluation")
+    
+    # Calculate weighted score
+    total_weighted_score = 0
+    total_weight = 0
+    criteria_details = []
+    
+    for score_data in data.criteria_scores:
+        criteria = next((c for c in EVALUATION_CRITERIA if c["id"] == score_data.criteria_id), None)
+        if criteria:
+            weighted_score = (score_data.score / criteria["max_score"]) * criteria["weight"]
+            total_weighted_score += weighted_score
+            total_weight += criteria["weight"]
+            criteria_details.append({
+                "criteria_id": score_data.criteria_id,
+                "criteria_name": criteria["name"],
+                "score": score_data.score,
+                "max_score": criteria["max_score"],
+                "weight": criteria["weight"],
+                "weighted_score": round(weighted_score, 2),
+                "comment": score_data.comment
+            })
+    
+    final_score = (total_weighted_score / total_weight * 100) if total_weight > 0 else 0
+    
+    # Create evaluation record
+    evaluation_id = generate_uuid()
+    evaluation = {
+        "id": evaluation_id,
+        "booking_id": booking_id,
+        "interview_session_id": booking["interview_session_id"],
+        "candidate_id": booking["candidate_id"],
+        "interviewer_id": interviewer_id,
+        "criteria_scores": criteria_details,
+        "total_score": round(final_score, 2),
+        "outcome": "pass" if final_score >= 60 else "fail",
+        "overall_comment": data.overall_comment,
+        "evaluation_date": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.interview_evaluations.insert_one(evaluation)
+    
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="interview",
+        entity_type="evaluation",
+        entity_id=evaluation_id,
+        new_value={"score": final_score, "outcome": evaluation["outcome"]},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Submitted interview evaluation: {evaluation['outcome']}"
+    )
+    
+    return {
+        "id": evaluation_id,
+        "total_score": round(final_score, 2),
+        "outcome": evaluation["outcome"],
+        "message": "Evaluation submitted"
+    }
+
+
+@api_router.get("/interviewer/bookings/{booking_id}/evaluations")
+async def get_booking_evaluations(
+    booking_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff", "interviewer"]))
+):
+    """Get all evaluations for a booking"""
+    evaluations = await db.interview_evaluations.find({"booking_id": booking_id}, {"_id": 0}).to_list(20)
+    
+    for evaluation in evaluations:
+        interviewer = await db.interviewers.find_one({"id": evaluation["interviewer_id"]}, {"_id": 0})
+        if interviewer:
+            user = await db.users.find_one({"id": interviewer["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1})
+            evaluation["interviewer_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+    
+    return {"evaluations": evaluations}
+
+
+# Finalize Interview Result
+@api_router.post("/staff/interview-bookings/{booking_id}/finalize")
+async def finalize_interview_result(
+    booking_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Finalize interview result based on all evaluations"""
+    booking = await db.interview_bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    # Get all evaluations
+    evaluations = await db.interview_evaluations.find({"booking_id": booking_id}, {"_id": 0}).to_list(20)
+    if not evaluations:
+        raise HTTPException(status_code=400, detail="No evaluations found")
+    
+    # Calculate average score
+    total_score = sum(e["total_score"] for e in evaluations)
+    avg_score = total_score / len(evaluations)
+    final_outcome = "pass" if avg_score >= 60 else "fail"
+    
+    # Create interview result
+    result_id = generate_uuid()
+    interview_result = {
+        "id": result_id,
+        "booking_id": booking_id,
+        "interview_app_id": booking["interview_app_id"],
+        "candidate_id": booking["candidate_id"],
+        "interview_session_id": booking["interview_session_id"],
+        "evaluations_count": len(evaluations),
+        "average_score": round(avg_score, 2),
+        "final_outcome": final_outcome,
+        "finalized_by": current_user.get("sub"),
+        "finalized_at": datetime.now(timezone.utc).isoformat(),
+        "is_published": False,
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.interview_results.insert_one(interview_result)
+    
+    # Update booking status
+    await db.interview_bookings.update_one(
+        {"id": booking_id},
+        {"$set": {"status": "evaluated", "result_id": result_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    return {
+        "id": result_id,
+        "average_score": round(avg_score, 2),
+        "final_outcome": final_outcome,
+        "evaluations_count": len(evaluations),
+        "message": "Interview result finalized"
+    }
+
+
+@api_router.put("/staff/interview-results/{result_id}/publish")
+async def publish_interview_result(
+    result_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Publish interview result to candidate"""
+    result = await db.interview_results.find_one({"id": result_id}, {"_id": 0})
+    if not result:
+        raise HTTPException(status_code=404, detail="Result not found")
+    
+    if result.get("is_published"):
+        raise HTTPException(status_code=400, detail="Result already published")
+    
+    # Update result
+    await db.interview_results.update_one(
+        {"id": result_id},
+        {"$set": {"is_published": True, "published_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Update interview application
+    new_status = "passed" if result["final_outcome"] == "pass" else "failed"
+    await db.interview_applications.update_one(
+        {"id": result["interview_app_id"]},
+        {"$set": {"status": new_status, "interview_result_id": result_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # If passed, candidate is now eligible for certificate
+    if result["final_outcome"] == "pass":
+        interview_app = await db.interview_applications.find_one({"id": result["interview_app_id"]}, {"_id": 0})
+        if interview_app:
+            # Update original written application
+            await db.written_exam_applications.update_one(
+                {"candidate_id": result["candidate_id"], "status": "passed"},
+                {"$set": {"interview_passed": True, "certificate_eligible": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+    
+    # Notify candidate
+    candidate = await db.candidates.find_one({"id": result["candidate_id"]}, {"_id": 0})
+    if candidate:
+        message = f"Your interview result has been published. Score: {result['average_score']}%. Status: {result['final_outcome'].upper()}"
+        if result["final_outcome"] == "pass":
+            message += " Congratulations! You are now eligible for certification."
+        
+        notification = {
+            "id": generate_uuid(),
+            "user_id": candidate["user_id"],
+            "type": "interview_result",
+            "subject": f"Interview Result: {result['final_outcome'].upper()}",
+            "message": message,
+            "reference_type": "interview_result",
+            "reference_id": result_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    return {"message": "Interview result published", "outcome": result["final_outcome"]}
+
+
+# Interviewer Dashboard
+@api_router.get("/interviewer/dashboard")
+async def interviewer_dashboard(
+    current_user: Dict = Depends(require_role(["interviewer"]))
+):
+    """Get interviewer dashboard data"""
+    user_id = current_user.get("sub")
+    interviewer = await db.interviewers.find_one({"user_id": user_id}, {"_id": 0})
+    if not interviewer:
+        raise HTTPException(status_code=404, detail="Interviewer profile not found")
+    
+    # Get assigned sessions
+    panel_assignments = await db.interview_panels.find({"interviewer_id": interviewer["id"]}, {"_id": 0}).to_list(50)
+    session_ids = [p["interview_session_id"] for p in panel_assignments]
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # Upcoming sessions
+    upcoming_sessions = await db.interview_sessions.find({
+        "id": {"$in": session_ids},
+        "session_date": {"$gte": today},
+        "status": {"$in": ["open", "full", "in_progress"]}
+    }, {"_id": 0}).sort("session_date", 1).to_list(20)
+    
+    for session in upcoming_sessions:
+        exam_type = await db.exam_types.find_one({"id": session["exam_type_id"]}, {"_id": 0, "name": 1})
+        session["exam_type_name"] = exam_type.get("name") if exam_type else "N/A"
+    
+    # Pending evaluations
+    pending_bookings = []
+    for session_id in session_ids:
+        bookings = await db.interview_bookings.find({
+            "interview_session_id": session_id,
+            "status": "confirmed"
+        }, {"_id": 0}).to_list(50)
+        
+        for booking in bookings:
+            # Check if already evaluated by this interviewer
+            existing_eval = await db.interview_evaluations.find_one({
+                "booking_id": booking["id"],
+                "interviewer_id": interviewer["id"]
+            })
+            if not existing_eval:
+                # Get candidate name
+                candidate = await db.candidates.find_one({"id": booking["candidate_id"]}, {"_id": 0})
+                user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1}) if candidate else None
+                booking["candidate_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+                
+                session = await db.interview_sessions.find_one({"id": booking["interview_session_id"]}, {"_id": 0, "session_date": 1, "start_time": 1})
+                booking["session_date"] = session.get("session_date") if session else "N/A"
+                booking["session_time"] = session.get("start_time") if session else "N/A"
+                
+                pending_bookings.append(booking)
+    
+    # Stats
+    my_evaluations = await db.interview_evaluations.count_documents({"interviewer_id": interviewer["id"]})
+    
+    return {
+        "interviewer": {
+            "id": interviewer["id"],
+            "specialization": interviewer.get("specialization"),
+            "max_interviews_per_day": interviewer.get("max_interviews_per_day", 5)
+        },
+        "upcoming_sessions": upcoming_sessions,
+        "pending_evaluations": pending_bookings,
+        "stats": {
+            "assigned_sessions": len(session_ids),
+            "upcoming_count": len(upcoming_sessions),
+            "pending_evaluations": len(pending_bookings),
+            "completed_evaluations": my_evaluations
+        }
+    }
+
+
+# Legacy endpoint kept for compatibility
 class InterviewScheduleCreate(BaseModel):
     result_id: str  # Written exam result
     interview_date: str
