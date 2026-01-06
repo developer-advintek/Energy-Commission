@@ -1607,6 +1607,158 @@ async def process_payment(
     return {"payment_reference": payment_reference, "message": "Payment successful. You can now book your exam session."}
 
 
+# ============ EXAM BOOKING ============
+
+def generate_docket_number():
+    """Generate unique docket number"""
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    random_part = generate_uuid()[:6].upper()
+    return f"DOCK-{timestamp}-{random_part}"
+
+
+class BookExamRequest(BaseModel):
+    session_id: str
+
+
+@api_router.post("/candidate/applications/{application_id}/book")
+async def book_exam_session(
+    application_id: str,
+    booking_data: BookExamRequest,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Book an exam session for an application"""
+    user_id = current_user.get("sub")
+    session_id = booking_data.session_id
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    # Get application
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Check payment is completed
+    if application.get("payment_status") != "completed":
+        raise HTTPException(status_code=400, detail="Payment must be completed before booking")
+    
+    # Check not already booked
+    existing_booking = await db.exam_bookings.find_one({"application_id": application_id})
+    if existing_booking:
+        raise HTTPException(status_code=400, detail="Application already has a booking")
+    
+    # Get session
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Exam session not found")
+    
+    # Check session is open
+    if session.get("status") != "open":
+        raise HTTPException(status_code=400, detail="Exam session is not available for booking")
+    
+    # Check session is for the same exam type
+    if session.get("exam_type_id") != application.get("exam_type_id"):
+        raise HTTPException(status_code=400, detail="Session is for a different exam type")
+    
+    # Check capacity
+    if session.get("booked_count", 0) >= session.get("capacity", 0):
+        raise HTTPException(status_code=400, detail="Exam session is full")
+    
+    # Create booking
+    booking_id = generate_uuid()
+    docket_number = generate_docket_number()
+    
+    booking = {
+        "id": booking_id,
+        "application_id": application_id,
+        "candidate_id": candidate["id"],
+        "exam_session_id": session_id,
+        "docket_number": docket_number,
+        "booking_date": datetime.now(timezone.utc).isoformat(),
+        "status": "confirmed",
+        "attendance_status": None,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    await db.exam_bookings.insert_one(booking)
+    
+    # Update session booked count
+    await db.exam_sessions.update_one(
+        {"id": session_id},
+        {"$inc": {"booked_count": 1}}
+    )
+    
+    # Update application status
+    await db.written_exam_applications.update_one(
+        {"id": application_id},
+        {"$set": {"status": "booked", "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Create notification
+    await create_notification(
+        user_id=user_id,
+        subject="Exam Session Booked",
+        message=f"Your exam session has been booked. Docket Number: {docket_number}. Date: {session['session_date']} at {session['start_time']}. Venue: {session['venue']}"
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="exams",
+        entity_type="booking",
+        entity_id=booking_id,
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Booked exam session. Docket: {docket_number}"
+    )
+    
+    return {
+        "id": booking_id,
+        "docket_number": docket_number,
+        "session_date": session["session_date"],
+        "start_time": session["start_time"],
+        "end_time": session["end_time"],
+        "venue": session["venue"],
+        "message": "Exam session booked successfully"
+    }
+
+
+@api_router.get("/candidate/applications/{application_id}/booking")
+async def get_booking_details(
+    application_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get booking details for an application"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    booking = await db.exam_bookings.find_one(
+        {"application_id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    
+    if not booking:
+        raise HTTPException(status_code=404, detail="No booking found for this application")
+    
+    # Get session details
+    session = await db.exam_sessions.find_one({"id": booking["exam_session_id"]}, {"_id": 0})
+    booking["session"] = session
+    
+    return booking
+
+
 @api_router.get("/candidate/applications/{application_id}/payment-slip")
 async def get_payment_slip(
     application_id: str,
