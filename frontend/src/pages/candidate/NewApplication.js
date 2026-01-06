@@ -42,6 +42,11 @@ const NewApplication = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [selectedDocType, setSelectedDocType] = useState('degree');
   
+  // Photo state
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  
   const [formData, setFormData] = useState({
     exam_type_id: '',
     applicant_details: {
