@@ -34,9 +34,11 @@ import StaffDashboard from "./pages/staff/Dashboard";
 import StaffApplications from "./pages/staff/Applications";
 import StaffApplicationDetail from "./pages/staff/ApplicationDetail";
 import QuestionBank from "./pages/staff/QuestionBank";
+import ExamSessionDetail from "./pages/staff/ExamSessionDetail";
 
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
+import ResultsPage from "./pages/candidate/Results";
 
 const InstitutionDashboard = () => (
   <div className="p-8">
