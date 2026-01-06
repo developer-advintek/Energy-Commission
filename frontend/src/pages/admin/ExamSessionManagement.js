@@ -317,6 +317,7 @@ const ExamSessionManagement = () => {
                       <TableHead className="text-center">Capacity</TableHead>
                       <TableHead className="text-center">Booked</TableHead>
                       <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
