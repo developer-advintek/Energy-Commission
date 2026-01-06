@@ -1179,11 +1179,19 @@ async def create_application(
         description=f"Created exam application for {exam_type['name']}"
     )
     
-    # Create notification
+    # Create notification for candidate
     await create_notification(
         user_id=user_id,
         subject="Application Submitted",
-        message=f"Your application for {exam_type['name']} has been submitted. Application Number: {application['application_number']}"
+        message=f"Your application for {exam_type['name']} has been submitted. Application Number: {application['application_number']}. Please wait for staff review."
+    )
+    
+    # Notify ST Staff about new application for review
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="New Application for Review",
+        message=f"A new exam application ({application['application_number']}) for {exam_type['name']} has been submitted and requires review.",
+        metadata={"application_id": application_id, "application_number": application["application_number"]}
     )
     
     return {"id": application_id, "application_number": application["application_number"], "message": "Application submitted successfully"}
