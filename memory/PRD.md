@@ -298,16 +298,34 @@ Build a comprehensive examination and competency certification management system
 - GET `/api/candidate/certificates/{id}/pdf` - Download certificate PDF
 - GET `/api/verify/{certificate_number}` - Public verification (no auth)
 
+**Exam Execution (Phase 6c - Staff):**
+- GET `/api/staff/exam-sessions/{id}` - Get session details with stats
+- GET `/api/staff/exam-sessions/{id}/attendance` - Get attendance list
+- PUT `/api/staff/bookings/{id}/attendance?status=` - Mark attendance (present/late/absent)
+- PUT `/api/staff/exam-sessions/{id}/lock-attendance` - Lock attendance for session
+- POST `/api/staff/exam-papers/generate` - Generate exam paper with difficulty distribution
+- GET `/api/staff/exam-papers` - List exam papers
+- GET `/api/staff/exam-papers/{id}` - Get paper with questions
+- PUT `/api/staff/exam-papers/{id}/activate` - Activate paper for exam
+- POST `/api/staff/exam/auto-grade` - Auto-grade MCQ exam
+- PUT `/api/staff/results/{id}/publish` - Publish individual result
+- PUT `/api/staff/sessions/{id}/publish-all-results` - Bulk publish session results
+
+**Results (Candidate):**
+- GET `/api/candidate/results` - List candidate's exam results
+
 ## Next Actions
-1. **PHASE 6c:** Exam Execution & Results - Attendance marking, auto-grading, result publishing
-2. **PHASE 7:** Interview Module (P03) - Interview scheduling, panel assignment, evaluation
-3. **PHASE 8:** Interview Panel & Evaluation - Panel assignments, evaluation forms
-4. **PHASE 9:** Institution Accreditation (P05-P06)
-5. **PHASE 10:** Enforcement & Appeals (P08-P12)
+1. **PHASE 7:** Interview Module (P03) - Interview scheduling, panel assignment, evaluation
+2. **PHASE 8:** Interview Panel & Evaluation - Panel assignments, evaluation forms
+3. **PHASE 9:** Institution Accreditation (P05-P06)
+4. **PHASE 10:** Enforcement & Appeals (P08-P12)
 
 ## Test Reports
+- `/app/test_reports/iteration_9.json` - Phase 6c Exam Execution Tests (100% - 21/21 tests)
+- `/app/test_reports/iteration_8.json` - Phase 6a/6b Question Bank & Certificates Tests (100%)
 - `/app/test_reports/iteration_7.json` - Phases 3-5 Tests (93% pass rate, 14/15 tests)
 - `/app/test_reports/iteration_6.json` - Phase 1-2 Security/RBAC Tests (100%)
+- `/app/tests/test_phase6c_exam_execution.py` - Comprehensive exam execution test suite
 - `/app/tests/test_phases_3_5_exam_flow.py` - Comprehensive exam flow test suite
 - `/app/tests/test_phase2_rbac.py` - RBAC enforcement test suite
 
