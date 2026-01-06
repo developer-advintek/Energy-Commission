@@ -278,30 +278,49 @@ const ApplicationDetail = () => {
         {application.booking && (
           <Card className="dashboard-card border-blue-200 bg-blue-50">
             <CardContent className="p-6">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                  <Calendar className="h-6 w-6 text-blue-600" />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                    <Calendar className="h-6 w-6 text-blue-600" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-blue-800">Exam Booked</p>
+                    <p className="text-sm text-blue-700 font-mono">Docket: {application.booking.docket_number}</p>
+                    {application.booking.session && (
+                      <div className="flex items-center gap-4 text-sm text-blue-600 mt-1">
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-4 w-4" />
+                          {application.booking.session.session_date}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-4 w-4" />
+                          {application.booking.session.start_time} - {application.booking.session.end_time}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <MapPin className="h-4 w-4" />
+                          {application.booking.session.venue}
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <p className="font-semibold text-blue-800">Exam Booked</p>
-                  <p className="text-sm text-blue-700 font-mono">Docket: {application.booking.docket_number}</p>
-                  {application.booking.session && (
-                    <div className="flex items-center gap-4 text-sm text-blue-600 mt-1">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-4 w-4" />
-                        {application.booking.session.session_date}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-4 w-4" />
-                        {application.booking.session.start_time} - {application.booking.session.end_time}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-4 w-4" />
-                        {application.booking.session.venue}
-                      </span>
-                    </div>
-                  )}
-                </div>
+                
+                {/* Hall Ticket Download */}
+                {canDownloadHallTicket && (
+                  <Button
+                    onClick={handleDownloadHallTicket}
+                    disabled={downloadingHallTicket}
+                    className="bg-blue-700 hover:bg-blue-800"
+                    data-testid="download-hall-ticket-btn"
+                  >
+                    {downloadingHallTicket ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <Ticket className="h-4 w-4 mr-2" />
+                    )}
+                    Download Hall Ticket
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>
