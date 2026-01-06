@@ -42,6 +42,7 @@ import InterviewSessionDetail from "./pages/staff/InterviewSessionDetail";
 import CertificatesPage from "./pages/candidate/Certificates";
 import ResultsPage from "./pages/candidate/Results";
 import CandidateInterviews from "./pages/candidate/Interviews";
+import BookingsPage from "./pages/candidate/Bookings";
 
 // Interviewer Pages
 import InterviewerDashboardPage from "./pages/interviewer/Dashboard";
