@@ -162,6 +162,11 @@ function App() {
                 <ExamSessionManagement />
               </ProtectedRoute>
             } />
+            <Route path="/staff/exam-sessions/:sessionId" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <ExamSessionDetail />
+              </ProtectedRoute>
+            } />
             <Route path="/staff/question-bank" element={
               <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
                 <QuestionBank />
