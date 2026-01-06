@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import { 
   FileText, ArrowLeft, Download, CreditCard, Calendar, Clock, 
   CheckCircle, AlertTriangle, User, Building2, Briefcase, File,
-  MapPin, Loader2, Receipt, FileDown
+  MapPin, Loader2, Receipt, FileDown, Ticket
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -23,6 +23,7 @@ const ApplicationDetail = () => {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [downloadingSlip, setDownloadingSlip] = useState(false);
   const [downloadingSummary, setDownloadingSummary] = useState(false);
+  const [downloadingHallTicket, setDownloadingHallTicket] = useState(false);
 
   useEffect(() => {
     const fetchApplication = async () => {
