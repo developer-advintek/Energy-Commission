@@ -356,6 +356,6 @@ Build a comprehensive examination and competency certification management system
 | P2 | Institution Admin Role + Batch Upload + Batch Review | ✅ Complete |
 | Phase 6a | Question Bank UI - CRUD, search/filter, status management | ✅ Complete |
 | Phase 6b | Certificate Download UI - List, PDF download, verification info | ✅ Complete |
-| Phase 6c | Exam Execution - Attendance, auto-grading, result publishing | 🔲 Next |
-| Phase 7 | Interview Module | 🔲 Not Started |
+| Phase 6c | Exam Execution - Paper Generator, Attendance, Auto-grading, Results | ✅ Complete |
+| Phase 7 | Interview Module - Scheduling, panel assignment, evaluation | 🔲 Next |
 | Phase 8 | Interview Panel & Evaluation | 🔲 Not Started |
