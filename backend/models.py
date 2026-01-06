@@ -218,6 +218,7 @@ class RoleCreate(BaseModel):
     permissions: List[Permission] = []
     requires_mfa: bool = False
     session_timeout_minutes: int = 30
+    is_active: bool = True
 
 
 # ============ AUDIT LOG ============
