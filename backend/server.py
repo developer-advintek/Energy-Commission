@@ -2972,12 +2972,13 @@ async def get_dashboard_stats(current_user: Dict = Depends(get_current_user)):
             stats["my_certificates"] = await db.certificates.count_documents({"candidate_id": candidate["id"]})
             stats["pending_interviews"] = await db.interview_applications.count_documents({"candidate_id": candidate["id"], "status": {"$in": ["draft", "submitted"]}})
     
-    elif role_type == "institution":
+    elif role_type == "institution_admin":
         institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
         if institution:
             stats["accreditation_status"] = institution.get("accreditation_status")
             stats["active_courses"] = await db.accreditation_applications.count_documents({"institution_id": institution["id"], "status": "approved"})
             stats["student_batches"] = await db.student_batches.count_documents({"institution_id": institution["id"]})
+            stats["pending_batches"] = await db.student_batches.count_documents({"institution_id": institution["id"], "status": {"$in": ["submitted", "under_review"]}})
             stats["pending_audits"] = await db.audit_schedules.count_documents({"institution_id": institution["id"], "status": "scheduled"})
     
     elif role_type == "interviewer":
