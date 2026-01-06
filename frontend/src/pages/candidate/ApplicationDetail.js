@@ -126,6 +126,35 @@ const ApplicationDetail = () => {
     }
   };
 
+  const handleDownloadHallTicket = async () => {
+    setDownloadingHallTicket(true);
+    try {
+      const response = await api.get(`/candidate/applications/${id}/hall-ticket/pdf`, {
+        responseType: 'blob'
+      });
+      
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `hall_ticket_${application.application_number}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      toast.success('Hall ticket downloaded successfully');
+    } catch (error) {
+      const message = error.response?.data?.detail || 'Failed to download hall ticket';
+      toast.error(message);
+    } finally {
+      setDownloadingHallTicket(false);
+    }
+  };
+
+  // Check if hall ticket can be downloaded
+  const canDownloadHallTicket = application?.payment_status === 'completed' && application?.booking;
+
   if (loading) {
     return (
       <DashboardLayout>
