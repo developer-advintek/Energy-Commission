@@ -257,6 +257,21 @@ Build a comprehensive examination and competency certification management system
 - Performance optimization for large datasets
 - Add pagination for list views
 
+### 2026-01-06 - Booking Visibility & Reschedule Workflow (Session 11)
+- [x] **My Bookings - Merged View**
+  - `/candidate/bookings` now returns BOTH exam_bookings AND interview_bookings
+  - Each booking has `type` field ('exam' or 'interview')
+  - Shows: Type, Date, Time, Venue, Status (Booked/Completed/Cancelled)
+  - Created new Bookings.js page with proper UI
+- [x] **Reschedule Request Workflow (S01-2)**
+  - Candidate: Create reschedule request with reason + document URL
+  - Staff: List pending requests, review and approve/reject
+  - On approval: Booking marked as 'rescheduled', candidate notified
+  - Prevents duplicate pending requests for same booking
+- [x] **Certificate Gating** (already enforced)
+  - Certificate generation requires BOTH written AND interview pass
+- [x] **Testing**: 19/19 backend tests passed
+
 ### 2026-01-06 - P0 Fixes: Interview Flow & Certificate Logic (Session 10)
 - [x] **Written Exam Pass → Interview Eligibility**
   - `publish_result` now creates `interview_application` with status=`pending`
