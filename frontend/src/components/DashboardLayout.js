@@ -53,10 +53,10 @@ const navItems = {
     { label: 'My Results', icon: Award, path: '/candidate/results' },
     { label: 'My Certificates', icon: Award, path: '/candidate/certificates' },
   ],
-  institution: [
+  institution_admin: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/institution' },
-    { label: 'Accreditation', icon: Award, path: '/institution/accreditation' },
     { label: 'Student Batches', icon: Users, path: '/institution/batches' },
+    { label: 'Accreditation', icon: Award, path: '/institution/accreditation' },
     { label: 'Audits', icon: ClipboardCheck, path: '/institution/audits' },
   ],
   interviewer: [
