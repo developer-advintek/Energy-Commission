@@ -179,6 +179,7 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     user: UserResponse
     requires_mfa: bool = False
+    requires_role_selection: bool = False
 
 
 class MFAVerify(BaseModel):
