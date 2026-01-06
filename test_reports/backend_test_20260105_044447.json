@@ -1,7 +1,7 @@
 {
   "test_run": {
     "timestamp": "2026-01-05T04:44:47.738415",
-    "base_url": "https://stenergyexam.preview.emergentagent.com",
+    "base_url": "https://stcert-system.preview.emergentagent.com",
     "total_tests": 20,
     "passed_tests": 16,
     "failed_tests": 4,
