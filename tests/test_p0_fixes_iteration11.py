@@ -187,7 +187,7 @@ class TestP0Fixes:
         # Try to generate certificate for a result
         result_id = results[0]["id"]
         
-        response = self.session.post(f"{BASE_URL}/api/staff/certificates/generate/{result_id}", headers=headers)
+        response = self.session.post(f"{BASE_URL}/api/staff/results/{result_id}/certificate", headers=headers)
         
         # Should either fail with 400 (interview not passed) or succeed (if interview already passed)
         # or fail with 400 (certificate already exists)
@@ -401,7 +401,7 @@ class TestCertificateGenerationRestriction:
         headers = {"Authorization": f"Bearer {token}"}
         
         # Try with a fake result ID to verify endpoint exists
-        response = self.session.post(f"{BASE_URL}/api/staff/certificates/generate/fake-id", headers=headers)
+        response = self.session.post(f"{BASE_URL}/api/staff/results/fake-id/certificate", headers=headers)
         
         # Should return 404 (not found) not 405 (method not allowed)
         assert response.status_code in [404, 400], f"Unexpected status: {response.status_code}"
@@ -435,7 +435,7 @@ class TestCertificateGenerationRestriction:
             
         # Try to generate certificate for failed result
         response = self.session.post(
-            f"{BASE_URL}/api/staff/certificates/generate/{failed_result['id']}", 
+            f"{BASE_URL}/api/staff/results/{failed_result['id']}/certificate", 
             headers=headers
         )
         
