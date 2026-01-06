@@ -130,17 +130,36 @@ Build a comprehensive examination and competency certification management system
 - [x] **Backend: PDF Generation** - Installed reportlab, added /payment-slip/pdf and /summary/pdf endpoints
 - [x] **Frontend: Download Buttons** - Updated ApplicationDetail.js with actual PDF download (blob response)
 
-### 2026-01-06 - P1 Implementation (Session 6)
-- [x] **Candidate Photo Upload** - New endpoint /api/candidate/applications/{id}/photo for photo upload
-- [x] **Photo Capture Component** - PhotoCapture.js with camera capture (mobile + desktop) and file upload
-- [x] **Photo Step in Application Form** - Added Step 3 for photo capture, mandatory before submission
-- [x] **Photo Validation** - Block application submission if photo is missing
-- [x] **Invalid Exam Type Removed** - Deleted "Test Exam Type 1767592176" from database
-- [x] **Hall Ticket PDF Generation** - Endpoint /api/candidate/applications/{id}/hall-ticket/pdf
-- [x] **Hall Ticket Content** - Includes candidate photo, QR code, exam details, docket, venue, guidelines
-- [x] **Hall Ticket Prerequisites** - Only available after payment completed AND exam session booked
-- [x] **Hall Ticket Audit Logging** - Downloads are logged with user_id, timestamp, and IP
-- [x] **Frontend Hall Ticket Button** - Added "Download Hall Ticket" button in ApplicationDetail.js
+### 2026-01-06 - P2 Implementation (Session 6)
+- [x] **Institution Admin Role** - New role type `institution_admin` with strict permissions
+- [x] **Institution Registration Flow** - Register institution with admin user (pending ST approval)
+- [x] **ST Staff Institution Approval** - Approve/reject endpoint activates institution and admin user
+- [x] **Institution Dashboard** - Get dashboard stats for institution admin
+- [x] **Student Batch Creation** - Create batch with exam type link
+- [x] **Batch Student Upload** - Add students via JSON (supports CSV/Excel parsing on frontend)
+- [x] **Batch Submission** - Submit batch for ST Staff review with notification
+- [x] **ST Staff Batch Review** - View pending batches, approve/reject/request amendment
+- [x] **Batch Approval Processing** - Auto-creates user accounts, candidate profiles, and applications
+- [x] **Batch Payment** - Per-candidate payment processed as single batch payment
+- [x] **Batch Applications** - Students' applications marked with `source=institution_batch`
+
+### New API Endpoints (P2)
+**Institution Admin:**
+- GET `/api/institution/dashboard` - Institution dashboard stats
+- POST `/api/institution/batches` - Create student batch
+- GET `/api/institution/batches` - List institution batches
+- GET `/api/institution/batches/{id}` - Get batch details with students
+- POST `/api/institution/batches/{id}/students` - Add students to batch
+- DELETE `/api/institution/batches/{id}/students/{student_id}` - Remove student
+- POST `/api/institution/batches/{id}/submit` - Submit batch for review
+- POST `/api/institution/batches/{id}/pay` - Process batch payment
+
+**ST Staff:**
+- PUT `/api/staff/institutions/{id}/approve` - Approve institution
+- PUT `/api/staff/institutions/{id}/reject` - Reject institution
+- GET `/api/staff/batches` - List batches for review
+- GET `/api/staff/batches/{id}` - Get batch details
+- PUT `/api/staff/batches/{id}/review` - Approve/reject/amend batch
 
 ### API Endpoints Implemented
 **Authentication:**
