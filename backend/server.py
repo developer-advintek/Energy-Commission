@@ -3969,6 +3969,199 @@ async def list_candidate_results(current_user: Dict = Depends(get_current_user))
     return {"results": results}
 
 
+# ============ RESCHEDULE REQUESTS (S01-2) ============
+
+class RescheduleRequestCreate(BaseModel):
+    booking_id: str
+    booking_type: str  # 'exam' or 'interview'
+    reason: str
+    document_url: Optional[str] = None
+
+
+@api_router.post("/candidate/reschedule-requests")
+async def create_reschedule_request(
+    data: RescheduleRequestCreate,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Request to reschedule an exam or interview booking"""
+    user_id = current_user.get("sub")
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    # Validate booking
+    if data.booking_type == 'exam':
+        booking = await db.exam_bookings.find_one({
+            "id": data.booking_id, 
+            "candidate_id": candidate["id"]
+        }, {"_id": 0})
+    else:
+        booking = await db.interview_bookings.find_one({
+            "id": data.booking_id,
+            "candidate_id": candidate["id"]
+        }, {"_id": 0})
+    
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    if booking.get("status") not in ["confirmed"]:
+        raise HTTPException(status_code=400, detail="Only confirmed bookings can be rescheduled")
+    
+    # Check if there's already a pending request
+    existing = await db.reschedule_requests.find_one({
+        "booking_id": data.booking_id,
+        "status": "pending"
+    })
+    if existing:
+        raise HTTPException(status_code=400, detail="There is already a pending reschedule request")
+    
+    request_id = generate_uuid()
+    reschedule_request = {
+        "id": request_id,
+        "booking_id": data.booking_id,
+        "booking_type": data.booking_type,
+        "candidate_id": candidate["id"],
+        "reason": data.reason,
+        "document_url": data.document_url,
+        "status": "pending",  # pending, approved, rejected
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.reschedule_requests.insert_one(reschedule_request)
+    
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="reschedule",
+        entity_type="reschedule_request",
+        entity_id=request_id,
+        new_value={"booking_type": data.booking_type, "reason": data.reason},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Created reschedule request for {data.booking_type}"
+    )
+    
+    return {"id": request_id, "message": "Reschedule request submitted"}
+
+
+@api_router.get("/candidate/reschedule-requests")
+async def list_candidate_reschedule_requests(
+    current_user: Dict = Depends(get_current_user)
+):
+    """List candidate's reschedule requests"""
+    user_id = current_user.get("sub")
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    requests = await db.reschedule_requests.find(
+        {"candidate_id": candidate["id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    return {"requests": requests}
+
+
+@api_router.get("/staff/reschedule-requests")
+async def list_reschedule_requests(
+    status: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all reschedule requests for staff review"""
+    query = {}
+    if status:
+        query["status"] = status
+    
+    requests = await db.reschedule_requests.find(query, {"_id": 0}).sort("created_at", -1).to_list(200)
+    
+    # Enrich with candidate info
+    for req in requests:
+        candidate = await db.candidates.find_one({"id": req["candidate_id"]}, {"_id": 0})
+        if candidate:
+            user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+            req["candidate_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+            req["candidate_email"] = user.get("email") if user else "N/A"
+    
+    return {"requests": requests}
+
+
+class RescheduleReviewData(BaseModel):
+    status: str  # approved, rejected
+    review_notes: Optional[str] = None
+
+
+@api_router.put("/staff/reschedule-requests/{request_id}")
+async def review_reschedule_request(
+    request_id: str,
+    data: RescheduleReviewData,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Review and approve/reject reschedule request"""
+    reschedule_req = await db.reschedule_requests.find_one({"id": request_id}, {"_id": 0})
+    if not reschedule_req:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    if reschedule_req.get("status") != "pending":
+        raise HTTPException(status_code=400, detail="Request has already been processed")
+    
+    # Update request
+    await db.reschedule_requests.update_one(
+        {"id": request_id},
+        {
+            "$set": {
+                "status": data.status,
+                "review_notes": data.review_notes,
+                "reviewed_by": current_user.get("sub"),
+                "reviewed_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+        }
+    )
+    
+    # If approved, mark original booking as rescheduled and notify candidate
+    if data.status == "approved":
+        # Update booking status
+        collection = "exam_bookings" if reschedule_req["booking_type"] == "exam" else "interview_bookings"
+        await db[collection].update_one(
+            {"id": reschedule_req["booking_id"]},
+            {"$set": {"status": "rescheduled", "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        # Notify candidate
+        candidate = await db.candidates.find_one({"id": reschedule_req["candidate_id"]}, {"_id": 0})
+        if candidate:
+            notification = {
+                "id": generate_uuid(),
+                "user_id": candidate["user_id"],
+                "type": "reschedule_approved",
+                "subject": "Reschedule Request Approved",
+                "message": f"Your reschedule request has been approved. Please select a new session for your {reschedule_req['booking_type']}.",
+                "reference_type": "reschedule_request",
+                "reference_id": request_id,
+                "is_read": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.notifications.insert_one(notification)
+    
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="reschedule",
+        entity_type="reschedule_request",
+        entity_id=request_id,
+        new_value={"status": data.status},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Reviewed reschedule request: {data.status}"
+    )
+    
+    return {"message": f"Request {data.status}"}
+
+
 @api_router.post("/staff/results")
 async def publish_result(
     booking_id: str,
