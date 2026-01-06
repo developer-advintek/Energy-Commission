@@ -266,6 +266,8 @@ Build a comprehensive examination and competency certification management system
 | Phase 5 | Exam Booking - Calendar UI, docket generation | ✅ Complete |
 | Gate 1 | Staff Dashboard & Payment Flow Verification | ✅ Verified |
 | Gate 2 | PDF Downloads (Payment Slip & Application Summary) | ✅ Complete |
-| Phase 6 | Exam Execution - Question Bank, Results, Grading | 🔲 Next |
+| P1 | Candidate Photo + Hall Ticket + Cleanup Invalid Exam Types | ✅ Complete |
+| P2 | Institution Admin Role + Batch Upload | 🔲 Next |
+| Phase 6 | Exam Execution - Question Bank, Results, Grading | 🔲 Pending |
 | Phase 7 | Interview Module | 🔲 Not Started |
 | Phase 8 | Certificate Generation | 🔲 Not Started |
