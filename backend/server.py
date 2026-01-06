@@ -843,8 +843,14 @@ async def update_user_status(
 
 @api_router.get("/admin/roles")
 async def list_roles(current_user: Dict = Depends(require_role(['super_admin']))):
-    """List all roles"""
+    """List all roles with user counts"""
     roles = await db.roles.find({}, {"_id": 0}).to_list(100)
+    
+    # Add user count for each role
+    for role in roles:
+        user_count = await db.users.count_documents({"role_ids": role["id"]})
+        role["user_count"] = user_count
+    
     return {"roles": roles}
 
 
