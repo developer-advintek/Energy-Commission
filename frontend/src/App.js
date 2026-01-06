@@ -33,6 +33,10 @@ import AuditLogs from "./pages/admin/AuditLogs";
 import StaffDashboard from "./pages/staff/Dashboard";
 import StaffApplications from "./pages/staff/Applications";
 import StaffApplicationDetail from "./pages/staff/ApplicationDetail";
+import QuestionBank from "./pages/staff/QuestionBank";
+
+// Candidate Additional Pages
+import CertificatesPage from "./pages/candidate/Certificates";
 
 const InstitutionDashboard = () => (
   <div className="p-8">
@@ -156,6 +160,11 @@ function App() {
                 <ExamSessionManagement />
               </ProtectedRoute>
             } />
+            <Route path="/staff/question-bank" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <QuestionBank />
+              </ProtectedRoute>
+            } />
 
             {/* Candidate Routes */}
             <Route path="/candidate" element={
@@ -195,7 +204,7 @@ function App() {
             } />
             <Route path="/candidate/certificates" element={
               <ProtectedRoute allowedRoles={['candidate']}>
-                <CandidateDashboard />
+                <CertificatesPage />
               </ProtectedRoute>
             } />
 
