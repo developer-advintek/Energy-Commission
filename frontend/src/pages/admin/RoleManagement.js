@@ -33,7 +33,7 @@ const RoleManagement = () => {
       super_admin: 'bg-red-100 text-red-700 border-red-200',
       st_staff: 'bg-blue-100 text-blue-700 border-blue-200',
       candidate: 'bg-green-100 text-green-700 border-green-200',
-      institution: 'bg-purple-100 text-purple-700 border-purple-200',
+      institution_admin: 'bg-purple-100 text-purple-700 border-purple-200',
       interviewer: 'bg-yellow-100 text-yellow-700 border-yellow-200',
       auditor: 'bg-orange-100 text-orange-700 border-orange-200'
     };
