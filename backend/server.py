@@ -3012,23 +3012,25 @@ async def register_institution(
     admin_last_name: Optional[str] = None,
     request: Request = None
 ):
-    """Register a new institution"""
+    """Register a new institution (pending ST Staff approval)"""
     # Check if registration number exists
     existing = await db.institutions.find_one({"registration_number": registration_number})
     if existing:
         raise HTTPException(status_code=400, detail="Registration number already exists")
     
-    # Get or create institution role
-    institution_role = await db.roles.find_one({"role_type": "institution"})
+    # Get or create institution_admin role
+    institution_role = await db.roles.find_one({"role_type": "institution_admin"})
     if not institution_role:
         institution_role = {
             "id": generate_uuid(),
             "role_name": "Institution Admin",
-            "role_type": "institution",
-            "description": "Institution administrator role",
+            "role_type": "institution_admin",
+            "description": "Institution administrator role - assigned after ST Staff approval",
             "permissions": [
+                {"module_name": "institution", "resource_type": "dashboard", "can_create": False, "can_read": True, "can_update": False, "can_delete": False, "can_approve": False, "can_export": True},
                 {"module_name": "accreditation", "resource_type": "application", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
                 {"module_name": "students", "resource_type": "batch", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
+                {"module_name": "audit", "resource_type": "corrective_action", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": False},
             ],
             "requires_mfa": False,
             "session_timeout_minutes": 30,
@@ -3039,7 +3041,7 @@ async def register_institution(
         }
         await db.roles.insert_one(institution_role)
     
-    # Create admin user if credentials provided
+    # Create admin user if credentials provided (user is created but inactive until ST approval)
     user_id = None
     if admin_email and admin_password:
         existing_user = await db.users.find_one({"email": admin_email})
@@ -3055,7 +3057,7 @@ async def register_institution(
             "last_name": admin_last_name or (contact_person.split()[1] if len(contact_person.split()) > 1 else ""),
             "phone": phone,
             "mfa_enabled": False,
-            "is_active": True,
+            "is_active": False,  # Inactive until ST Staff approves institution
             "is_verified": False,
             "failed_attempts": 0,
             "role_ids": [institution_role["id"]],
@@ -3064,7 +3066,7 @@ async def register_institution(
         }
         await db.users.insert_one(user)
     
-    # Create institution
+    # Create institution (pending approval)
     institution_id = generate_uuid()
     institution = {
         "id": institution_id,
@@ -3076,14 +3078,33 @@ async def register_institution(
         "email": email,
         "website": website,
         "contact_person": contact_person,
-        "accreditation_status": "pending",
-        "is_active": True,
+        "accreditation_status": "pending",  # Requires ST Staff approval
+        "is_active": False,  # Not active until approved
         "created_at": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     await db.institutions.insert_one(institution)
     
-    return {"institution_id": institution_id, "message": "Institution registered successfully"}
+    # Notify ST Staff about new institution registration
+    staff_roles = await db.roles.find({"role_type": {"$in": ["super_admin", "st_staff"]}}, {"_id": 0, "id": 1}).to_list(100)
+    staff_role_ids = [r["id"] for r in staff_roles]
+    staff_users = await db.users.find({"role_ids": {"$in": staff_role_ids}, "is_active": True}, {"_id": 0, "id": 1}).to_list(100)
+    
+    for staff in staff_users:
+        notification = {
+            "id": generate_uuid(),
+            "user_id": staff["id"],
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": f"New institution '{name}' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": institution_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    return {"institution_id": institution_id, "message": "Institution registered successfully. Pending ST Staff approval."}
 
 
 @api_router.get("/institutions")
