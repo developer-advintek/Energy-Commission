@@ -327,7 +327,7 @@ class TestEndpointIntegration:
     def test_interview_sessions_endpoint(self, admin_token):
         """Test interview sessions endpoint"""
         headers = {"Authorization": f"Bearer {admin_token}"}
-        response = requests.get(f"{BASE_URL}/api/interview-sessions", headers=headers)
+        response = requests.get(f"{BASE_URL}/api/staff/interview-sessions", headers=headers)
         
         assert response.status_code == 200
         data = response.json()
