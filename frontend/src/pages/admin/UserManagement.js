@@ -107,7 +107,7 @@ const UserManagement = () => {
       super_admin: 'bg-red-100 text-red-700',
       st_staff: 'bg-blue-100 text-blue-700',
       candidate: 'bg-green-100 text-green-700',
-      institution: 'bg-purple-100 text-purple-700',
+      institution_admin: 'bg-purple-100 text-purple-700',
       interviewer: 'bg-yellow-100 text-yellow-700',
       auditor: 'bg-orange-100 text-orange-700'
     };
