@@ -160,11 +160,14 @@ Build a comprehensive examination and competency certification management system
 - POST `/api/candidate/applications/{id}/documents` - Upload document
 - GET `/api/candidate/applications/{id}/documents` - List documents
 - DELETE `/api/candidate/applications/{id}/documents/{doc_id}` - Delete document
+- POST `/api/candidate/applications/{id}/photo` - Upload candidate photo (required)
+- GET `/api/candidate/applications/{id}/photo` - Get candidate photo
 - POST `/api/candidate/applications/{id}/pay` - Process mock payment
 - GET `/api/candidate/applications/{id}/payment-slip` - Get payment slip data (JSON)
 - GET `/api/candidate/applications/{id}/payment-slip/pdf` - Download payment slip PDF
 - GET `/api/candidate/applications/{id}/summary` - Get application summary (JSON)
 - GET `/api/candidate/applications/{id}/summary/pdf` - Download application summary PDF
+- GET `/api/candidate/applications/{id}/hall-ticket/pdf` - Download hall ticket PDF (requires payment + booking)
 - POST `/api/candidate/applications/{id}/book` - Book exam session
 - GET `/api/documents/{id}/download` - Download document file
 
