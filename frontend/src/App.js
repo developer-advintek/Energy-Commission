@@ -18,6 +18,7 @@ import CandidateDashboard from "./pages/candidate/Dashboard";
 import ApplicationsList from "./pages/candidate/ApplicationsList";
 import NewApplication from "./pages/candidate/NewApplication";
 import ApplicationDetail from "./pages/candidate/ApplicationDetail";
+import ExamBooking from "./pages/candidate/ExamBooking";
 
 // Admin Pages
 import AdminDashboard from "./pages/admin/Dashboard";
