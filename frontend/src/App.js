@@ -244,12 +244,12 @@ function App() {
             {/* Interviewer Routes */}
             <Route path="/interviewer" element={
               <ProtectedRoute allowedRoles={['interviewer']}>
-                <InterviewerDashboard />
+                <InterviewerDashboardPage />
               </ProtectedRoute>
             } />
             <Route path="/interviewer/*" element={
               <ProtectedRoute allowedRoles={['interviewer']}>
-                <InterviewerDashboard />
+                <InterviewerDashboardPage />
               </ProtectedRoute>
             } />
 
