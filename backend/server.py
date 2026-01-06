@@ -2155,15 +2155,40 @@ async def publish_all_session_results(
             {"$set": {"status": new_app_status, "result_id": result["id"], "updated_at": datetime.now(timezone.utc).isoformat()}}
         )
         
+        # If passed, create interview eligibility
+        if result["status"] == "pass":
+            existing_interview = await db.interview_applications.find_one({"written_result_id": result["id"]})
+            if not existing_interview:
+                application = await db.written_exam_applications.find_one({"id": result["application_id"]}, {"_id": 0})
+                interview_app = {
+                    "id": generate_uuid(),
+                    "candidate_id": result["candidate_id"],
+                    "exam_type_id": result.get("exam_type_id") or application.get("exam_type_id"),
+                    "written_result_id": result["id"],
+                    "written_score": result.get("percentage"),
+                    "status": "pending",
+                    "eligible_until": (datetime.now(timezone.utc) + timedelta(days=365)).isoformat(),
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }
+                await db.interview_applications.insert_one(interview_app)
+        
         # Create notification
         candidate = await db.candidates.find_one({"id": result["candidate_id"]}, {"_id": 0})
         if candidate:
+            if result["status"] == "pass":
+                message = f"Congratulations! You have PASSED with {result['percentage']:.1f}%. You are now eligible to book your interview."
+                subject = "Exam Result: PASSED - Book Your Interview"
+            else:
+                message = f"Your exam result: {result['percentage']:.1f}%. Unfortunately, you did not pass. You may re-apply."
+                subject = "Exam Result: Not Passed"
+            
             notification = {
                 "id": generate_uuid(),
                 "user_id": candidate["user_id"],
                 "type": "exam_result",
-                "subject": f"Exam Result Published: {result['status'].upper()}",
-                "message": f"Your exam result has been published. Score: {result['score']}/{result['total_marks']} ({result['percentage']:.1f}%). Status: {result['status'].upper()}",
+                "subject": subject,
+                "message": message,
                 "reference_type": "result",
                 "reference_id": result["id"],
                 "is_read": False,
