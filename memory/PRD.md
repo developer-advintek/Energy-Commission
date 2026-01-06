@@ -121,6 +121,15 @@ Build a comprehensive examination and competency certification management system
 - [x] **RBAC: Candidate isolation** - Cannot access any admin or staff endpoints (403)
 - [x] **AUDIT: Role selection logged** - action_type=ROLE_SELECT with session_id
 
+### 2026-01-06 - Gate 1 & Gate 2 Verification (Session 5)
+- [x] **GATE 1 FIX: Auto-set active_role for single-role users** - Login now automatically sets active_role in JWT for users with one role
+- [x] **GATE 1 VERIFIED: Staff Dashboard** - Applications and notifications visible to staff after login
+- [x] **GATE 1 VERIFIED: Payment Flow** - Pay Now creates payment record, status updates to payment_completed
+- [x] **GATE 2 IMPLEMENTED: Payment Slip PDF** - Backend PDF generation with reportlab, downloadable PDF
+- [x] **GATE 2 IMPLEMENTED: Application Summary PDF** - Comprehensive PDF with all application details
+- [x] **Backend: PDF Generation** - Installed reportlab, added /payment-slip/pdf and /summary/pdf endpoints
+- [x] **Frontend: Download Buttons** - Updated ApplicationDetail.js with actual PDF download (blob response)
+
 ### API Endpoints Implemented
 **Authentication:**
 - POST `/api/auth/register` - User registration
