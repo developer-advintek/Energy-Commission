@@ -24,7 +24,7 @@ from models import (
     InterviewApplication, InterviewSession, InterviewBooking, InterviewPanel, InterviewEvaluation,
     DigitalCertificate, CertificateStatus, CompetencyClass,
     Institution, Course, AccreditationApplication, AccreditationCertificate,
-    StudentBatch, StudentRegistration,
+    StudentBatch, BatchStudent,
     AuditSchedule, AuditReport, CorrectiveActionRequest, CAREvidence,
     Enforcement, Appeal, EnforcementActionType, AppealStatus,
     ForeignConversion, Notification, NotificationType,
