@@ -41,6 +41,7 @@ const navItems = {
   st_staff: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/staff' },
     { label: 'Applications', icon: FileText, path: '/staff/applications' },
+    { label: 'Question Bank', icon: BookOpen, path: '/staff/question-bank' },
     { label: 'Batches', icon: Users, path: '/staff/batches' },
     { label: 'Exam Sessions', icon: Calendar, path: '/staff/exam-sessions' },
     { label: 'Results', icon: Award, path: '/staff/results' },
