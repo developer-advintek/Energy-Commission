@@ -139,6 +139,11 @@ function App() {
                 <StaffApplications />
               </ProtectedRoute>
             } />
+            <Route path="/staff/applications/:id" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <StaffApplicationDetail />
+              </ProtectedRoute>
+            } />
             <Route path="/staff/exam-sessions" element={
               <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
                 <ExamSessionManagement />
