@@ -26,6 +26,7 @@ import UserManagement from "./pages/admin/UserManagement";
 import RoleManagement from "./pages/admin/RoleManagement";
 import ExamTypeManagement from "./pages/admin/ExamTypeManagement";
 import ExamSessionManagement from "./pages/admin/ExamSessionManagement";
+import ExamManagement from "./pages/admin/ExamManagement";
 import AuditLogs from "./pages/admin/AuditLogs";
 
 // Staff Pages
