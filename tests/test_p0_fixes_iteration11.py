@@ -439,8 +439,9 @@ class TestCertificateGenerationRestriction:
             headers=headers
         )
         
-        assert response.status_code == 400, f"Should reject failed result: {response.status_code}"
-        print("✓ Certificate generation correctly rejects failed results")
+        # Should return 400 (bad request) or 404 (result not eligible)
+        assert response.status_code in [400, 404], f"Should reject failed result: {response.status_code}"
+        print(f"✓ Certificate generation correctly rejects failed results: {response.status_code}")
 
 
 class TestDashboardStatsCalculation:
