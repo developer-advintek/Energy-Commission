@@ -257,6 +257,47 @@ Build a comprehensive examination and competency certification management system
 - Performance optimization for large datasets
 - Add pagination for list views
 
+### 2026-01-06 - Phase 6a & 6b: Question Bank & Certificates UI (Session 7)
+- [x] **Question Bank UI for Staff** - Full CRUD interface for managing question banks
+  - List view with stats (Total Banks, Active Banks, Total Questions, Draft Banks)
+  - Create/Edit question bank dialog with exam type selection
+  - Detail view with question stats by difficulty (Easy, Medium, Hard, Active)
+  - Search and filter by difficulty and status
+  - Status management (draft → approved → active)
+- [x] **Question Management** - Full CRUD for questions within banks
+  - MCQ and True/False question types
+  - Options with correct answer selection (visual highlighting)
+  - Difficulty levels and categories
+  - Toggle enable/disable questions
+  - Delete questions
+- [x] **Certificates Page for Candidates** - View and download certificates
+  - Stats: Total Certificates, Active, Expiring Soon, Valid
+  - Empty state for candidates without certificates
+  - Download PDF button (backend already implemented)
+  - Certificate verification info section
+  - QR code verification link
+- [x] **Navigation Updates**
+  - Added "Question Bank" to Staff sidebar
+  - "My Certificates" route now uses dedicated Certificates page
+- [x] **Testing**: 16/16 backend tests passed, all frontend UI features verified
+
+### API Endpoints Added
+**Question Bank (Staff):**
+- GET `/api/staff/question-banks` - List all question banks
+- POST `/api/staff/question-banks` - Create question bank
+- GET `/api/staff/question-banks/{id}` - Get bank with questions and stats
+- PUT `/api/staff/question-banks/{id}` - Update bank details
+- PUT `/api/staff/question-banks/{id}/status?status=` - Update bank status
+- POST `/api/staff/question-banks/{id}/questions` - Add question to bank
+- PUT `/api/staff/questions/{id}` - Update question
+- PUT `/api/staff/questions/{id}/toggle` - Enable/disable question
+- DELETE `/api/staff/questions/{id}` - Delete question
+
+**Certificates (Candidate):**
+- GET `/api/candidate/certificates` - List candidate's certificates
+- GET `/api/candidate/certificates/{id}/pdf` - Download certificate PDF
+- GET `/api/verify/{certificate_number}` - Public verification (no auth)
+
 ## Next Actions
 1. **PHASE 6:** Exam execution & results - Attendance marking, auto-grading, result publishing
 2. **PHASE 7:** Interview module (P03) - Interview scheduling, panel assignment, evaluation
