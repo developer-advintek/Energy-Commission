@@ -47,6 +47,9 @@ const CandidateDashboard = () => {
       rejected: { class: 'badge-error', label: 'Rejected' },
       payment_pending: { class: 'badge-warning', label: 'Payment Pending' },
       payment_completed: { class: 'badge-success', label: 'Paid' },
+      booked: { class: 'badge-primary', label: 'Exam Booked' },
+      passed: { class: 'bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-medium', label: 'Passed - Book Interview' },
+      failed: { class: 'badge-error', label: 'Not Passed' },
     };
     const config = statusConfig[status] || { class: 'badge-neutral', label: status };
     return <span className={config.class}>{config.label}</span>;
