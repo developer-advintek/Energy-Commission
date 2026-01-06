@@ -407,6 +407,12 @@ async def login(credentials: UserLogin, request: Request):
         "session_id": session["id"]
     }
     
+    # For single-role users, automatically set the active_role
+    roles = user_with_roles.get("roles", [])
+    requires_role_selection = len(roles) > 1
+    if len(roles) == 1:
+        token_data["active_role"] = roles[0].get("role_type")
+    
     # Set expiration based on role
     session_timeout = user_with_roles.get("session_timeout", 30)
     access_token = create_access_token(token_data, expires_delta=timedelta(minutes=session_timeout))
@@ -423,9 +429,10 @@ async def login(credentials: UserLogin, request: Request):
             is_verified=user.get("is_verified", False),
             mfa_enabled=user.get("mfa_enabled", False),
             role_ids=user.get("role_ids", []),
-            roles=[{"id": r["id"], "role_name": r["role_name"], "role_type": r["role_type"]} for r in user_with_roles.get("roles", [])]
+            roles=[{"id": r["id"], "role_name": r["role_name"], "role_type": r["role_type"]} for r in roles]
         ),
-        requires_mfa=False
+        requires_mfa=False,
+        requires_role_selection=requires_role_selection
     )
 
 
