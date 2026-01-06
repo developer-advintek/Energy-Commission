@@ -755,8 +755,8 @@ const NewApplication = () => {
               </div>
             )}
 
-            {/* Step 6: Review */}
-            {step === 6 && (
+            {/* Step 7: Review */}
+            {step === 7 && (
               <div className="space-y-6">
                 <div>
                   <Label className="text-base font-semibold">Review Your Application</Label>
@@ -772,6 +772,22 @@ const NewApplication = () => {
                       Fee: RM {((selectedExamType?.exam_fee || 0) + (selectedExamType?.registration_fee || 0)).toFixed(2)}
                     </p>
                   </div>
+
+                  {/* Photo Preview */}
+                  {photoPreview && (
+                    <div className="p-4 border rounded-lg">
+                      <p className="text-sm font-semibold mb-2">Candidate Photo</p>
+                      <div className="flex items-center gap-4">
+                        <div className="w-20 h-24 rounded overflow-hidden border">
+                          <img src={photoPreview} alt="Candidate" className="w-full h-full object-cover" />
+                        </div>
+                        <div className="flex items-center gap-2 text-green-600">
+                          <CheckCircle className="h-4 w-4" />
+                          <span className="text-sm">Photo uploaded</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Personal Details */}
                   <div className="p-4 border rounded-lg">
