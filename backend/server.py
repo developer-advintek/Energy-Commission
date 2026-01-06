@@ -111,7 +111,7 @@ async def create_notification(
     notification_type: str = "in_app",
     metadata: Dict = None
 ):
-    """Create a notification"""
+    """Create a notification for a specific user"""
     notification = {
         "id": generate_uuid(),
         "user_id": user_id,
@@ -127,6 +127,36 @@ async def create_notification(
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     await db.notifications.insert_one(notification)
+
+
+async def notify_users_by_role(
+    role_types: list,
+    subject: str,
+    message: str,
+    notification_type: str = "in_app",
+    metadata: Dict = None
+):
+    """Create notifications for all users with specific roles"""
+    # Get all roles matching the role types
+    roles = await db.roles.find({"role_type": {"$in": role_types}}, {"_id": 0, "id": 1}).to_list(100)
+    role_ids = [r["id"] for r in roles]
+    
+    if not role_ids:
+        return
+    
+    # Get all user_roles with these role_ids
+    user_roles = await db.user_roles.find({"role_id": {"$in": role_ids}}, {"_id": 0, "user_id": 1}).to_list(1000)
+    user_ids = list(set([ur["user_id"] for ur in user_roles]))
+    
+    # Create notification for each user
+    for user_id in user_ids:
+        await create_notification(
+            user_id=user_id,
+            subject=subject,
+            message=message,
+            notification_type=notification_type,
+            metadata=metadata
+        )
 
 
 async def get_user_with_roles(user_id: str) -> Optional[Dict]:
