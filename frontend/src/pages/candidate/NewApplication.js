@@ -262,12 +262,24 @@ const NewApplication = () => {
   };
 
   const handleSubmit = async () => {
+    // Validate photo exists
+    if (!photoFile && !photoPreview) {
+      setError('Candidate photo is required');
+      toast.error('Please upload your photo before submitting');
+      return;
+    }
+    
     setError('');
     setLoading(true);
 
     try {
-      // If application already created (during document upload), just navigate
+      // If application already created (during document upload), upload photo and navigate
       if (applicationId) {
+        const photoUploaded = await uploadPhoto(applicationId);
+        if (!photoUploaded) {
+          setLoading(false);
+          return;
+        }
         toast.success('Application submitted successfully!');
         navigate(`/candidate/applications`);
         return;
@@ -280,6 +292,15 @@ const NewApplication = () => {
         employer_details: formData.employer_details,
         experience_details: formData.experience_details,
       });
+      
+      const newAppId = response.data.id;
+      
+      // Upload photo
+      const photoUploaded = await uploadPhoto(newAppId);
+      if (!photoUploaded) {
+        setLoading(false);
+        return;
+      }
       
       toast.success('Application submitted successfully!');
       navigate(`/candidate/applications`);
