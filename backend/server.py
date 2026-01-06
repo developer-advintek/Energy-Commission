@@ -1828,7 +1828,7 @@ async def get_payment_slip(
     application_id: str,
     current_user: Dict = Depends(get_current_user)
 ):
-    """Get payment slip data for an application"""
+    """Get payment slip data for an application (JSON)"""
     user_id = current_user.get("sub")
     
     candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
@@ -1869,6 +1869,111 @@ async def get_payment_slip(
             "generated_at": datetime.now(timezone.utc).isoformat()
         }
     }
+
+
+@api_router.get("/candidate/applications/{application_id}/payment-slip/pdf")
+async def download_payment_slip_pdf(
+    application_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Download payment slip as PDF"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    application = await db.written_exam_applications.find_one(
+        {"id": application_id, "candidate_id": candidate["id"]},
+        {"_id": 0}
+    )
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("payment_status") != "completed":
+        raise HTTPException(status_code=400, detail="Payment not completed")
+    
+    exam_type = await db.exam_types.find_one({"id": application["exam_type_id"]}, {"_id": 0})
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+    
+    # Generate PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=2*cm, bottomMargin=2*cm, leftMargin=2*cm, rightMargin=2*cm)
+    
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], alignment=TA_CENTER, fontSize=18, textColor=HexColor('#1e3a8a'))
+    header_style = ParagraphStyle('Header', parent=styles['Heading2'], alignment=TA_CENTER, fontSize=14, textColor=HexColor('#1e40af'))
+    normal_style = ParagraphStyle('Normal', parent=styles['Normal'], fontSize=11)
+    footer_style = ParagraphStyle('Footer', parent=styles['Normal'], fontSize=9, textColor=HexColor('#6b7280'), alignment=TA_CENTER)
+    
+    elements = []
+    
+    # Header
+    elements.append(Paragraph("SURUHANJAYA TENAGA", title_style))
+    elements.append(Paragraph("(Energy Commission)", header_style))
+    elements.append(Spacer(1, 0.5*cm))
+    elements.append(Paragraph("<b>OFFICIAL PAYMENT RECEIPT</b>", ParagraphStyle('Receipt', parent=styles['Heading2'], alignment=TA_CENTER, fontSize=16)))
+    elements.append(Spacer(1, 1*cm))
+    
+    # Payment details table
+    payment_date = application.get("payment_date", "")
+    if payment_date and isinstance(payment_date, str):
+        payment_date = payment_date[:10]  # Get date part only
+    
+    data = [
+        ["Receipt Reference:", application.get("payment_reference", "N/A")],
+        ["Application Number:", application.get("application_number", "N/A")],
+        ["", ""],
+        ["CANDIDATE DETAILS", ""],
+        ["Name:", f"{user.get('first_name', '')} {user.get('last_name', '')}"],
+        ["Email:", user.get("email", "N/A")],
+        ["", ""],
+        ["EXAMINATION DETAILS", ""],
+        ["Exam Type:", exam_type.get("name", "N/A") if exam_type else "N/A"],
+        ["Competency Class:", exam_type.get("competency_class", "N/A") if exam_type else "N/A"],
+        ["", ""],
+        ["PAYMENT BREAKDOWN", ""],
+        ["Examination Fee:", f"RM {exam_type.get('exam_fee', 0):.2f}" if exam_type else "N/A"],
+        ["Registration Fee:", f"RM {exam_type.get('registration_fee', 0):.2f}" if exam_type else "N/A"],
+        ["", ""],
+        ["TOTAL AMOUNT:", f"RM {application.get('payment_amount', 0):.2f}"],
+        ["Payment Date:", payment_date],
+        ["Payment Method:", "Online Payment"],
+        ["Status:", "PAID"],
+    ]
+    
+    col_widths = [5*cm, 10*cm]
+    table = Table(data, colWidths=col_widths)
+    table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 11),
+        ('FONTNAME', (0, 3), (0, 3), 'Helvetica-Bold'),
+        ('FONTNAME', (0, 7), (0, 7), 'Helvetica-Bold'),
+        ('FONTNAME', (0, 11), (0, 11), 'Helvetica-Bold'),
+        ('FONTNAME', (0, 15), (1, 15), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 15), (1, 15), 12),
+        ('TEXTCOLOR', (0, 15), (1, 15), HexColor('#1e3a8a')),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('ALIGN', (1, 0), (1, -1), 'LEFT'),
+        ('LINEBELOW', (0, 14), (1, 14), 1, HexColor('#1e3a8a')),
+    ]))
+    elements.append(table)
+    
+    elements.append(Spacer(1, 2*cm))
+    elements.append(Paragraph("This is a computer-generated receipt. No signature is required.", footer_style))
+    elements.append(Paragraph(f"Generated on: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} UTC", footer_style))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    filename = f"payment_slip_{application.get('application_number', 'unknown')}.pdf"
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
 
 
 @api_router.get("/candidate/applications/{application_id}/summary")
