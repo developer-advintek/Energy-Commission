@@ -257,6 +257,22 @@ Build a comprehensive examination and competency certification management system
 - Performance optimization for large datasets
 - Add pagination for list views
 
+### 2026-01-06 - P0 Fixes: Interview Flow & Certificate Logic (Session 10)
+- [x] **Written Exam Pass → Interview Eligibility**
+  - `publish_result` now creates `interview_application` with status=`pending`
+  - Automatic creation when candidate passes written exam
+  - Notification updated to mention "Book Your Interview"
+- [x] **Dashboard Stats Fixed**
+  - `upcoming_exams`: excludes passed/failed applications via aggregation
+  - `pending_interviews`: includes both `pending` and `booked` status
+- [x] **Certificate Generation Restriction**
+  - Requires BOTH written exam AND interview to be passed
+  - Returns 400 error: "Certificate requires BOTH written exam AND interview to be passed"
+  - Checks for `interview_passed` flag or `interview_application.status=passed`
+- [x] **Application Status Badge**
+  - Added "Passed - Book Interview" status with green styling
+- [x] **Testing**: 20/20 P0 fix tests passed
+
 ### 2026-01-06 - Phase 7: Interview Module (Session 9)
 - [x] **Interview Session Management** - Staff can create and manage interview sessions
   - Create session with exam type, date, time, venue, capacity
