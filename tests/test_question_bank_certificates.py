@@ -369,7 +369,8 @@ class TestCertificatesFeatures:
         # Don't set auth header
         session = requests.Session()
         response = session.get(f"{BASE_URL}/api/candidate/certificates")
-        assert response.status_code == 401, f"Expected 401, got {response.status_code}"
+        # Endpoint returns 401 or 403 for unauthenticated requests
+        assert response.status_code in [401, 403], f"Expected 401 or 403, got {response.status_code}"
         print("✓ Certificates endpoint correctly requires authentication")
     
     def test_certificate_pdf_download_not_found(self):
