@@ -206,7 +206,7 @@ const UserManagement = () => {
                     <SelectContent>
                       <SelectItem value="candidate">Candidate</SelectItem>
                       <SelectItem value="st_staff">ST Staff</SelectItem>
-                      <SelectItem value="institution">Institution Admin</SelectItem>
+                      <SelectItem value="institution_admin">Institution Admin</SelectItem>
                       <SelectItem value="interviewer">Interviewer</SelectItem>
                       <SelectItem value="auditor">Auditor</SelectItem>
                       <SelectItem value="super_admin">Super Admin</SelectItem>
