@@ -45,6 +45,7 @@ const navItems = {
     { label: 'Batches', icon: Users, path: '/staff/batches' },
     { label: 'Exam Sessions', icon: Calendar, path: '/staff/exam-sessions' },
     { label: 'Interviews', icon: Users, path: '/staff/interview-sessions' },
+    { label: 'Reschedule', icon: RefreshCw, path: '/staff/reschedule-requests' },
     { label: 'Results', icon: Award, path: '/staff/results' },
     { label: 'Institutions', icon: Building2, path: '/staff/institutions' },
   ],
