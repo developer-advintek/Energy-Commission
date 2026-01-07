@@ -5178,37 +5178,60 @@ async def list_interviewers(
 async def check_interview_eligibility(
     current_user: Dict = Depends(get_current_user)
 ):
-    """Check if candidate is eligible to book interviews"""
+    """
+    FIX #1: Check interview eligibility with proper status sync.
+    Returns empty if interview is already COMPLETED or has published result.
+    """
     user_id = current_user.get("sub")
     candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
     
-    # Get passed written exams with pending interviews
-    eligible_apps = await db.interview_applications.find({
+    # FIX #1: Check if candidate already has a completed/published interview result
+    published_result = await db.interview_results.find_one({
         "candidate_id": candidate["id"],
-        "status": {"$in": ["draft", "pending"]}
+        "is_published": True
+    }, {"_id": 0})
+    
+    if published_result:
+        # Interview is COMPLETED - no more "awaiting assignment"
+        return {"eligible_interviews": [], "interview_completed": True}
+    
+    # Check for assigned interview bookings
+    assigned_booking = await db.interview_bookings.find_one({
+        "candidate_id": candidate["id"],
+        "status": {"$in": ["confirmed", "evaluated"]}
+    }, {"_id": 0})
+    
+    if assigned_booking:
+        # Already assigned - no "awaiting assignment"
+        return {"eligible_interviews": [], "interview_assigned": True}
+    
+    # Get passed written exams that need interview assignment
+    passed_results = await db.exam_results.find({
+        "candidate_id": candidate["id"],
+        "status": "pass",
+        "is_published": True,
+        "interview_assigned": {"$ne": True}
     }, {"_id": 0}).to_list(50)
     
     eligible_interviews = []
-    for app in eligible_apps:
-        # Check if already booked
+    for result in passed_results:
+        # Skip if interview already assigned for this result
         existing_booking = await db.interview_bookings.find_one({
-            "interview_app_id": app["id"],
+            "result_id": result["id"],
             "status": {"$nin": ["cancelled"]}
         })
-        if not existing_booking:
-            # Get the written exam result
-            result = await db.exam_results.find_one({"id": app["written_result_id"]}, {"_id": 0})
-            if result:
-                exam_type = await db.exam_types.find_one({"id": result["exam_type_id"]}, {"_id": 0, "name": 1})
-                eligible_interviews.append({
-                    "interview_app_id": app["id"],
-                    "exam_type_id": result["exam_type_id"],
-                    "exam_type_name": exam_type.get("name") if exam_type else "N/A",
-                    "written_score": result.get("percentage"),
-                    "eligible_until": app.get("eligible_until")
-                })
+        if existing_booking:
+            continue
+        
+        exam_type = await db.exam_types.find_one({"id": result["exam_type_id"]}, {"_id": 0, "name": 1})
+        eligible_interviews.append({
+            "result_id": result["id"],
+            "exam_type_id": result["exam_type_id"],
+            "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+            "written_score": result.get("percentage")
+        })
     
     return {"eligible_interviews": eligible_interviews}
 
