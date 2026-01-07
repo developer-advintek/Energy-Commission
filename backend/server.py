@@ -5267,10 +5267,16 @@ async def staff_assign_candidate_to_interview(
         update_data["status"] = "full"
     await db.interview_sessions.update_one({"id": session_id}, {"$set": update_data})
     
-    # Update interview application status
-    await db.interview_applications.update_one(
-        {"id": data.interview_app_id},
-        {"$set": {"status": "assigned", "booking_id": booking_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    # Mark the exam result as interview_assigned
+    await db.exam_results.update_one(
+        {"id": data.result_id},
+        {"$set": {"interview_assigned": True, "interview_booking_id": booking_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Also update the written application status
+    await db.written_exam_applications.update_one(
+        {"id": exam_result.get("application_id")},
+        {"$set": {"interview_assigned": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
     )
     
     # Notify candidate of their assignment
@@ -5300,7 +5306,7 @@ async def staff_assign_candidate_to_interview(
         entity_id=booking_id,
         ip_address=get_client_ip(request),
         user_agent=get_user_agent(request),
-        description=f"Staff assigned candidate to interview session"
+        description=f"Staff assigned candidate from Results section to interview session"
     )
     
     return {"id": booking_id, "message": "Candidate assigned to interview successfully"}
