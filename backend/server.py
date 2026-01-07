@@ -5054,12 +5054,14 @@ async def get_interview_session_detail(
     # Get bookings for this session
     bookings = await db.interview_bookings.find({"interview_session_id": session_id}, {"_id": 0}).to_list(100)
     for booking in bookings:
-        # Get candidate details
-        interview_app = await db.interview_applications.find_one({"id": booking["interview_app_id"]}, {"_id": 0})
-        if interview_app:
-            candidate = await db.candidates.find_one({"id": interview_app["candidate_id"]}, {"_id": 0})
+        # FIX #1: Get candidate details directly from candidate_id (not interview_app_id)
+        candidate_id = booking.get("candidate_id")
+        if candidate_id:
+            candidate = await db.candidates.find_one({"id": candidate_id}, {"_id": 0})
             user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1}) if candidate else None
             booking["candidate_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+        else:
+            booking["candidate_name"] = "N/A"
         
         # Get evaluations for this booking
         evaluations = await db.interview_evaluations.find({"booking_id": booking["id"]}, {"_id": 0}).to_list(10)
