@@ -202,11 +202,8 @@ const ResultsPage = () => {
                           <div className="mt-4 p-3 bg-green-50 rounded-lg border border-green-200">
                             <div className="flex items-center gap-2 text-green-700">
                               <Award className="h-5 w-5" />
-                              <span className="font-medium">Congratulations! You have passed.</span>
+                              <span className="font-medium">Congratulations! You have passed this exam.</span>
                             </div>
-                            <p className="text-sm text-green-600 mt-1">
-                              You can now download your certificate from the Certificates page.
-                            </p>
                           </div>
                         )}
 
