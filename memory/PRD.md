@@ -602,3 +602,6 @@ Build a comprehensive examination and competency certification management system
 | P0 Fix | Certificate PDF Download - Fixed KeyError for certificates without application_id | ✅ Complete |
 | P05 | Institution Self-Registration - Public registration page, auto-generate institution_id | ✅ Complete |
 | P04 | Student Batch Upload - CSV/Excel upload with candidate_id auto-generation | ✅ Complete |
+| P0 Fix | Institution Accreditation 403 - Created missing Accreditation page and API endpoint | ✅ Complete |
+| P0 Fix | Exam Type Dropdown Empty - Verified working, returns 5 exam types | ✅ Complete |
+| P06 | Audit Management - Scheduling, Online Checklist, CAR workflow, full status tracking | ✅ Complete |
