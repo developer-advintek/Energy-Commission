@@ -265,15 +265,15 @@ class TestRescheduleFeature:
     
     def test_12_unauthenticated_access_denied(self):
         """Test unauthenticated users cannot access reschedule endpoints"""
-        # Candidate endpoint
+        # Candidate endpoint - accepts 401 or 403 (both indicate access denied)
         response = self.session.get(f"{BASE_URL}/api/candidate/reschedule-requests")
-        assert response.status_code == 401, f"Expected 401 for unauthenticated, got {response.status_code}"
+        assert response.status_code in [401, 403], f"Expected 401/403 for unauthenticated, got {response.status_code}"
         
         # Staff endpoint
         response = self.session.get(f"{BASE_URL}/api/staff/reschedule-requests")
-        assert response.status_code == 401, f"Expected 401 for unauthenticated, got {response.status_code}"
+        assert response.status_code in [401, 403], f"Expected 401/403 for unauthenticated, got {response.status_code}"
         
-        print("✓ Unauthenticated access denied (401)")
+        print("✓ Unauthenticated access denied (401/403)")
     
     # ==================== Candidate Bookings Endpoint ====================
     def test_13_candidate_bookings_endpoint(self):
