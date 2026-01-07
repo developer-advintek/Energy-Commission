@@ -528,11 +528,15 @@ const InterviewSessionDetail = () => {
                 <Users className="h-12 w-12 text-neutral-300 mx-auto mb-4" />
                 <p className="text-neutral-500">No eligible candidates available</p>
                 <p className="text-sm text-neutral-400 mt-2">
-                  Candidates become eligible after passing their written exam for this exam type.
+                  Candidates are fetched from the <strong>Results</strong> section. 
+                  Only candidates who have PASSED their written exam and are NOT yet assigned to an interview will appear here.
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
+                <p className="text-xs text-neutral-500 mb-2">
+                  Source: Results Section (Candidates with PASS status, not yet assigned)
+                </p>
                 {eligibleCandidates.map((candidate) => (
                   <div
                     key={candidate.candidate_id}
@@ -545,7 +549,10 @@ const InterviewSessionDetail = () => {
                         <p className="text-sm text-neutral-500">{candidate.email}</p>
                         <div className="flex items-center gap-2 mt-1">
                           <Badge variant="outline" className="text-xs">
-                            Written Score: {candidate.written_score?.toFixed(1)}%
+                            App: {candidate.application_number || 'N/A'}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs text-green-600">
+                            Score: {candidate.written_score?.toFixed(1)}%
                           </Badge>
                         </div>
                       </div>
