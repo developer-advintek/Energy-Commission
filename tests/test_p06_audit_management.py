@@ -222,7 +222,10 @@ class TestAuditorWorkflow:
         auditors_response = requests.get(f"{BASE_URL}/api/staff/auditors", headers=admin_headers)
         auditors = auditors_response.json().get("auditors", [])
         
-        if not auditors:
+        # Filter auditors with valid user
+        valid_auditors = [a for a in auditors if a.get("user") is not None]
+        
+        if not valid_auditors:
             # Create an auditor
             timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
             auditor_email = f"auditor_{timestamp}@st-energy.gov.my"
@@ -243,11 +246,12 @@ class TestAuditorWorkflow:
             # Fetch auditors again
             auditors_response = requests.get(f"{BASE_URL}/api/staff/auditors", headers=admin_headers)
             auditors = auditors_response.json().get("auditors", [])
+            valid_auditors = [a for a in auditors if a.get("user") is not None]
         
-        if not auditors:
+        if not valid_auditors:
             pytest.skip("No auditors available")
         
-        self.auditor = auditors[0]
+        self.auditor = valid_auditors[0]
         self.auditor_email = self.auditor.get("user", {}).get("email")
         
         # Login as auditor
