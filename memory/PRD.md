@@ -446,11 +446,13 @@ Build a comprehensive examination and competency certification management system
 - GET `/api/staff/interview-sessions` - List interview sessions
 - GET `/api/staff/interview-sessions/{id}` - Get session details with candidates, evaluations
 - PUT `/api/staff/interview-sessions/{id}/panel` - Assign panel members
+- POST `/api/staff/interview-sessions/{id}/assign-candidate` - **P0 FIX: Staff-only interview assignment**
+- GET `/api/staff/interview-sessions/{id}/eligible-candidates` - **P0 FIX: List eligible candidates for session**
 - GET `/api/admin/interviewers` - List interviewers
 - GET `/api/candidate/interview-eligibility` - Check if eligible for interview (passed written)
 - GET `/api/candidate/interview-sessions?exam_type_id=` - List available sessions
-- POST `/api/candidate/interview-bookings` - Book interview session
-- GET `/api/candidate/interview-bookings` - List candidate's bookings
+- GET `/api/candidate/interview-bookings` - List candidate's assigned interviews (GET only, no POST)
+- GET `/api/candidate/certificate-eligibility` - **P0 FIX: Check certificate eligibility (requires both exam+interview)**
 - GET `/api/interview/evaluation-criteria` - Get evaluation criteria config
 - POST `/api/interviewer/bookings/{id}/evaluate` - Submit multi-criteria evaluation
 - POST `/api/staff/interview-bookings/{id}/finalize` - Finalize interview result
