@@ -53,12 +53,10 @@ import CandidateAppeals from "./pages/candidate/Appeals";
 // Interviewer Pages
 import InterviewerDashboardPage from "./pages/interviewer/Dashboard";
 
-const InstitutionDashboard = () => (
-  <div className="p-8">
-    <h1 className="text-2xl font-bold">Institution Dashboard</h1>
-    <p className="text-neutral-600 mt-2">Institution management features coming soon.</p>
-  </div>
-);
+// Institution Pages
+import InstitutionRegister from "./pages/institution/Register";
+import InstitutionDashboard from "./pages/institution/Dashboard";
+import StudentBatches from "./pages/institution/StudentBatches";
 
 const AuditorDashboard = () => (
   <div className="p-8">
