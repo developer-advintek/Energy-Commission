@@ -59,6 +59,7 @@ import InstitutionRegister from "./pages/institution/Register";
 import InstitutionDashboard from "./pages/institution/Dashboard";
 import StudentBatches from "./pages/institution/StudentBatches";
 import InstitutionAccreditation from "./pages/institution/Accreditation";
+import InstitutionAudits from "./pages/institution/Audits";
 
 // Auditor Pages
 import AuditorDashboard from "./pages/auditor/AuditorDashboard";
