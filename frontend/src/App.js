@@ -294,6 +294,11 @@ function App() {
                 <InstitutionAccreditation />
               </ProtectedRoute>
             } />
+            <Route path="/institution/audits" element={
+              <ProtectedRoute allowedRoles={['institution_admin']}>
+                <InstitutionAudits />
+              </ProtectedRoute>
+            } />
 
             {/* Interviewer Routes */}
             <Route path="/interviewer" element={
