@@ -5917,6 +5917,132 @@ async def publish_interview_result(
     return {"message": "Interview result published", "outcome": result["final_outcome"]}
 
 
+@api_router.post("/staff/interview-results/{result_id}/issue-certificate")
+async def issue_certificate_from_interview(
+    result_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """
+    STAFF ONLY: Issue certificate after both Written=PASS and Interview=PASS
+    - Updates candidate status to 'Competent'
+    - Logs issuance in audit
+    """
+    interview_result = await db.interview_results.find_one({"id": result_id}, {"_id": 0})
+    if not interview_result:
+        raise HTTPException(status_code=404, detail="Interview result not found")
+    
+    if interview_result.get("final_outcome") != "pass":
+        raise HTTPException(status_code=400, detail="Cannot issue certificate: Interview result is not PASS")
+    
+    if not interview_result.get("is_published"):
+        raise HTTPException(status_code=400, detail="Cannot issue certificate: Interview result is not published yet")
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"id": interview_result["candidate_id"]}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    # Get written exam result (must be PASS)
+    written_result = await db.exam_results.find_one({
+        "candidate_id": interview_result["candidate_id"],
+        "status": "pass",
+        "is_published": True
+    }, {"_id": 0})
+    
+    if not written_result:
+        raise HTTPException(status_code=400, detail="Cannot issue certificate: No passed written exam found")
+    
+    # Check if certificate already exists
+    existing_cert = await db.certificates.find_one({
+        "candidate_id": interview_result["candidate_id"],
+        "result_id": written_result["id"]
+    }, {"_id": 0})
+    
+    if existing_cert:
+        raise HTTPException(status_code=400, detail="Certificate already issued for this candidate")
+    
+    # Get exam type and user
+    exam_type = await db.exam_types.find_one({"id": written_result["exam_type_id"]}, {"_id": 0})
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0})
+    
+    # Generate certificate
+    cert_id = generate_uuid()
+    cert_number = f"CERT-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{cert_id[:8].upper()}"
+    
+    certificate = {
+        "id": cert_id,
+        "certificate_number": cert_number,
+        "candidate_id": interview_result["candidate_id"],
+        "result_id": written_result["id"],
+        "interview_result_id": result_id,
+        "exam_type_id": written_result["exam_type_id"],
+        "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+        "candidate_name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A",
+        "competency_class": exam_type.get("competency_class") if exam_type else None,
+        "score": written_result.get("percentage"),
+        "interview_score": interview_result.get("average_score"),
+        "status": "active",
+        "issue_date": datetime.now(timezone.utc).isoformat(),
+        "expiry_date": (datetime.now(timezone.utc) + timedelta(days=365*3)).isoformat(),  # 3 years validity
+        "issued_by": current_user.get("sub"),
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.certificates.insert_one(certificate)
+    
+    # Update candidate status to COMPETENT
+    await db.candidates.update_one(
+        {"id": interview_result["candidate_id"]},
+        {"$set": {
+            "competency_status": "competent",
+            "certificate_id": cert_id,
+            "certificate_issued_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Update interview result with certificate_issued flag
+    await db.interview_results.update_one(
+        {"id": result_id},
+        {"$set": {"certificate_issued": True, "certificate_id": cert_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Notify candidate
+    if candidate:
+        notification = {
+            "id": generate_uuid(),
+            "user_id": candidate["user_id"],
+            "type": "certificate_issued",
+            "subject": "Certificate Issued",
+            "message": f"Your competency certificate for {exam_type.get('name', 'the exam')} has been issued. Certificate Number: {cert_number}. You can download it from the Certificates section.",
+            "reference_type": "certificate",
+            "reference_id": cert_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="certificate",
+        entity_type="certificate",
+        entity_id=cert_id,
+        new_value={"certificate_number": cert_number, "candidate_id": interview_result["candidate_id"]},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Staff issued certificate {cert_number} after interview PASS"
+    )
+    
+    return {
+        "id": cert_id,
+        "certificate_number": cert_number,
+        "message": "Certificate issued successfully"
+    }
+
+
 # Interviewer Dashboard
 @api_router.get("/interviewer/dashboard")
 async def interviewer_dashboard(
