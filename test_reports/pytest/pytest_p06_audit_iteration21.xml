@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="3" failures="3" skipped="1" tests="15" time="4.414" timestamp="2026-01-07T14:21:53.031276+00:00" hostname="agent-env-8399b44c-6916-42ee-a595-6e52f3c67e39"><testcase classname="tests.test_p06_audit_management.TestP0Fixes" name="test_api_health" time="0.099" /><testcase classname="tests.test_p06_audit_management.TestP0Fixes" name="test_exam_types_endpoint" time="0.042" /><testcase classname="tests.test_p06_audit_management.TestStaffAuditManagement" name="test_list_audits" time="0.308" /><testcase classname="tests.test_p06_audit_management.TestStaffAuditManagement" name="test_list_auditors" time="0.310" /><testcase classname="tests.test_p06_audit_management.TestStaffAuditManagement" name="test_list_institutions" time="0.309" /><testcase classname="tests.test_p06_audit_management.TestStaffAuditManagement" name="test_create_auditor_user" time="0.302"><failure message="AttributeError: 'NoneType' object has no attribute 'get'">tests/test_p06_audit_management.py:106: in test_create_auditor_user
+    print(f"✓ Auditor already exists: {auditors[0].get('user', {}).get('email')}")
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'get'</failure></testcase><testcase classname="tests.test_p06_audit_management.TestStaffAuditManagement" name="test_create_audit_schedule" time="0.378"><failure message="AttributeError: 'NoneType' object has no attribute 'get'">tests/test_p06_audit_management.py:148: in test_create_audit_schedule
+    auditor = self.test_create_auditor_user()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_p06_audit_management.py:106: in test_create_auditor_user
+    print(f"✓ Auditor already exists: {auditors[0].get('user', {}).get('email')}")
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'get'</failure></testcase><testcase classname="tests.test_p06_audit_management.TestStaffAuditManagement" name="test_get_audit_details" time="0.350"><failure message="AttributeError: 'NoneType' object has no attribute 'get'">tests/test_p06_audit_management.py:177: in test_get_audit_details
+    audit_id = self.test_create_audit_schedule()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_p06_audit_management.py:148: in test_create_audit_schedule
+    auditor = self.test_create_auditor_user()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_p06_audit_management.py:106: in test_create_auditor_user
+    print(f"✓ Auditor already exists: {auditors[0].get('user', {}).get('email')}")
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'get'</failure></testcase><testcase classname="tests.test_p06_audit_management.TestAuditorWorkflow" name="test_list_auditor_audits" time="0.301"><error message="failed on setup with &quot;AttributeError: 'NoneType' object has no attribute 'get'&quot;">tests/test_p06_audit_management.py:248: in setup
+    self.auditor_email = self.auditor.get("user", {}).get("email")
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'get'</error></testcase><testcase classname="tests.test_p06_audit_management.TestAuditorWorkflow" name="test_start_audit" time="0.306"><error message="failed on setup with &quot;AttributeError: 'NoneType' object has no attribute 'get'&quot;">tests/test_p06_audit_management.py:248: in setup
+    self.auditor_email = self.auditor.get("user", {}).get("email")
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'get'</error></testcase><testcase classname="tests.test_p06_audit_management.TestAuditorWorkflow" name="test_submit_audit_report" time="0.303"><error message="failed on setup with &quot;AttributeError: 'NoneType' object has no attribute 'get'&quot;">tests/test_p06_audit_management.py:248: in setup
+    self.auditor_email = self.auditor.get("user", {}).get("email")
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'NoneType' object has no attribute 'get'</error></testcase><testcase classname="tests.test_p06_audit_management.TestInstitutionAuditView" name="test_institution_dashboard" time="0.307" /><testcase classname="tests.test_p06_audit_management.TestInstitutionAuditView" name="test_list_institution_audits" time="0.297" /><testcase classname="tests.test_p06_audit_management.TestInstitutionAuditView" name="test_list_institution_cars" time="0.304" /><testcase classname="tests.test_p06_audit_management.TestCARWorkflow" name="test_create_car" time="0.299"><skipped type="pytest.skip" message="No completed audits available for CAR creation">/app/tests/test_p06_audit_management.py:473: No completed audits available for CAR creation</skipped></testcase></testsuite></testsuites>
