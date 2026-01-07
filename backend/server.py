@@ -5598,7 +5598,162 @@ async def get_booking_evaluations(
     return {"evaluations": evaluations}
 
 
-# Finalize Interview Result
+# ============ STAFF INTERVIEW RESULTS (Requirement #2) ============
+@api_router.get("/staff/interview-results")
+async def list_interview_results(
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all interview bookings with evaluations for staff to review and set final result"""
+    # Get all interview bookings with evaluations
+    bookings = await db.interview_bookings.find(
+        {"status": {"$in": ["confirmed", "evaluated"]}},
+        {"_id": 0}
+    ).to_list(500)
+    
+    results = []
+    for booking in bookings:
+        # Get candidate info
+        candidate = await db.candidates.find_one({"id": booking["candidate_id"]}, {"_id": 0})
+        user = None
+        if candidate:
+            user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1})
+        
+        # Get exam type
+        session = await db.interview_sessions.find_one({"id": booking["interview_session_id"]}, {"_id": 0})
+        exam_type = None
+        if session:
+            exam_type = await db.exam_types.find_one({"id": session.get("exam_type_id")}, {"_id": 0, "name": 1})
+        
+        # Get application number
+        application = await db.written_exam_applications.find_one({"id": booking.get("application_id")}, {"_id": 0, "application_number": 1})
+        
+        # Get evaluations
+        evaluations = await db.interview_evaluations.find({"booking_id": booking["id"]}, {"_id": 0}).to_list(20)
+        
+        # Get existing result if any
+        existing_result = await db.interview_results.find_one({"booking_id": booking["id"]}, {"_id": 0})
+        
+        # Calculate average score
+        avg_score = None
+        if evaluations:
+            total = sum(e.get("total_score", 0) for e in evaluations)
+            avg_score = total / len(evaluations)
+        
+        results.append({
+            "booking_id": booking["id"],
+            "id": existing_result["id"] if existing_result else None,
+            "candidate_id": booking["candidate_id"],
+            "candidate_name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A",
+            "application_number": application.get("application_number") if application else None,
+            "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+            "interview_session_id": booking["interview_session_id"],
+            "interview_date": session.get("session_date") if session else None,
+            "evaluations_count": len(evaluations),
+            "average_score": round(avg_score, 2) if avg_score else None,
+            "final_outcome": existing_result.get("final_outcome") if existing_result else None,
+            "is_published": existing_result.get("is_published", False) if existing_result else False,
+            "finalized_at": existing_result.get("finalized_at") if existing_result else None,
+            "published_at": existing_result.get("published_at") if existing_result else None
+        })
+    
+    # Sort by interview date (newest first)
+    results.sort(key=lambda x: x.get("interview_date") or "", reverse=True)
+    
+    return {"results": results}
+
+
+class SetFinalResultData(BaseModel):
+    final_result: str  # 'pass' or 'fail'
+
+
+@api_router.post("/staff/interview-bookings/{booking_id}/set-final-result")
+async def set_final_interview_result(
+    booking_id: str,
+    data: SetFinalResultData,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Staff sets FINAL interview result (PASS/FAIL) - Requirement #2"""
+    if data.final_result not in ["pass", "fail"]:
+        raise HTTPException(status_code=400, detail="Invalid result. Must be 'pass' or 'fail'")
+    
+    booking = await db.interview_bookings.find_one({"id": booking_id}, {"_id": 0})
+    if not booking:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    
+    # Get evaluations
+    evaluations = await db.interview_evaluations.find({"booking_id": booking_id}, {"_id": 0}).to_list(20)
+    if not evaluations:
+        raise HTTPException(status_code=400, detail="No evaluations found. Panel must submit scores first.")
+    
+    # Calculate average score
+    total_score = sum(e.get("total_score", 0) for e in evaluations)
+    avg_score = total_score / len(evaluations)
+    
+    # Check if result already exists
+    existing = await db.interview_results.find_one({"booking_id": booking_id}, {"_id": 0})
+    if existing:
+        # Update existing result
+        await db.interview_results.update_one(
+            {"booking_id": booking_id},
+            {"$set": {
+                "final_outcome": data.final_result,
+                "average_score": round(avg_score, 2),
+                "evaluations_count": len(evaluations),
+                "finalized_by": current_user.get("sub"),
+                "finalized_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        result_id = existing["id"]
+    else:
+        # Create new result
+        result_id = generate_uuid()
+        interview_result = {
+            "id": result_id,
+            "booking_id": booking_id,
+            "candidate_id": booking["candidate_id"],
+            "interview_session_id": booking["interview_session_id"],
+            "result_id": booking.get("result_id"),  # Link to written exam result
+            "evaluations_count": len(evaluations),
+            "average_score": round(avg_score, 2),
+            "final_outcome": data.final_result,
+            "finalized_by": current_user.get("sub"),
+            "finalized_at": datetime.now(timezone.utc).isoformat(),
+            "is_published": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.interview_results.insert_one(interview_result)
+    
+    # Update booking status
+    await db.interview_bookings.update_one(
+        {"id": booking_id},
+        {"$set": {"status": "evaluated", "result_id": result_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="interview",
+        entity_type="interview_result",
+        entity_id=result_id,
+        new_value={"final_outcome": data.final_result, "average_score": avg_score},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Staff set final interview result: {data.final_result.upper()}"
+    )
+    
+    return {
+        "id": result_id,
+        "final_outcome": data.final_result,
+        "average_score": round(avg_score, 2),
+        "message": f"Interview result set to {data.final_result.upper()}"
+    }
+
+
+# Finalize Interview Result (legacy endpoint - kept for backward compatibility)
 @api_router.post("/staff/interview-bookings/{booking_id}/finalize")
 async def finalize_interview_result(
     booking_id: str,
