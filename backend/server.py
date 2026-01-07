@@ -3873,7 +3873,7 @@ async def download_application_summary_pdf(
 
 @api_router.get("/candidate/bookings")
 async def list_candidate_bookings(current_user: Dict = Depends(get_current_user)):
-    """List all bookings for the current candidate - BOTH exam and interview bookings"""
+    """List ONLY written exam bookings for the current candidate (P0 Fix: Interview data moved to /candidate/interview-bookings)"""
     user_id = current_user.get("sub")
     
     candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
@@ -3882,7 +3882,7 @@ async def list_candidate_bookings(current_user: Dict = Depends(get_current_user)
     
     all_bookings = []
     
-    # Get exam bookings
+    # Get ONLY exam bookings (P0 Fix: Remove interview bookings from this endpoint)
     exam_bookings = await db.exam_bookings.find(
         {"candidate_id": candidate["id"], "status": {"$in": ["confirmed", "completed", "cancelled"]}},
         {"_id": 0}
@@ -3909,34 +3909,6 @@ async def list_candidate_bookings(current_user: Dict = Depends(get_current_user)
             "docket_number": booking.get("docket_number"),
             "booked_at": booking.get("booked_at"),
             "application_status": application.get("status") if application else None
-        })
-    
-    # Get interview bookings
-    interview_bookings = await db.interview_bookings.find(
-        {"candidate_id": candidate["id"], "status": {"$in": ["confirmed", "evaluated", "completed", "cancelled"]}},
-        {"_id": 0}
-    ).to_list(100)
-    
-    for booking in interview_bookings:
-        session = await db.interview_sessions.find_one({"id": booking["interview_session_id"]}, {"_id": 0})
-        interview_app = await db.interview_applications.find_one({"id": booking["interview_app_id"]}, {"_id": 0})
-        
-        exam_type = None
-        if interview_app:
-            exam_type = await db.exam_types.find_one({"id": interview_app["exam_type_id"]}, {"_id": 0, "name": 1})
-        
-        all_bookings.append({
-            "id": booking["id"],
-            "type": "interview",
-            "type_label": "Interview",
-            "exam_type_name": exam_type.get("name") if exam_type else "N/A",
-            "session_date": session.get("session_date") if session else None,
-            "start_time": session.get("start_time") if session else None,
-            "end_time": session.get("end_time") if session else None,
-            "venue": session.get("venue") if session else "N/A",
-            "status": booking.get("status", "confirmed"),
-            "booked_at": booking.get("booked_at"),
-            "interview_result": booking.get("result")
         })
     
     # Sort by session_date (newest first)
@@ -5135,53 +5107,66 @@ class InterviewBookingCreate(BaseModel):
     interview_session_id: str
 
 
-@api_router.post("/candidate/interview-bookings")
-async def book_interview(
-    data: InterviewBookingCreate,
+# P0 FIX: REMOVED candidate self-booking endpoint - Interview assignment is now STAFF-ONLY
+# The old /candidate/interview-bookings POST endpoint has been removed
+# Staff now assigns candidates to interviews using /staff/interview-sessions/{id}/assign-candidate
+
+
+class StaffAssignCandidateToInterview(BaseModel):
+    candidate_id: str
+    interview_app_id: str
+
+
+@api_router.post("/staff/interview-sessions/{session_id}/assign-candidate")
+async def staff_assign_candidate_to_interview(
+    session_id: str,
+    data: StaffAssignCandidateToInterview,
     request: Request,
-    current_user: Dict = Depends(get_current_user)
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """Book an interview session"""
-    user_id = current_user.get("sub")
-    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    """STAFF-ONLY: Assign a candidate to an interview session (P0 Fix)"""
+    # Validate session
+    session = await db.interview_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Interview session not found")
+    
+    if session["status"] not in ["open", "scheduled"]:
+        raise HTTPException(status_code=400, detail="Session is not available for assignment")
+    
+    if session["booked_count"] >= session["capacity"]:
+        raise HTTPException(status_code=400, detail="Session is full")
+    
+    # Validate candidate exists
+    candidate = await db.candidates.find_one({"id": data.candidate_id}, {"_id": 0})
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
     
     # Validate interview application
     interview_app = await db.interview_applications.find_one({
         "id": data.interview_app_id,
-        "candidate_id": candidate["id"]
+        "candidate_id": data.candidate_id
     }, {"_id": 0})
     if not interview_app:
-        raise HTTPException(status_code=404, detail="Interview eligibility not found")
+        raise HTTPException(status_code=404, detail="Interview eligibility not found for this candidate")
     
-    # Check if already booked
+    # Check if already assigned/booked
     existing_booking = await db.interview_bookings.find_one({
         "interview_app_id": data.interview_app_id,
         "status": {"$nin": ["cancelled"]}
     })
     if existing_booking:
-        raise HTTPException(status_code=400, detail="Interview already booked")
+        raise HTTPException(status_code=400, detail="Candidate already assigned to an interview")
     
-    # Validate session
-    session = await db.interview_sessions.find_one({"id": data.interview_session_id}, {"_id": 0})
-    if not session:
-        raise HTTPException(status_code=404, detail="Session not found")
-    
-    if session["status"] != "open":
-        raise HTTPException(status_code=400, detail="Session is not open for booking")
-    
-    if session["booked_count"] >= session["capacity"]:
-        raise HTTPException(status_code=400, detail="Session is full")
-    
-    # Create booking
+    # Create booking (staff assignment)
     booking_id = generate_uuid()
     booking = {
         "id": booking_id,
         "interview_app_id": data.interview_app_id,
-        "interview_session_id": data.interview_session_id,
-        "candidate_id": candidate["id"],
+        "interview_session_id": session_id,
+        "candidate_id": data.candidate_id,
         "status": "confirmed",
+        "assigned_by": current_user.get("sub"),
+        "assigned_at": datetime.now(timezone.utc).isoformat(),
         "booked_at": datetime.now(timezone.utc).isoformat(),
         "created_at": datetime.now(timezone.utc).isoformat()
     }
@@ -5192,7 +5177,7 @@ async def book_interview(
     update_data = {"booked_count": new_count, "updated_at": datetime.now(timezone.utc).isoformat()}
     if new_count >= session["capacity"]:
         update_data["status"] = "full"
-    await db.interview_sessions.update_one({"id": data.interview_session_id}, {"$set": update_data})
+    await db.interview_sessions.update_one({"id": session_id}, {"$set": update_data})
     
     # Update interview application status
     await db.interview_applications.update_one(
