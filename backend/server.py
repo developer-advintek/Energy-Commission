@@ -5814,7 +5814,10 @@ async def publish_interview_result(
     request: Request,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """Publish interview result to candidate"""
+    """
+    Publish interview result to candidate - Requirement #3 & #4
+    If PASS: Candidate becomes COMPETENT and eligible for certification
+    """
     result = await db.interview_results.find_one({"id": result_id}, {"_id": 0})
     if not result:
         raise HTTPException(status_code=404, detail="Result not found")
@@ -5825,32 +5828,67 @@ async def publish_interview_result(
     # Update result
     await db.interview_results.update_one(
         {"id": result_id},
-        {"$set": {"is_published": True, "published_at": datetime.now(timezone.utc).isoformat()}}
+        {"$set": {
+            "is_published": True, 
+            "published_at": datetime.now(timezone.utc).isoformat(),
+            "published_by": current_user.get("sub")
+        }}
     )
     
-    # Update interview application
-    new_status = "passed" if result["final_outcome"] == "pass" else "failed"
-    await db.interview_applications.update_one(
-        {"id": result["interview_app_id"]},
-        {"$set": {"status": new_status, "interview_result_id": result_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
-    )
+    # Get booking to find linked written exam result
+    booking = await db.interview_bookings.find_one({"id": result["booking_id"]}, {"_id": 0})
     
-    # If passed, candidate is now eligible for certificate
+    # Requirement #3: If PASS, update candidate status to COMPETENT and enable certificate
     if result["final_outcome"] == "pass":
-        interview_app = await db.interview_applications.find_one({"id": result["interview_app_id"]}, {"_id": 0})
-        if interview_app:
-            # Update original written application
-            await db.written_exam_applications.update_one(
-                {"candidate_id": result["candidate_id"], "status": "passed"},
-                {"$set": {"interview_passed": True, "certificate_eligible": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        # Update candidate to COMPETENT status
+        await db.candidates.update_one(
+            {"id": result["candidate_id"]},
+            {"$set": {
+                "interview_status": "passed",
+                "competency_status": "competent",
+                "interview_passed_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        # Mark written exam result as interview_passed (for certificate eligibility)
+        if booking and booking.get("result_id"):
+            await db.exam_results.update_one(
+                {"id": booking["result_id"]},
+                {"$set": {
+                    "interview_passed": True,
+                    "interview_result_id": result_id,
+                    "certificate_eligible": True,
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }}
             )
+        
+        # Also update by candidate_id for any passed written exams
+        await db.exam_results.update_one(
+            {"candidate_id": result["candidate_id"], "status": "pass", "is_published": True},
+            {"$set": {
+                "interview_passed": True,
+                "interview_result_id": result_id,
+                "certificate_eligible": True,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+    else:
+        # FAIL - update candidate status
+        await db.candidates.update_one(
+            {"id": result["candidate_id"]},
+            {"$set": {
+                "interview_status": "failed",
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
     
-    # Notify candidate
+    # Notify candidate - Requirement #4
     candidate = await db.candidates.find_one({"id": result["candidate_id"]}, {"_id": 0})
     if candidate:
         message = f"Your interview result has been published. Score: {result['average_score']}%. Status: {result['final_outcome'].upper()}"
         if result["final_outcome"] == "pass":
-            message += " Congratulations! You are now eligible for certification."
+            message += " Congratulations! You are now COMPETENT and eligible for certification. Please visit the Certificates page to download your certificate."
         
         notification = {
             "id": generate_uuid(),
