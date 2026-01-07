@@ -6433,6 +6433,116 @@ async def list_institutions(
     return {"institutions": institutions, "total": total}
 
 
+# Staff Institution Management endpoint
+@api_router.get("/staff/institutions")
+async def list_staff_institutions(
+    status: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all institutions for staff management"""
+    query = {}
+    if status and status != 'all':
+        query["accreditation_status"] = status
+    
+    institutions = await db.institutions.find(query, {"_id": 0}).to_list(500)
+    
+    return {"institutions": institutions}
+
+
+class AccreditationStatusUpdate(BaseModel):
+    status: str  # pending, approved, rejected, suspended, revoked
+    notes: Optional[str] = None
+
+
+@api_router.put("/staff/institutions/{institution_id}/accreditation")
+async def update_institution_accreditation(
+    institution_id: str,
+    data: AccreditationStatusUpdate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Update institution accreditation status (Phase 9)"""
+    user_id = current_user.get("sub")
+    
+    valid_statuses = ["pending", "approved", "rejected", "suspended", "revoked"]
+    if data.status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+    
+    institution = await db.institutions.find_one({"id": institution_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    old_status = institution.get("accreditation_status")
+    
+    update_data = {
+        "accreditation_status": data.status,
+        "accreditation_notes": data.notes,
+        "status_updated_by": user_id,
+        "status_updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    
+    if data.status == "approved":
+        update_data["is_active"] = True
+        update_data["approved_by"] = user_id
+        update_data["approved_at"] = datetime.now(timezone.utc).isoformat()
+    elif data.status in ["suspended", "revoked", "rejected"]:
+        update_data["is_active"] = False
+    
+    await db.institutions.update_one({"id": institution_id}, {"$set": update_data})
+    
+    # Activate/deactivate the admin user
+    if institution.get("user_id"):
+        if data.status == "approved":
+            await db.users.update_one(
+                {"id": institution["user_id"]},
+                {"$set": {"is_active": True, "is_verified": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+        elif data.status in ["suspended", "revoked", "rejected"]:
+            await db.users.update_one(
+                {"id": institution["user_id"]},
+                {"$set": {"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+        
+        # Notify institution admin
+        message_map = {
+            "approved": f"Your institution '{institution['name']}' has been accredited. You can now log in and manage student batches.",
+            "rejected": f"Your institution accreditation application has been rejected. Reason: {data.notes or 'Not specified'}",
+            "suspended": f"Your institution '{institution['name']}' has been suspended. Please contact ST Energy Commission for more information.",
+            "revoked": f"Your institution accreditation has been revoked. Please contact ST Energy Commission for more information."
+        }
+        
+        notification = {
+            "id": generate_uuid(),
+            "user_id": institution["user_id"],
+            "type": f"institution_{data.status}",
+            "subject": f"Institution Accreditation: {data.status.upper()}",
+            "message": message_map.get(data.status, f"Your institution status has been updated to: {data.status}"),
+            "reference_type": "institution",
+            "reference_id": institution_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="institutions",
+        entity_type="institution_accreditation",
+        entity_id=institution_id,
+        old_value={"status": old_status},
+        new_value={"status": data.status, "notes": data.notes},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Updated institution accreditation: {old_status} -> {data.status}"
+    )
+    
+    return {"message": f"Institution accreditation {data.status}"}
+
+
 # ============ ST STAFF: INSTITUTION APPROVAL ============
 
 @api_router.put("/staff/institutions/{institution_id}/approve")
