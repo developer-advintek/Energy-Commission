@@ -116,7 +116,7 @@ const BookingsPage = () => {
         <div>
           <h1 className="heading-section">My Written Exam Bookings</h1>
           <p className="text-neutral-600 mt-1">
-            View your confirmed written exam sessions. For interviews, check the "My Interviews" page.
+            View your confirmed written exam sessions. For interviews, check the My Interviews page.
           </p>
         </div>
 
