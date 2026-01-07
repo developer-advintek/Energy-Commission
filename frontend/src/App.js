@@ -37,6 +37,7 @@ import QuestionBank from "./pages/staff/QuestionBank";
 import ExamSessionDetail from "./pages/staff/ExamSessionDetail";
 import InterviewSessions from "./pages/staff/InterviewSessions";
 import InterviewSessionDetail from "./pages/staff/InterviewSessionDetail";
+import RescheduleManagement from "./pages/staff/RescheduleManagement";
 
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
