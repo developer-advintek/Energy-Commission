@@ -7,8 +7,9 @@ import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../components/ui/dialog';
 import { 
-  ChevronLeft, Calendar, MapPin, Users, Clock, UserCheck, 
+  ChevronLeft, Calendar, MapPin, Users, Clock, UserCheck, UserPlus,
   CheckCircle, XCircle, Loader2, Send, Award, ClipboardCheck
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,6 +25,12 @@ const InterviewSessionDetail = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [finalizingBooking, setFinalizingBooking] = useState(null);
   const [publishingResult, setPublishingResult] = useState(null);
+  
+  // Candidate assignment
+  const [assignDialog, setAssignDialog] = useState(false);
+  const [eligibleCandidates, setEligibleCandidates] = useState([]);
+  const [loadingCandidates, setLoadingCandidates] = useState(false);
+  const [assigningCandidate, setAssigningCandidate] = useState(null);
 
   const fetchSession = useCallback(async () => {
     setLoading(true);
@@ -68,10 +75,44 @@ const InterviewSessionDetail = () => {
     }
   };
 
+  // P0 FIX: Staff-only candidate assignment
+  const openAssignDialog = async () => {
+    setAssignDialog(true);
+    setLoadingCandidates(true);
+    try {
+      const response = await api.get(`/staff/interview-sessions/${sessionId}/eligible-candidates`);
+      setEligibleCandidates(response.data.eligible_candidates || []);
+    } catch (error) {
+      toast.error('Failed to load eligible candidates');
+    } finally {
+      setLoadingCandidates(false);
+    }
+  };
+
+  const handleAssignCandidate = async (candidate) => {
+    setAssigningCandidate(candidate.candidate_id);
+    try {
+      await api.post(`/staff/interview-sessions/${sessionId}/assign-candidate`, {
+        candidate_id: candidate.candidate_id,
+        interview_app_id: candidate.interview_app_id
+      });
+      toast.success(`${candidate.name} assigned to interview successfully`);
+      fetchSession();
+      // Refresh eligible candidates
+      const response = await api.get(`/staff/interview-sessions/${sessionId}/eligible-candidates`);
+      setEligibleCandidates(response.data.eligible_candidates || []);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to assign candidate');
+    } finally {
+      setAssigningCandidate(null);
+    }
+  };
+
   const getStatusBadge = (status) => {
     const config = {
       open: { class: 'bg-green-100 text-green-700', label: 'Open' },
       full: { class: 'bg-yellow-100 text-yellow-700', label: 'Full' },
+      scheduled: { class: 'bg-blue-100 text-blue-700', label: 'Scheduled' },
       in_progress: { class: 'bg-blue-100 text-blue-700', label: 'In Progress' },
       completed: { class: 'bg-neutral-100 text-neutral-600', label: 'Completed' },
       confirmed: { class: 'bg-green-100 text-green-700', label: 'Confirmed' },
@@ -116,6 +157,7 @@ const InterviewSessionDetail = () => {
   const bookings = session.bookings || [];
   const evaluatedCount = bookings.filter(b => b.evaluation_count > 0).length;
   const panelSize = session.panel_details?.length || 0;
+  const availableSlots = session.capacity - session.booked_count;
 
   return (
     <DashboardLayout>
@@ -145,16 +187,31 @@ const InterviewSessionDetail = () => {
               </div>
             </div>
           </div>
-          {getStatusBadge(session.status)}
+          <div className="flex items-center gap-2">
+            {getStatusBadge(session.status)}
+            {availableSlots > 0 && (
+              <Button onClick={openAssignDialog} data-testid="assign-candidate-btn">
+                <UserPlus className="h-4 w-4 mr-2" />
+                Assign Candidate
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
           <Card className="stat-card">
             <CardContent className="p-4 text-center">
               <Users className="h-5 w-5 mx-auto text-primary-900 mb-1" />
               <p className="text-2xl font-bold">{bookings.length}</p>
-              <p className="text-xs text-neutral-500">Candidates</p>
+              <p className="text-xs text-neutral-500">Assigned</p>
+            </CardContent>
+          </Card>
+          <Card className="stat-card">
+            <CardContent className="p-4 text-center">
+              <Calendar className="h-5 w-5 mx-auto text-green-600 mb-1" />
+              <p className="text-2xl font-bold">{availableSlots}</p>
+              <p className="text-xs text-neutral-500">Slots Left</p>
             </CardContent>
           </Card>
           <Card className="stat-card">
@@ -227,6 +284,12 @@ const InterviewSessionDetail = () => {
                     <span className="text-neutral-600">Capacity</span>
                     <span className="font-medium">{bookings.length} / {session.capacity}</span>
                   </div>
+                  <div className="flex justify-between">
+                    <span className="text-neutral-600">Available Slots</span>
+                    <span className={`font-medium ${availableSlots > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {availableSlots}
+                    </span>
+                  </div>
                 </CardContent>
               </Card>
 
@@ -236,7 +299,13 @@ const InterviewSessionDetail = () => {
                 </CardHeader>
                 <CardContent>
                   {bookings.length === 0 ? (
-                    <p className="text-neutral-500">No candidates booked yet</p>
+                    <div className="text-center py-4">
+                      <p className="text-neutral-500">No candidates assigned yet</p>
+                      <Button variant="outline" className="mt-2" onClick={openAssignDialog}>
+                        <UserPlus className="h-4 w-4 mr-2" />
+                        Assign Candidates
+                      </Button>
+                    </div>
                   ) : (
                     <div className="space-y-3">
                       <div className="flex justify-between text-sm">
@@ -273,21 +342,36 @@ const InterviewSessionDetail = () => {
           {/* Candidates Tab */}
           <TabsContent value="candidates" className="mt-4">
             <Card>
-              <CardHeader>
-                <CardTitle>Candidates</CardTitle>
-                <CardDescription>
-                  Manage candidate evaluations and results
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Assigned Candidates</CardTitle>
+                  <CardDescription>
+                    Manage candidate evaluations and results
+                  </CardDescription>
+                </div>
+                {availableSlots > 0 && (
+                  <Button onClick={openAssignDialog} size="sm">
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Assign More
+                  </Button>
+                )}
               </CardHeader>
               <CardContent>
                 {bookings.length === 0 ? (
-                  <p className="text-neutral-500 text-center py-8">No candidates booked for this session</p>
+                  <div className="text-center py-8">
+                    <Users className="h-12 w-12 text-neutral-300 mx-auto mb-4" />
+                    <p className="text-neutral-500">No candidates assigned to this session</p>
+                    <Button variant="outline" className="mt-4" onClick={openAssignDialog}>
+                      <UserPlus className="h-4 w-4 mr-2" />
+                      Assign Candidates
+                    </Button>
+                  </div>
                 ) : (
                   <Table>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Candidate</TableHead>
-                        <TableHead>Booking Status</TableHead>
+                        <TableHead>Status</TableHead>
                         <TableHead>Evaluations</TableHead>
                         <TableHead>Score</TableHead>
                         <TableHead>Result</TableHead>
@@ -300,7 +384,7 @@ const InterviewSessionDetail = () => {
                         const result = booking.result;
                         
                         return (
-                          <TableRow key={booking.id}>
+                          <TableRow key={booking.id} data-testid={`candidate-row-${booking.id}`}>
                             <TableCell className="font-medium">{booking.candidate_name}</TableCell>
                             <TableCell>{getStatusBadge(booking.status)}</TableCell>
                             <TableCell>
@@ -332,6 +416,7 @@ const InterviewSessionDetail = () => {
                                     size="sm"
                                     onClick={() => handleFinalizeResult(booking.id)}
                                     disabled={finalizingBooking === booking.id}
+                                    data-testid={`finalize-btn-${booking.id}`}
                                   >
                                     {finalizingBooking === booking.id ? (
                                       <Loader2 className="h-3 w-3 animate-spin mr-1" />
@@ -347,6 +432,7 @@ const InterviewSessionDetail = () => {
                                     variant="outline"
                                     onClick={() => handlePublishResult(result.id)}
                                     disabled={publishingResult === result.id}
+                                    data-testid={`publish-btn-${result.id}`}
                                   >
                                     {publishingResult === result.id ? (
                                       <Loader2 className="h-3 w-3 animate-spin mr-1" />
@@ -417,6 +503,76 @@ const InterviewSessionDetail = () => {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Assign Candidate Dialog (P0 FIX) */}
+      <Dialog open={assignDialog} onOpenChange={setAssignDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Assign Candidate to Interview</DialogTitle>
+            <DialogDescription>
+              Select a candidate from the eligible list to assign them to this interview session.
+              {availableSlots > 0 && (
+                <span className="text-green-600 ml-1">({availableSlots} slots available)</span>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4 max-h-96 overflow-y-auto">
+            {loadingCandidates ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-primary-900" />
+              </div>
+            ) : eligibleCandidates.length === 0 ? (
+              <div className="text-center py-8">
+                <Users className="h-12 w-12 text-neutral-300 mx-auto mb-4" />
+                <p className="text-neutral-500">No eligible candidates available</p>
+                <p className="text-sm text-neutral-400 mt-2">
+                  Candidates become eligible after passing their written exam for this exam type.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {eligibleCandidates.map((candidate) => (
+                  <div
+                    key={candidate.candidate_id}
+                    className="p-4 border rounded-lg hover:border-primary-300 transition-colors"
+                    data-testid={`eligible-candidate-${candidate.candidate_id}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-medium">{candidate.name}</p>
+                        <p className="text-sm text-neutral-500">{candidate.email}</p>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Badge variant="outline" className="text-xs">
+                            Written Score: {candidate.written_score?.toFixed(1)}%
+                          </Badge>
+                        </div>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => handleAssignCandidate(candidate)}
+                        disabled={assigningCandidate === candidate.candidate_id}
+                        data-testid={`assign-btn-${candidate.candidate_id}`}
+                      >
+                        {assigningCandidate === candidate.candidate_id ? (
+                          <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                        ) : (
+                          <UserPlus className="h-4 w-4 mr-1" />
+                        )}
+                        Assign
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignDialog(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
