@@ -7014,6 +7014,308 @@ async def submit_batch_for_review(
     return {"message": "Batch submitted for review"}
 
 
+class BatchStudentInput(BaseModel):
+    name: str
+    ic: str
+    email: EmailStr
+
+
+class BatchCreateWithStudents(BaseModel):
+    batch_name: str
+    exam_type_id: str
+    students: List[BatchStudentInput]
+
+
+@api_router.post("/institution/batches/with-students")
+async def create_batch_with_students(
+    data: BatchCreateWithStudents,
+    request: Request,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Create a batch and add students in one call (manual entry)"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    if not institution.get("is_active"):
+        raise HTTPException(status_code=403, detail="Institution is not active")
+    
+    # Verify exam type exists
+    exam_type = await db.exam_types.find_one({"id": data.exam_type_id}, {"_id": 0})
+    if not exam_type:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    if len(data.students) == 0:
+        raise HTTPException(status_code=400, detail="At least one student is required")
+    
+    # Create batch
+    batch_id = generate_uuid()
+    batch = {
+        "id": batch_id,
+        "institution_id": institution["id"],
+        "exam_type_id": data.exam_type_id,
+        "batch_name": data.batch_name,
+        "batch_number": generate_batch_number(),
+        "student_count": 0,
+        "status": "submitted",  # Auto-submit
+        "submitted_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.student_batches.insert_one(batch)
+    
+    # Add students and generate candidate_ids
+    inserted_count = 0
+    errors = []
+    
+    for idx, student in enumerate(data.students):
+        # Check duplicate IC
+        existing_ic = await db.batch_students.find_one({
+            "institution_id": institution["id"],
+            "ic_number": student.ic
+        })
+        if existing_ic:
+            errors.append({"row": idx + 1, "error": f"Duplicate IC: {student.ic}"})
+            continue
+        
+        # Generate candidate_id
+        candidate_id = f"CAND-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{generate_uuid()[:8].upper()}"
+        
+        student_record = {
+            "id": generate_uuid(),
+            "batch_id": batch_id,
+            "institution_id": institution["id"],
+            "candidate_id": candidate_id,
+            "name": student.name,
+            "email": student.email,
+            "ic_number": student.ic,
+            "status": "pending",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.batch_students.insert_one(student_record)
+        inserted_count += 1
+    
+    # Update batch count
+    await db.student_batches.update_one(
+        {"id": batch_id},
+        {"$set": {"student_count": inserted_count, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Notify ST Staff
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="New Student Batch Submitted",
+        message=f"Institution '{institution['name']}' has submitted batch '{data.batch_name}' with {inserted_count} students for review."
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="batches",
+        entity_type="batch",
+        entity_id=batch_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Created and submitted batch with {inserted_count} students"
+    )
+    
+    return {
+        "id": batch_id,
+        "batch_number": batch["batch_number"],
+        "inserted": inserted_count,
+        "errors": errors,
+        "message": f"Batch created with {inserted_count} students and submitted for review"
+    }
+
+
+@api_router.post("/institution/batches/upload")
+async def upload_batch_csv(
+    file: UploadFile,
+    exam_type_id: str,
+    batch_name: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Upload a CSV/Excel file to create a batch with students"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    if not institution.get("is_active"):
+        raise HTTPException(status_code=403, detail="Institution is not active")
+    
+    # Verify exam type
+    exam_type = await db.exam_types.find_one({"id": exam_type_id}, {"_id": 0})
+    if not exam_type:
+        raise HTTPException(status_code=404, detail="Exam type not found")
+    
+    # Read and parse file
+    content = await file.read()
+    
+    try:
+        if file.filename.endswith('.csv'):
+            import io
+            import csv
+            decoded = content.decode('utf-8')
+            reader = csv.DictReader(io.StringIO(decoded))
+            rows = list(reader)
+        elif file.filename.endswith(('.xlsx', '.xls')):
+            import io
+            import openpyxl
+            workbook = openpyxl.load_workbook(io.BytesIO(content))
+            sheet = workbook.active
+            headers = [cell.value.lower().strip() if cell.value else '' for cell in sheet[1]]
+            rows = []
+            for row in sheet.iter_rows(min_row=2, values_only=True):
+                if any(row):
+                    rows.append({headers[i]: row[i] for i in range(len(headers)) if i < len(row)})
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported file format. Use CSV or Excel.")
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to parse file: {str(e)}")
+    
+    if len(rows) == 0:
+        raise HTTPException(status_code=400, detail="File contains no data")
+    
+    # Validate required columns
+    sample = rows[0]
+    required_cols = {'name', 'ic', 'email'}
+    found_cols = set(k.lower().strip() for k in sample.keys() if k)
+    
+    missing = required_cols - found_cols
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Missing required columns: {', '.join(missing)}")
+    
+    # Create batch
+    batch_id = generate_uuid()
+    batch = {
+        "id": batch_id,
+        "institution_id": institution["id"],
+        "exam_type_id": exam_type_id,
+        "batch_name": batch_name,
+        "batch_number": generate_batch_number(),
+        "student_count": 0,
+        "status": "submitted",
+        "submitted_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.student_batches.insert_one(batch)
+    
+    # Process students
+    inserted_count = 0
+    errors = []
+    
+    for idx, row in enumerate(rows):
+        name = str(row.get('name', '')).strip()
+        ic = str(row.get('ic', '')).strip()
+        email = str(row.get('email', '')).strip()
+        
+        if not name or not ic or not email:
+            errors.append({"row": idx + 2, "error": "Missing required field(s)"})
+            continue
+        
+        # Validate email format
+        if '@' not in email:
+            errors.append({"row": idx + 2, "error": f"Invalid email: {email}"})
+            continue
+        
+        # Check duplicate IC
+        existing_ic = await db.batch_students.find_one({
+            "institution_id": institution["id"],
+            "ic_number": ic
+        })
+        if existing_ic:
+            errors.append({"row": idx + 2, "error": f"Duplicate IC: {ic}"})
+            continue
+        
+        # Generate candidate_id
+        candidate_id = f"CAND-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{generate_uuid()[:8].upper()}"
+        
+        student_record = {
+            "id": generate_uuid(),
+            "batch_id": batch_id,
+            "institution_id": institution["id"],
+            "candidate_id": candidate_id,
+            "name": name,
+            "email": email,
+            "ic_number": ic,
+            "status": "pending",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.batch_students.insert_one(student_record)
+        inserted_count += 1
+    
+    # Update batch count
+    await db.student_batches.update_one(
+        {"id": batch_id},
+        {"$set": {"student_count": inserted_count, "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Notify ST Staff
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="New Student Batch Submitted",
+        message=f"Institution '{institution['name']}' has submitted batch '{batch_name}' with {inserted_count} students for review."
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="UPLOAD",
+        module="batches",
+        entity_type="batch",
+        entity_id=batch_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Uploaded batch CSV with {inserted_count} students"
+    )
+    
+    return {
+        "id": batch_id,
+        "batch_number": batch["batch_number"],
+        "inserted": inserted_count,
+        "errors": errors,
+        "message": f"Batch created with {inserted_count} students and submitted for review"
+    }
+
+
+@api_router.get("/institution/batches/{batch_id}/students")
+async def list_batch_students(
+    batch_id: str,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Get students in a batch"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    students = await db.batch_students.find(
+        {"batch_id": batch_id},
+        {"_id": 0}
+    ).to_list(1000)
+    
+    return {"students": students, "total": len(students)}
+
+
 # ============ ST STAFF: BATCH REVIEW ============
 
 @api_router.get("/staff/batches")
