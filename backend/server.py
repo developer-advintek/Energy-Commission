@@ -4770,7 +4770,7 @@ async def download_certificate_pdf(
     elements.append(Spacer(1, 0.5*cm))
     elements.append(Paragraph(certificate["candidate_name"].upper(), name_style))
     elements.append(Spacer(1, 0.3*cm))
-    elements.append(Paragraph(f"IC/Passport: {certificate.get('candidate_ic', 'N/A')}", cert_style))
+    elements.append(Paragraph(f"IC/Passport: {candidate_ic}", cert_style))
     elements.append(Spacer(1, 0.5*cm))
     elements.append(Paragraph("has successfully completed the examination for", cert_style))
     elements.append(Spacer(1, 0.3*cm))
