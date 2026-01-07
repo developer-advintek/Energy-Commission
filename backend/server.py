@@ -4512,7 +4512,7 @@ async def generate_certificate(
     request: Request,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """Generate certificate for a passed exam result - requires BOTH written AND interview pass"""
+    """Generate certificate for a passed exam result - requires BOTH written AND interview pass (P0 Fix)"""
     result = await db.exam_results.find_one({"id": result_id}, {"_id": 0})
     if not result:
         raise HTTPException(status_code=404, detail="Result not found")
@@ -4530,19 +4530,26 @@ async def generate_certificate(
     if not application:
         raise HTTPException(status_code=404, detail="Application not found")
     
-    # Check if interview is required and passed
-    interview_app = await db.interview_applications.find_one({
+    # P0 FIX: Strict check for interview pass requirement
+    # Check interview_results collection for a published "pass" outcome
+    interview_result = await db.interview_results.find_one({
         "candidate_id": application["candidate_id"],
-        "exam_type_id": application["exam_type_id"],
-        "status": "passed"  # Interview must be passed
+        "final_outcome": "pass",
+        "is_published": True
     }, {"_id": 0})
     
-    # For now, if there's no interview app, check if interview_passed flag is set
-    interview_passed = application.get("interview_passed", False)
-    if not interview_passed and not interview_app:
+    # Also check interview_applications for passed status (backward compatibility)
+    interview_app_passed = await db.interview_applications.find_one({
+        "candidate_id": application["candidate_id"],
+        "exam_type_id": application["exam_type_id"],
+        "status": "passed"
+    }, {"_id": 0})
+    
+    # Must have either a published pass result OR a passed interview application
+    if not interview_result and not interview_app_passed:
         raise HTTPException(
             status_code=400, 
-            detail="Certificate requires BOTH written exam AND interview to be passed. Interview not yet completed or passed."
+            detail="Certificate requires BOTH written exam AND interview to be passed. The interview has not been completed, passed, or published yet."
         )
     
     candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
