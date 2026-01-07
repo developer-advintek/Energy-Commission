@@ -60,6 +60,9 @@ import InstitutionDashboard from "./pages/institution/Dashboard";
 import StudentBatches from "./pages/institution/StudentBatches";
 import InstitutionAccreditation from "./pages/institution/Accreditation";
 
+// Auditor Pages
+import AuditorDashboard from "./pages/auditor/AuditorDashboard";
+
 const AuditorDashboard = () => (
   <div className="p-8">
     <h1 className="text-2xl font-bold">Auditor Dashboard</h1>
