@@ -92,9 +92,10 @@ const InterviewSessionDetail = () => {
   const handleAssignCandidate = async (candidate) => {
     setAssigningCandidate(candidate.candidate_id);
     try {
+      // FIX #1: Use result_id from Results section (not interview_app_id)
       await api.post(`/staff/interview-sessions/${sessionId}/assign-candidate`, {
         candidate_id: candidate.candidate_id,
-        interview_app_id: candidate.interview_app_id
+        result_id: candidate.result_id
       });
       toast.success(`${candidate.name} assigned to interview successfully`);
       fetchSession();
