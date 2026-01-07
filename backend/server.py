@@ -5663,6 +5663,7 @@ async def list_interview_results(
             "average_score": round(avg_score, 2) if avg_score else None,
             "final_outcome": existing_result.get("final_outcome") if existing_result else None,
             "is_published": existing_result.get("is_published", False) if existing_result else False,
+            "certificate_issued": existing_result.get("certificate_issued", False) if existing_result else False,
             "finalized_at": existing_result.get("finalized_at") if existing_result else None,
             "published_at": existing_result.get("published_at") if existing_result else None
         })
