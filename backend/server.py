@@ -4807,6 +4807,76 @@ async def verify_certificate(certificate_number: str):
     }
 
 
+# P0 FIX: Certificate eligibility endpoint for candidates
+@api_router.get("/candidate/certificate-eligibility")
+async def check_certificate_eligibility(
+    current_user: Dict = Depends(get_current_user)
+):
+    """Check if candidate is eligible for certificates (requires BOTH written AND interview pass)"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    
+    eligible_for_certificate = []
+    pending_interview = []
+    
+    # Get all passed written exam results for this candidate
+    passed_results = await db.exam_results.find({
+        "candidate_id": candidate["id"],
+        "status": "pass",
+        "is_published": True
+    }, {"_id": 0}).to_list(50)
+    
+    for result in passed_results:
+        # Check if certificate already exists
+        existing_cert = await db.certificates.find_one({"result_id": result["id"]}, {"_id": 0})
+        if existing_cert:
+            continue  # Already has certificate
+        
+        exam_type = await db.exam_types.find_one({"id": result["exam_type_id"]}, {"_id": 0, "name": 1})
+        
+        # Check for passed interview result (published)
+        interview_result = await db.interview_results.find_one({
+            "candidate_id": candidate["id"],
+            "final_outcome": "pass",
+            "is_published": True
+        }, {"_id": 0})
+        
+        # Also check interview applications
+        interview_app = await db.interview_applications.find_one({
+            "candidate_id": candidate["id"],
+            "exam_type_id": result["exam_type_id"],
+            "status": "passed"
+        }, {"_id": 0})
+        
+        if interview_result or interview_app:
+            # Eligible for certificate
+            eligible_for_certificate.append({
+                "result_id": result["id"],
+                "exam_type_id": result["exam_type_id"],
+                "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+                "written_score": result.get("percentage"),
+                "interview_passed": True
+            })
+        else:
+            # Written exam passed but interview pending
+            pending_interview.append({
+                "result_id": result["id"],
+                "exam_type_id": result["exam_type_id"],
+                "exam_type_name": exam_type.get("name") if exam_type else "N/A",
+                "written_score": result.get("percentage"),
+                "interview_passed": False,
+                "reason": "Interview not yet completed or passed"
+            })
+    
+    return {
+        "eligible_for_certificate": eligible_for_certificate,
+        "pending_interview": pending_interview
+    }
+
+
 # ============ INTERVIEW MODULE (Phase 7) ============
 
 # Interview Session Management
