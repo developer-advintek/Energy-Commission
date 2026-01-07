@@ -145,6 +145,20 @@ const InterviewResults = () => {
     }
   };
 
+  // Issue Certificate handler - STAFF ONLY
+  const handleIssueCertificate = async (result) => {
+    setIssuingCertId(result.booking_id);
+    try {
+      await api.post(`/staff/interview-results/${result.id}/issue-certificate`);
+      toast.success('Certificate issued successfully');
+      fetchResults();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to issue certificate');
+    } finally {
+      setIssuingCertId(null);
+    }
+  };
+
   // Stats
   const passedResults = results.filter(r => r.final_outcome === 'pass');
   const failedResults = results.filter(r => r.final_outcome === 'fail');
