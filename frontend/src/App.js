@@ -260,6 +260,11 @@ function App() {
                 <CandidateInterviews />
               </ProtectedRoute>
             } />
+            <Route path="/candidate/appeals" element={
+              <ProtectedRoute allowedRoles={['candidate']}>
+                <CandidateAppeals />
+              </ProtectedRoute>
+            } />
 
             {/* Institution Routes */}
             <Route path="/institution" element={
