@@ -203,6 +203,16 @@ function App() {
                 <InterviewResults />
               </ProtectedRoute>
             } />
+            <Route path="/staff/institutions" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <InstitutionManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/staff/enforcement" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <EnforcementManagement />
+              </ProtectedRoute>
+            } />
 
             {/* Candidate Routes */}
             <Route path="/candidate" element={
