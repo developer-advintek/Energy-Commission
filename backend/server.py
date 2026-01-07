@@ -6714,6 +6714,31 @@ async def get_institution_dashboard(
     }
 
 
+@api_router.get("/institution/accreditation-applications")
+async def list_institution_accreditation_applications(
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """List accreditation applications for the current institution"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    applications = await db.accreditation_applications.find(
+        {"institution_id": institution["id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    # Enrich with course names
+    for app in applications:
+        if app.get("course_id"):
+            course = await db.courses.find_one({"id": app["course_id"]}, {"_id": 0, "name": 1})
+            app["course_name"] = course.get("name") if course else "N/A"
+    
+    return {"applications": applications}
+
+
 @api_router.post("/institution/batches")
 async def create_student_batch(
     batch_name: str,
