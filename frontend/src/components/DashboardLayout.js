@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { 
   LayoutDashboard, FileText, Calendar, Award, Users, Building2, 
   ClipboardCheck, Shield, Bell, LogOut, Menu, X, ChevronDown,
-  Settings, User, BookOpen, AlertTriangle, CheckCheck
+  Settings, User, BookOpen, AlertTriangle, CheckCheck, RefreshCw
 } from 'lucide-react';
 import { Button } from './ui/button';
 import {
