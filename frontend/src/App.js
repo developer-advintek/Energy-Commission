@@ -41,12 +41,14 @@ import RescheduleManagement from "./pages/staff/RescheduleManagement";
 import StaffResults from "./pages/staff/Results";
 import InterviewResults from "./pages/staff/InterviewResults";
 import InstitutionManagement from "./pages/staff/InstitutionManagement";
+import EnforcementManagement from "./pages/staff/EnforcementManagement";
 
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
 import ResultsPage from "./pages/candidate/Results";
 import CandidateInterviews from "./pages/candidate/Interviews";
 import BookingsPage from "./pages/candidate/Bookings";
+import CandidateAppeals from "./pages/candidate/Appeals";
 
 // Interviewer Pages
 import InterviewerDashboardPage from "./pages/interviewer/Dashboard";
