@@ -83,8 +83,16 @@ const Home = () => {
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
                 </Link>
+                <Link to="/institution/register">
+                  <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10" data-testid="hero-institution-btn">
+                    <Building2 className="mr-2 h-4 w-4" />
+                    Register Institution
+                  </Button>
+                </Link>
+              </div>
+              <div className="mt-4">
                 <Link to="/verify">
-                  <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10" data-testid="hero-verify-btn">
+                  <Button size="sm" variant="link" className="text-white/80 hover:text-white p-0" data-testid="hero-verify-btn">
                     <QrCode className="mr-2 h-4 w-4" />
                     Verify Certificate
                   </Button>
