@@ -195,6 +195,11 @@ function App() {
                 <StaffResults />
               </ProtectedRoute>
             } />
+            <Route path="/staff/interview-results" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <InterviewResults />
+              </ProtectedRoute>
+            } />
 
             {/* Candidate Routes */}
             <Route path="/candidate" element={
