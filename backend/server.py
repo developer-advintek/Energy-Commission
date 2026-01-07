@@ -5191,7 +5191,7 @@ class InterviewBookingCreate(BaseModel):
 
 class StaffAssignCandidateToInterview(BaseModel):
     candidate_id: str
-    interview_app_id: str
+    result_id: str  # FIX #1: Use result_id from Results section, not interview_app_id
 
 
 @api_router.post("/staff/interview-sessions/{session_id}/assign-candidate")
@@ -5201,7 +5201,10 @@ async def staff_assign_candidate_to_interview(
     request: Request,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """STAFF-ONLY: Assign a candidate to an interview session (P0 Fix)"""
+    """
+    FIX #1: STAFF-ONLY interview assignment from RESULTS section.
+    Assigns a candidate who PASSED written exam to an interview session.
+    """
     # Validate session
     session = await db.interview_sessions.find_one({"id": session_id}, {"_id": 0})
     if not session:
@@ -5218,29 +5221,37 @@ async def staff_assign_candidate_to_interview(
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate not found")
     
-    # Validate interview application
-    interview_app = await db.interview_applications.find_one({
-        "id": data.interview_app_id,
-        "candidate_id": data.candidate_id
+    # FIX #1: Validate from exam_results (Results section is the source of truth)
+    exam_result = await db.exam_results.find_one({
+        "id": data.result_id,
+        "candidate_id": data.candidate_id,
+        "status": "pass",
+        "is_published": True
     }, {"_id": 0})
-    if not interview_app:
-        raise HTTPException(status_code=404, detail="Interview eligibility not found for this candidate")
+    if not exam_result:
+        raise HTTPException(status_code=404, detail="Passed exam result not found for this candidate. Only candidates with PASS results can be assigned to interviews.")
     
-    # Check if already assigned/booked
+    # Verify exam type matches
+    if exam_result.get("exam_type_id") != session.get("exam_type_id"):
+        raise HTTPException(status_code=400, detail="Exam type mismatch. Candidate's result is for a different exam type.")
+    
+    # Check if already assigned to any interview
     existing_booking = await db.interview_bookings.find_one({
-        "interview_app_id": data.interview_app_id,
+        "candidate_id": data.candidate_id,
         "status": {"$nin": ["cancelled"]}
     })
     if existing_booking:
-        raise HTTPException(status_code=400, detail="Candidate already assigned to an interview")
+        raise HTTPException(status_code=400, detail="Candidate is already assigned to an interview")
     
-    # Create booking (staff assignment)
+    # Create interview booking (staff assignment)
     booking_id = generate_uuid()
     booking = {
         "id": booking_id,
-        "interview_app_id": data.interview_app_id,
+        "result_id": data.result_id,  # Link to exam result
+        "application_id": exam_result.get("application_id"),
         "interview_session_id": session_id,
         "candidate_id": data.candidate_id,
+        "exam_type_id": session.get("exam_type_id"),
         "status": "confirmed",
         "assigned_by": current_user.get("sub"),
         "assigned_at": datetime.now(timezone.utc).isoformat(),
