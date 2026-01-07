@@ -527,5 +527,6 @@ Build a comprehensive examination and competency certification management system
 | Phase 6c | Exam Execution - Paper Generator, Attendance, Auto-grading, Results | ✅ Complete |
 | Phase 7 | Interview Module - Sessions, Panel, Booking, Evaluation, Results | ✅ Complete |
 | P0 Fixes | Strict Interview Control - Staff-only assignment, Certificate gating | ✅ Complete |
+| P1 Reschedule | Reschedule Request UI - Candidate request, Staff review | ✅ Complete |
 | Phase 8 | Institution Accreditation | 🔲 Next |
 | Phase 9 | Enforcement & Appeals | 🔲 Not Started |
