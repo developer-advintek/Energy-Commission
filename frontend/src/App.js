@@ -38,6 +38,7 @@ import ExamSessionDetail from "./pages/staff/ExamSessionDetail";
 import InterviewSessions from "./pages/staff/InterviewSessions";
 import InterviewSessionDetail from "./pages/staff/InterviewSessionDetail";
 import RescheduleManagement from "./pages/staff/RescheduleManagement";
+import StaffResults from "./pages/staff/Results";
 
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
