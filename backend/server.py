@@ -4720,8 +4720,19 @@ async def download_certificate_pdf(
     if not certificate:
         raise HTTPException(status_code=404, detail="Certificate not found")
     
-    # Get application for photo
-    application = await db.written_exam_applications.find_one({"id": certificate["application_id"]}, {"_id": 0})
+    # Get application for photo - handle both old and new certificate structures
+    application = None
+    if certificate.get("application_id"):
+        application = await db.written_exam_applications.find_one({"id": certificate["application_id"]}, {"_id": 0})
+    elif certificate.get("result_id"):
+        # Get application via exam result
+        result = await db.exam_results.find_one({"id": certificate["result_id"]}, {"_id": 0})
+        if result and result.get("application_id"):
+            application = await db.written_exam_applications.find_one({"id": result["application_id"]}, {"_id": 0})
+    
+    # Get user info for IC
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    candidate_ic = certificate.get("candidate_ic") or (application.get("applicant_details", {}).get("ic_passport") if application else None) or "N/A"
     
     # Generate QR code for verification
     import qrcode
