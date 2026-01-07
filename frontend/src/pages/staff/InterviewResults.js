@@ -372,6 +372,28 @@ const InterviewResults = () => {
                               Publish
                             </Button>
                           )}
+                          {result.final_outcome === 'pass' && result.is_published && !result.certificate_issued && (
+                            <Button
+                              size="sm"
+                              className="bg-green-600 hover:bg-green-700"
+                              onClick={() => handleIssueCertificate(result)}
+                              disabled={issuingCertId === result.booking_id}
+                              data-testid={`issue-cert-btn-${result.booking_id}`}
+                            >
+                              {issuingCertId === result.booking_id ? (
+                                <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                              ) : (
+                                <FileText className="h-4 w-4 mr-1" />
+                              )}
+                              Issue Certificate
+                            </Button>
+                          )}
+                          {result.certificate_issued && (
+                            <Badge className="bg-green-100 text-green-700">
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Certified
+                            </Badge>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
