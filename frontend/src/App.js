@@ -64,13 +64,6 @@ import InstitutionAudits from "./pages/institution/Audits";
 // Auditor Pages
 import AuditorDashboard from "./pages/auditor/AuditorDashboard";
 
-const AuditorDashboard = () => (
-  <div className="p-8">
-    <h1 className="text-2xl font-bold">Auditor Dashboard</h1>
-    <p className="text-neutral-600 mt-2">Audit management features coming soon.</p>
-  </div>
-);
-
 const UnauthorizedPage = () => (
   <div className="min-h-screen flex items-center justify-center bg-neutral-50">
     <div className="text-center">
