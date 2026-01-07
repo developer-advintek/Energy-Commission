@@ -7345,6 +7345,558 @@ async def pay_for_batch(
     }
 
 
+# ============ PHASE 10: ENFORCEMENT & APPEALS ============
+
+class EnforcementCreate(BaseModel):
+    entity_type: str  # candidate, institution
+    entity_id: str
+    action_type: str  # suspension, cancellation, warning
+    reason: str
+    effective_date: str  # ISO date string
+    end_date: Optional[str] = None  # For suspensions
+
+
+@api_router.get("/staff/enforcements")
+async def list_enforcements(
+    entity_type: Optional[str] = None,
+    status: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all enforcement actions"""
+    query = {}
+    if entity_type:
+        query["entity_type"] = entity_type
+    if status:
+        query["status"] = status
+    
+    total = await db.enforcements.count_documents(query)
+    enforcements = await db.enforcements.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    # Enrich with entity details
+    for e in enforcements:
+        if e["entity_type"] == "candidate":
+            candidate = await db.candidates.find_one({"id": e["entity_id"]}, {"_id": 0, "user_id": 1})
+            if candidate:
+                user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+                if user:
+                    e["entity_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+                    e["entity_email"] = user.get("email")
+        elif e["entity_type"] == "institution":
+            institution = await db.institutions.find_one({"id": e["entity_id"]}, {"_id": 0, "name": 1, "contact_email": 1})
+            if institution:
+                e["entity_name"] = institution.get("name")
+                e["entity_email"] = institution.get("contact_email")
+    
+    return {"enforcements": enforcements, "total": total}
+
+
+@api_router.post("/staff/enforcements")
+async def create_enforcement(
+    data: EnforcementCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Create an enforcement action (suspend/cancel/warn)"""
+    user_id = current_user.get("sub")
+    
+    valid_actions = ["suspension", "cancellation", "warning"]
+    if data.action_type not in valid_actions:
+        raise HTTPException(status_code=400, detail=f"Invalid action type. Must be one of: {valid_actions}")
+    
+    valid_entities = ["candidate", "institution"]
+    if data.entity_type not in valid_entities:
+        raise HTTPException(status_code=400, detail=f"Invalid entity type. Must be one of: {valid_entities}")
+    
+    # Verify entity exists
+    if data.entity_type == "candidate":
+        entity = await db.candidates.find_one({"id": data.entity_id}, {"_id": 0})
+        if not entity:
+            raise HTTPException(status_code=404, detail="Candidate not found")
+        
+        # Suspend the candidate
+        if data.action_type in ["suspension", "cancellation"]:
+            await db.candidates.update_one(
+                {"id": data.entity_id},
+                {"$set": {"is_suspended": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+            
+            # Suspend any active certificates
+            await db.certificates.update_many(
+                {"candidate_id": data.entity_id, "status": "active"},
+                {"$set": {"status": "suspended", "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+        
+        # Notify candidate
+        await create_notification(
+            user_id=entity["user_id"],
+            subject=f"Enforcement Action: {data.action_type.title()}",
+            message=f"An enforcement action ({data.action_type}) has been issued against your account. Reason: {data.reason}",
+            notification_type="in_app"
+        )
+        
+    elif data.entity_type == "institution":
+        entity = await db.institutions.find_one({"id": data.entity_id}, {"_id": 0})
+        if not entity:
+            raise HTTPException(status_code=404, detail="Institution not found")
+        
+        # Update institution status
+        if data.action_type in ["suspension", "cancellation"]:
+            new_status = "suspended" if data.action_type == "suspension" else "revoked"
+            await db.institutions.update_one(
+                {"id": data.entity_id},
+                {"$set": {
+                    "is_active": False,
+                    "accreditation_status": new_status,
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+        
+        # Notify institution admin
+        if entity.get("user_id"):
+            await create_notification(
+                user_id=entity["user_id"],
+                subject=f"Enforcement Action: {data.action_type.title()}",
+                message=f"An enforcement action ({data.action_type}) has been issued against your institution. Reason: {data.reason}",
+                notification_type="in_app"
+            )
+    
+    # Create enforcement record
+    enforcement_id = generate_uuid()
+    enforcement = {
+        "id": enforcement_id,
+        "entity_type": data.entity_type,
+        "entity_id": data.entity_id,
+        "action_type": data.action_type,
+        "reason": data.reason,
+        "evidence_docs": [],
+        "action_date": datetime.now(timezone.utc).isoformat(),
+        "actioned_by": user_id,
+        "effective_date": data.effective_date,
+        "end_date": data.end_date,
+        "status": "active",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.enforcements.insert_one(enforcement)
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="enforcement",
+        entity_type="enforcement",
+        entity_id=enforcement_id,
+        new_value={"action_type": data.action_type, "entity_type": data.entity_type, "entity_id": data.entity_id},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Created enforcement action: {data.action_type} on {data.entity_type}"
+    )
+    
+    return {"id": enforcement_id, "message": f"Enforcement action ({data.action_type}) created successfully"}
+
+
+@api_router.put("/staff/enforcements/{enforcement_id}/lift")
+async def lift_enforcement(
+    enforcement_id: str,
+    notes: Optional[str] = None,
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Lift an active enforcement (reinstate)"""
+    user_id = current_user.get("sub")
+    
+    enforcement = await db.enforcements.find_one({"id": enforcement_id}, {"_id": 0})
+    if not enforcement:
+        raise HTTPException(status_code=404, detail="Enforcement not found")
+    
+    if enforcement["status"] != "active":
+        raise HTTPException(status_code=400, detail="Enforcement is not active")
+    
+    # Update enforcement
+    await db.enforcements.update_one(
+        {"id": enforcement_id},
+        {"$set": {
+            "status": "lifted",
+            "lifted_by": user_id,
+            "lifted_at": datetime.now(timezone.utc).isoformat(),
+            "lift_notes": notes,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Reinstate entity
+    if enforcement["entity_type"] == "candidate":
+        await db.candidates.update_one(
+            {"id": enforcement["entity_id"]},
+            {"$set": {"is_suspended": False, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        # Reinstate certificates
+        await db.certificates.update_many(
+            {"candidate_id": enforcement["entity_id"], "status": "suspended"},
+            {"$set": {"status": "active", "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        candidate = await db.candidates.find_one({"id": enforcement["entity_id"]}, {"_id": 0})
+        if candidate:
+            await create_notification(
+                user_id=candidate["user_id"],
+                subject="Enforcement Lifted",
+                message="The enforcement action on your account has been lifted. Your access has been restored.",
+                notification_type="in_app"
+            )
+        
+    elif enforcement["entity_type"] == "institution":
+        await db.institutions.update_one(
+            {"id": enforcement["entity_id"]},
+            {"$set": {
+                "is_active": True,
+                "accreditation_status": "approved",
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        institution = await db.institutions.find_one({"id": enforcement["entity_id"]}, {"_id": 0})
+        if institution and institution.get("user_id"):
+            await create_notification(
+                user_id=institution["user_id"],
+                subject="Enforcement Lifted",
+                message="The enforcement action on your institution has been lifted. Your access has been restored.",
+                notification_type="in_app"
+            )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="enforcement",
+        entity_type="enforcement",
+        entity_id=enforcement_id,
+        old_value={"status": "active"},
+        new_value={"status": "lifted"},
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Lifted enforcement action"
+    )
+    
+    return {"message": "Enforcement lifted successfully"}
+
+
+# ============ APPEALS ============
+
+class AppealCreate(BaseModel):
+    enforcement_id: str
+    reason: str
+
+
+@api_router.get("/candidate/appeals")
+async def list_candidate_appeals(
+    current_user: Dict = Depends(get_current_user)
+):
+    """List appeals for current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    appeals = await db.appeals.find(
+        {"appellant_id": candidate["id"], "appellant_type": "candidate"},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    # Enrich with enforcement details
+    for appeal in appeals:
+        enforcement = await db.enforcements.find_one({"id": appeal["enforcement_id"]}, {"_id": 0})
+        if enforcement:
+            appeal["enforcement"] = enforcement
+    
+    return {"appeals": appeals}
+
+
+@api_router.post("/candidate/appeals")
+async def create_candidate_appeal(
+    data: AppealCreate,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Candidate submits an appeal against enforcement"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    # Verify enforcement exists and is against this candidate
+    enforcement = await db.enforcements.find_one(
+        {"id": data.enforcement_id, "entity_id": candidate["id"], "entity_type": "candidate"},
+        {"_id": 0}
+    )
+    if not enforcement:
+        raise HTTPException(status_code=404, detail="Enforcement not found or not applicable to you")
+    
+    if enforcement["status"] != "active":
+        raise HTTPException(status_code=400, detail="Can only appeal active enforcements")
+    
+    # Check for existing pending appeal
+    existing_appeal = await db.appeals.find_one({
+        "enforcement_id": data.enforcement_id,
+        "status": {"$in": ["submitted", "under_review"]}
+    })
+    if existing_appeal:
+        raise HTTPException(status_code=400, detail="You already have a pending appeal for this enforcement")
+    
+    # Create appeal
+    appeal_id = generate_uuid()
+    appeal = {
+        "id": appeal_id,
+        "enforcement_id": data.enforcement_id,
+        "appellant_id": candidate["id"],
+        "appellant_type": "candidate",
+        "reason": data.reason,
+        "supporting_docs": [],
+        "status": "submitted",
+        "reviewed_by": None,
+        "review_date": None,
+        "decision": None,
+        "decision_notes": None,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.appeals.insert_one(appeal)
+    
+    # Update enforcement status to appealed
+    await db.enforcements.update_one(
+        {"id": data.enforcement_id},
+        {"$set": {"status": "appealed", "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Notify staff
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="New Appeal Submitted",
+        message=f"A new appeal has been submitted for enforcement action. Please review."
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="appeals",
+        entity_type="appeal",
+        entity_id=appeal_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Candidate submitted appeal for enforcement {data.enforcement_id}"
+    )
+    
+    return {"id": appeal_id, "message": "Appeal submitted successfully"}
+
+
+@api_router.get("/staff/appeals")
+async def list_appeals(
+    status: Optional[str] = None,
+    appellant_type: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all appeals for staff review"""
+    query = {}
+    if status:
+        query["status"] = status
+    if appellant_type:
+        query["appellant_type"] = appellant_type
+    
+    total = await db.appeals.count_documents(query)
+    appeals = await db.appeals.find(query, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit).to_list(limit)
+    
+    # Enrich with appellant and enforcement details
+    for appeal in appeals:
+        enforcement = await db.enforcements.find_one({"id": appeal["enforcement_id"]}, {"_id": 0})
+        if enforcement:
+            appeal["enforcement"] = enforcement
+        
+        if appeal["appellant_type"] == "candidate":
+            candidate = await db.candidates.find_one({"id": appeal["appellant_id"]}, {"_id": 0})
+            if candidate:
+                user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+                if user:
+                    appeal["appellant_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+                    appeal["appellant_email"] = user.get("email")
+        elif appeal["appellant_type"] == "institution":
+            institution = await db.institutions.find_one({"id": appeal["appellant_id"]}, {"_id": 0})
+            if institution:
+                appeal["appellant_name"] = institution.get("name")
+                appeal["appellant_email"] = institution.get("contact_email")
+    
+    return {"appeals": appeals, "total": total}
+
+
+class AppealDecision(BaseModel):
+    decision: str  # approved, rejected
+    decision_notes: Optional[str] = None
+
+
+@api_router.put("/staff/appeals/{appeal_id}/decide")
+async def decide_appeal(
+    appeal_id: str,
+    data: AppealDecision,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Staff decides on an appeal"""
+    user_id = current_user.get("sub")
+    
+    if data.decision not in ["approved", "rejected"]:
+        raise HTTPException(status_code=400, detail="Decision must be 'approved' or 'rejected'")
+    
+    appeal = await db.appeals.find_one({"id": appeal_id}, {"_id": 0})
+    if not appeal:
+        raise HTTPException(status_code=404, detail="Appeal not found")
+    
+    if appeal["status"] not in ["submitted", "under_review"]:
+        raise HTTPException(status_code=400, detail="Appeal has already been decided")
+    
+    # Update appeal
+    await db.appeals.update_one(
+        {"id": appeal_id},
+        {"$set": {
+            "status": data.decision,
+            "reviewed_by": user_id,
+            "review_date": datetime.now(timezone.utc).isoformat(),
+            "decision": data.decision,
+            "decision_notes": data.decision_notes,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Get enforcement
+    enforcement = await db.enforcements.find_one({"id": appeal["enforcement_id"]}, {"_id": 0})
+    
+    if data.decision == "approved" and enforcement:
+        # Lift the enforcement
+        await db.enforcements.update_one(
+            {"id": appeal["enforcement_id"]},
+            {"$set": {
+                "status": "lifted",
+                "lifted_by": user_id,
+                "lifted_at": datetime.now(timezone.utc).isoformat(),
+                "lift_notes": f"Appeal approved: {data.decision_notes or 'No notes'}",
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        
+        # Reinstate entity
+        if enforcement["entity_type"] == "candidate":
+            await db.candidates.update_one(
+                {"id": enforcement["entity_id"]},
+                {"$set": {"is_suspended": False, "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+            
+            await db.certificates.update_many(
+                {"candidate_id": enforcement["entity_id"], "status": "suspended"},
+                {"$set": {"status": "active", "updated_at": datetime.now(timezone.utc).isoformat()}}
+            )
+            
+            candidate = await db.candidates.find_one({"id": enforcement["entity_id"]}, {"_id": 0})
+            if candidate:
+                await create_notification(
+                    user_id=candidate["user_id"],
+                    subject="Appeal Approved",
+                    message="Your appeal has been approved. The enforcement action has been lifted and your access is restored.",
+                    notification_type="in_app"
+                )
+                
+        elif enforcement["entity_type"] == "institution":
+            await db.institutions.update_one(
+                {"id": enforcement["entity_id"]},
+                {"$set": {
+                    "is_active": True,
+                    "accreditation_status": "approved",
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+            
+            institution = await db.institutions.find_one({"id": enforcement["entity_id"]}, {"_id": 0})
+            if institution and institution.get("user_id"):
+                await create_notification(
+                    user_id=institution["user_id"],
+                    subject="Appeal Approved",
+                    message="Your institution's appeal has been approved. The enforcement action has been lifted.",
+                    notification_type="in_app"
+                )
+    else:
+        # Rejected - enforcement stays active
+        await db.enforcements.update_one(
+            {"id": appeal["enforcement_id"]},
+            {"$set": {"status": "active", "updated_at": datetime.now(timezone.utc).isoformat()}}
+        )
+        
+        # Notify appellant
+        if appeal["appellant_type"] == "candidate":
+            candidate = await db.candidates.find_one({"id": appeal["appellant_id"]}, {"_id": 0})
+            if candidate:
+                await create_notification(
+                    user_id=candidate["user_id"],
+                    subject="Appeal Decision",
+                    message=f"Your appeal has been {data.decision}. {data.decision_notes or ''}",
+                    notification_type="in_app"
+                )
+        elif appeal["appellant_type"] == "institution":
+            institution = await db.institutions.find_one({"id": appeal["appellant_id"]}, {"_id": 0})
+            if institution and institution.get("user_id"):
+                await create_notification(
+                    user_id=institution["user_id"],
+                    subject="Appeal Decision",
+                    message=f"Your institution's appeal has been {data.decision}. {data.decision_notes or ''}",
+                    notification_type="in_app"
+                )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="UPDATE",
+        module="appeals",
+        entity_type="appeal",
+        entity_id=appeal_id,
+        old_value={"status": appeal["status"]},
+        new_value={"status": data.decision, "decision_notes": data.decision_notes},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Staff decided appeal: {data.decision}"
+    )
+    
+    return {"message": f"Appeal {data.decision} successfully"}
+
+
+# ============ CANDIDATE ENFORCEMENTS ============
+
+@api_router.get("/candidate/enforcements")
+async def list_candidate_enforcements(
+    current_user: Dict = Depends(get_current_user)
+):
+    """List enforcements against current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    enforcements = await db.enforcements.find(
+        {"entity_id": candidate["id"], "entity_type": "candidate"},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    return {"enforcements": enforcements}
+
+
 # ============ SEED DATA ============
 
 @api_router.post("/seed")
