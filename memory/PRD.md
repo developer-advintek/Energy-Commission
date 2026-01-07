@@ -257,6 +257,24 @@ Build a comprehensive examination and competency certification management system
 - Performance optimization for large datasets
 - Add pagination for list views
 
+### 2026-01-07 - Staff Certificate Control & Candidate Portal Fixes (Session 18)
+- [x] **Fix #1: Issue Certificate (Staff Only)**
+  - Added "Issue Certificate" button in Staff Interview Results
+  - Only enabled when: Written=PASS AND Interview=PASS AND Published
+  - POST `/staff/interview-results/{id}/issue-certificate` creates certificate
+  - Updates candidate status to "Competent", logs audit
+  - Shows "Certified" badge after issuance
+- [x] **Fix #2: Candidate Results - No Certificate Text**
+  - Removed all certificate-related text from Results page
+  - Only shows: Exam result (Pass/Fail), Grade
+- [x] **Fix #3: Certificate Access Control**
+  - Certificate download ONLY in Certificates section
+  - Visible ONLY after Staff issues certificate
+- [x] **Fix #4: Reschedule Rule**
+  - Removed reschedule button for PASSED exams
+  - Only available for: Missed/Failed/Approved reschedule cases
+- [x] **Testing**: 13/14 backend tests passed (1 skipped), all UI verified
+
 ### 2026-01-07 - Complete Interview-to-Certificate Workflow (Session 17)
 - [x] **Req #1: Interviewer Evaluation**
   - POST `/interviewer/bookings/{id}/evaluate` - Submit scores + remarks per criteria
