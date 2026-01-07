@@ -257,6 +257,26 @@ Build a comprehensive examination and competency certification management system
 - Performance optimization for large datasets
 - Add pagination for list views
 
+### 2026-01-07 - Complete Interview-to-Certificate Workflow (Session 17)
+- [x] **Req #1: Interviewer Evaluation**
+  - POST `/interviewer/bookings/{id}/evaluate` - Submit scores + remarks per criteria
+  - Saved against: Candidate + Interview Session + Exam Type
+- [x] **Req #2: Staff Interview Results Page** (`/staff/interview-results`)
+  - Shows: Candidate Name, Application ID, Exam Type, All Panel Scores, Avg Score
+  - Staff sets FINAL result: POST `/staff/interview-bookings/{id}/set-final-result` (PASS/FAIL)
+  - Publish result: PUT `/staff/interview-results/{id}/publish`
+- [x] **Req #3: Certificate Rule**
+  - Certificate ONLY if: Written Exam = PASS AND Interview = PASS (staff confirmed)
+  - On publish PASS: Updates candidate `competency_status='competent'`
+  - Logs issuance in audit
+- [x] **Req #4: Candidate Portal**
+  - Before interview result: Shows interview status only, NO certificate option
+  - After interview PASS: Shows "Download Certificate" button
+- [x] **Req #5: Data Consistency**
+  - Same backend tables: `interview_evaluations`, `interview_results`, `certificates`
+  - Updates reflect instantly across all portals
+- [x] **Testing**: 13/13 backend tests passed, all UI verified
+
 ### 2026-01-07 - Critical Fixes: Interview Eligibility & Reschedule Flow (Session 16)
 - [x] **FIX #1: Interview Eligibility from Results Section ONLY**
   - Changed `/staff/interview-sessions/{id}/eligible-candidates` to fetch from `exam_results` (status=pass, is_published=true)
