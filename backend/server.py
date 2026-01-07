@@ -5182,24 +5182,91 @@ async def staff_assign_candidate_to_interview(
     # Update interview application status
     await db.interview_applications.update_one(
         {"id": data.interview_app_id},
-        {"$set": {"status": "booked", "booking_id": booking_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
+        {"$set": {"status": "assigned", "booking_id": booking_id, "updated_at": datetime.now(timezone.utc).isoformat()}}
     )
     
-    # Notify candidate
-    notification = {
-        "id": generate_uuid(),
-        "user_id": user_id,
-        "type": "interview_booked",
-        "subject": "Interview Booked",
-        "message": f"Your interview has been booked for {session['session_date']} at {session['start_time']}. Venue: {session['venue']}",
-        "reference_type": "interview_booking",
-        "reference_id": booking_id,
-        "is_read": False,
-        "created_at": datetime.now(timezone.utc).isoformat()
-    }
-    await db.notifications.insert_one(notification)
+    # Notify candidate of their assignment
+    user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "id": 1})
+    if user:
+        exam_type = await db.exam_types.find_one({"id": session.get("exam_type_id")}, {"_id": 0, "name": 1})
+        notification = {
+            "id": generate_uuid(),
+            "user_id": user["id"],
+            "type": "interview_assigned",
+            "subject": "Interview Assigned",
+            "message": f"You have been assigned to an interview for {exam_type.get('name', 'the exam')} on {session['session_date']} at {session['start_time']}. Venue: {session['venue']}. Please arrive 15 minutes early.",
+            "reference_type": "interview_booking",
+            "reference_id": booking_id,
+            "is_read": False,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.notifications.insert_one(notification)
     
-    return {"id": booking_id, "message": "Interview booked successfully"}
+    # Log audit
+    await log_audit(
+        user_id=current_user.get("sub"),
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="interview",
+        entity_type="interview_assignment",
+        entity_id=booking_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Staff assigned candidate to interview session"
+    )
+    
+    return {"id": booking_id, "message": "Candidate assigned to interview successfully"}
+
+
+@api_router.get("/staff/interview-sessions/{session_id}/eligible-candidates")
+async def get_eligible_candidates_for_session(
+    session_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get list of candidates eligible to be assigned to this interview session"""
+    session = await db.interview_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    
+    exam_type_id = session.get("exam_type_id")
+    
+    # Get all interview applications that are pending/eligible
+    interview_apps = await db.interview_applications.find({
+        "exam_type_id": exam_type_id,
+        "status": {"$in": ["draft", "pending"]}  # Not yet assigned
+    }, {"_id": 0}).to_list(200)
+    
+    eligible_candidates = []
+    for app in interview_apps:
+        # Check if candidate already has a booking for this interview application
+        existing_booking = await db.interview_bookings.find_one({
+            "interview_app_id": app["id"],
+            "status": {"$nin": ["cancelled"]}
+        })
+        if existing_booking:
+            continue  # Already assigned somewhere
+        
+        candidate = await db.candidates.find_one({"id": app["candidate_id"]}, {"_id": 0})
+        if not candidate:
+            continue
+            
+        user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+        if not user:
+            continue
+        
+        # Get written exam result
+        result = await db.exam_results.find_one({"id": app.get("written_result_id")}, {"_id": 0, "percentage": 1})
+        
+        eligible_candidates.append({
+            "candidate_id": app["candidate_id"],
+            "interview_app_id": app["id"],
+            "name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+            "email": user.get("email"),
+            "written_score": result.get("percentage") if result else None,
+            "eligible_until": app.get("eligible_until")
+        })
+    
+    return {"eligible_candidates": eligible_candidates}
 
 
 @api_router.get("/candidate/interview-bookings")
