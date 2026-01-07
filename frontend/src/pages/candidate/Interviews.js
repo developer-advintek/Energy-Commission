@@ -200,7 +200,7 @@ const CandidateInterviews = () => {
                 <p className="text-neutral-500">No interview sessions assigned yet</p>
                 {pendingAssignment > 0 && (
                   <p className="text-sm text-neutral-400 mt-2">
-                    You have {pendingAssignment} exam(s) where you're eligible for interview. 
+                    You have {pendingAssignment} exam(s) where you are eligible for interview. 
                     Staff will assign your interview session soon.
                   </p>
                 )}
