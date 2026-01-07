@@ -4884,38 +4884,49 @@ async def check_certificate_eligibility(
         
         exam_type = await db.exam_types.find_one({"id": result["exam_type_id"]}, {"_id": 0, "name": 1})
         
-        # Check for passed interview result (published)
-        interview_result = await db.interview_results.find_one({
-            "candidate_id": candidate["id"],
-            "final_outcome": "pass",
-            "is_published": True
-        }, {"_id": 0})
+        # Requirement #3: Check for STAFF-CONFIRMED interview pass (published)
+        # Use the certificate_eligible flag set when interview is published
+        interview_passed = result.get("interview_passed") or result.get("certificate_eligible")
         
-        # Also check interview applications
-        interview_app = await db.interview_applications.find_one({
-            "candidate_id": candidate["id"],
-            "exam_type_id": result["exam_type_id"],
-            "status": "passed"
-        }, {"_id": 0})
+        # Also check interview_results directly
+        if not interview_passed:
+            interview_result = await db.interview_results.find_one({
+                "candidate_id": candidate["id"],
+                "final_outcome": "pass",
+                "is_published": True
+            }, {"_id": 0})
+            interview_passed = bool(interview_result)
         
-        if interview_result or interview_app:
-            # Eligible for certificate
+        if interview_passed:
+            # Eligible for certificate - Both written AND interview passed
             eligible_for_certificate.append({
                 "result_id": result["id"],
                 "exam_type_id": result["exam_type_id"],
                 "exam_type_name": exam_type.get("name") if exam_type else "N/A",
                 "written_score": result.get("percentage"),
-                "interview_passed": True
+                "interview_passed": True,
+                "status": "competent"
             })
         else:
-            # Written exam passed but interview pending
+            # Written exam passed but interview pending - Requirement #4
+            # Check interview status
+            interview_booking = await db.interview_bookings.find_one({
+                "candidate_id": candidate["id"],
+                "status": {"$in": ["confirmed", "evaluated"]}
+            }, {"_id": 0})
+            
+            interview_status = "not_assigned"
+            if interview_booking:
+                interview_status = "assigned" if interview_booking["status"] == "confirmed" else "evaluated"
+            
             pending_interview.append({
                 "result_id": result["id"],
                 "exam_type_id": result["exam_type_id"],
                 "exam_type_name": exam_type.get("name") if exam_type else "N/A",
                 "written_score": result.get("percentage"),
                 "interview_passed": False,
-                "reason": "Interview not yet completed or passed"
+                "interview_status": interview_status,
+                "reason": "Awaiting interview result" if interview_status != "not_assigned" else "Interview not yet assigned"
             })
     
     return {
