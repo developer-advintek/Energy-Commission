@@ -257,6 +257,29 @@ Build a comprehensive examination and competency certification management system
 - Performance optimization for large datasets
 - Add pagination for list views
 
+### 2026-01-07 - P0 Fixes: Strict Interview Control & Certificate Logic (Session 13)
+- [x] **P0 FIX 1: Strict Interview Control - Candidates CANNOT self-book interviews**
+  - Removed POST `/api/candidate/interview-bookings` endpoint (now returns 404)
+  - Added POST `/api/staff/interview-sessions/{id}/assign-candidate` - Staff-only assignment
+  - Added GET `/api/staff/interview-sessions/{id}/eligible-candidates` - List eligible candidates
+  - Interview assignment creates notification to candidate
+  - Updated interview application status to `assigned` when staff assigns
+- [x] **P0 FIX 2: Candidate Bookings Page shows ONLY Written Exam Bookings**
+  - GET `/api/candidate/bookings` returns only `exam_bookings`, not `interview_bookings`
+  - All bookings have `type='exam'` and `type_label='Written Exam'`
+  - Interview data moved exclusively to `/api/candidate/interview-bookings` (GET only)
+- [x] **P0 FIX 3: Certificate Visibility requires BOTH Written AND Interview Pass**
+  - Added GET `/api/candidate/certificate-eligibility` endpoint
+  - Returns `eligible_for_certificate` (passed both) vs `pending_interview` (only passed written)
+  - POST `/api/staff/results/{id}/certificate` strictly checks for published interview pass
+  - Returns 400 error if interview not completed/passed
+- [x] **Frontend Updates**
+  - `Bookings.js`: Shows only written exam bookings, links to "My Interviews" page
+  - `Interviews.js`: Shows "Awaiting Assignment" status, no self-booking UI
+  - `Certificates.js`: Shows "Pending Interview" and "Ready to Issue" stats
+  - `InterviewSessionDetail.js`: Added "Assign Candidate" button with candidate selector dialog
+- [x] **Testing**: 18/18 backend tests passed, all frontend UI features verified
+
 ### 2026-01-06 - Booking Visibility & Reschedule Workflow (Session 11)
 - [x] **My Bookings - Merged View**
   - `/candidate/bookings` now returns BOTH exam_bookings AND interview_bookings
