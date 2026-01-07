@@ -5300,30 +5300,51 @@ async def get_eligible_candidates_for_session(
     session_id: str,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """Get list of candidates eligible to be assigned to this interview session"""
+    """
+    FIX #1: Get candidates eligible for interview ONLY from RESULTS section.
+    Criteria:
+    - Written Exam Result = PASS (status='pass', is_published=True)
+    - Interview Status = NOT ASSIGNED (no interview booking exists for this result)
+    - Match Exam Type with the interview session
+    """
     session = await db.interview_sessions.find_one({"id": session_id}, {"_id": 0})
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     
     exam_type_id = session.get("exam_type_id")
     
-    # Get all interview applications that are pending/eligible
-    interview_apps = await db.interview_applications.find({
+    # FIX #1: Fetch ONLY from exam_results where status=pass AND is_published=True
+    # This is the SINGLE SOURCE OF TRUTH for interview eligibility
+    passed_results = await db.exam_results.find({
         "exam_type_id": exam_type_id,
-        "status": {"$in": ["draft", "pending"]}  # Not yet assigned
-    }, {"_id": 0}).to_list(200)
+        "status": "pass",
+        "is_published": True
+    }, {"_id": 0}).to_list(500)
     
     eligible_candidates = []
-    for app in interview_apps:
-        # Check if candidate already has a booking for this interview application
-        existing_booking = await db.interview_bookings.find_one({
-            "interview_app_id": app["id"],
+    for result in passed_results:
+        candidate_id = result.get("candidate_id")
+        if not candidate_id:
+            continue
+        
+        # FIX #1: Check if candidate already has ANY interview booking (assigned or not)
+        # for this exam type - NOT from interview_applications
+        existing_interview = await db.interview_bookings.find_one({
+            "candidate_id": candidate_id,
             "status": {"$nin": ["cancelled"]}
         })
-        if existing_booking:
-            continue  # Already assigned somewhere
         
-        candidate = await db.candidates.find_one({"id": app["candidate_id"]}, {"_id": 0})
+        # Also check if there's an interview booking linked to this specific result
+        existing_for_result = await db.interview_bookings.find_one({
+            "result_id": result["id"],
+            "status": {"$nin": ["cancelled"]}
+        })
+        
+        if existing_interview or existing_for_result:
+            continue  # Already assigned to an interview - skip
+        
+        # Get candidate and user info
+        candidate = await db.candidates.find_one({"id": candidate_id}, {"_id": 0})
         if not candidate:
             continue
             
@@ -5331,16 +5352,19 @@ async def get_eligible_candidates_for_session(
         if not user:
             continue
         
-        # Get written exam result
-        result = await db.exam_results.find_one({"id": app.get("written_result_id")}, {"_id": 0, "percentage": 1})
+        # Get application number for reference
+        application = await db.written_exam_applications.find_one({"id": result.get("application_id")}, {"_id": 0, "application_number": 1})
         
         eligible_candidates.append({
-            "candidate_id": app["candidate_id"],
-            "interview_app_id": app["id"],
+            "candidate_id": candidate_id,
+            "result_id": result["id"],  # Use result_id instead of interview_app_id
+            "application_id": result.get("application_id"),
+            "application_number": application.get("application_number") if application else "N/A",
             "name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
             "email": user.get("email"),
-            "written_score": result.get("percentage") if result else None,
-            "eligible_until": app.get("eligible_until")
+            "written_score": result.get("percentage"),
+            "exam_date": result.get("graded_at"),
+            "source": "results"  # Indicate source is Results section
         })
     
     return {"eligible_candidates": eligible_candidates}
