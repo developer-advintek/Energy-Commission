@@ -599,3 +599,5 @@ Build a comprehensive examination and competency certification management system
 | Phase 9 | Institution Accreditation - Staff management UI for institution accreditation | ✅ Complete |
 | Phase 10 | Enforcement & Appeals - Suspend/Revoke certificates, Appeal workflow | ✅ Complete |
 | P0 Fix | Certificate PDF Download - Fixed KeyError for certificates without application_id | ✅ Complete |
+| P05 | Institution Self-Registration - Public registration page, auto-generate institution_id | ✅ Complete |
+| P04 | Student Batch Upload - CSV/Excel upload with candidate_id auto-generation | ✅ Complete |
