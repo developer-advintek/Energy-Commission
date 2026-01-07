@@ -145,6 +145,7 @@ const CandidateInterviews = () => {
         </div>
 
         {/* P0 FIX: Info about interview assignment process (no self-booking) */}
+        {/* FIX #1: Only show if there are pending assignments AND no completed interview */}
         {pendingAssignment > 0 && (
           <Card className="border-yellow-200 bg-yellow-50">
             <CardHeader className="pb-2">
@@ -161,9 +162,9 @@ const CandidateInterviews = () => {
               <div className="space-y-2">
                 {eligibleInterviews.map((eligible) => (
                   <div 
-                    key={eligible.interview_app_id}
+                    key={eligible.result_id || eligible.interview_app_id}
                     className="flex items-center justify-between p-3 bg-white rounded-lg border border-yellow-200"
-                    data-testid={`eligible-interview-${eligible.interview_app_id}`}
+                    data-testid={`eligible-interview-${eligible.result_id || eligible.interview_app_id}`}
                   >
                     <div>
                       <p className="font-medium">{eligible.exam_type_name}</p>
