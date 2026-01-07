@@ -24,6 +24,7 @@ const InterviewResults = () => {
   const [statusFilter, setStatusFilter] = useState('all');
   const [publishingId, setPublishingId] = useState(null);
   const [finalizingId, setFinalizingId] = useState(null);
+  const [issuingCertId, setIssuingCertId] = useState(null);
   
   // Detail modal
   const [detailModal, setDetailModal] = useState(false);
