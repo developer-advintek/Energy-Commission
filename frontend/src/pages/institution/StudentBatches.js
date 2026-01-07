@@ -1,0 +1,536 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { DashboardLayout } from '../../components/DashboardLayout';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
+import { Button } from '../../components/ui/button';
+import { Badge } from '../../components/ui/badge';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../components/ui/dialog';
+import { Alert, AlertDescription } from '../../components/ui/alert';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { 
+  Upload, FileSpreadsheet, Users, CheckCircle, Clock, XCircle,
+  Loader2, Download, Eye, AlertTriangle, Plus, Trash2
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { format, parseISO } from 'date-fns';
+
+const StudentBatches = () => {
+  const { api } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [batches, setBatches] = useState([]);
+  const [examTypes, setExamTypes] = useState([]);
+  const [stats, setStats] = useState({});
+  
+  // Upload modal
+  const [uploadModal, setUploadModal] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [selectedExamType, setSelectedExamType] = useState('');
+  const [batchName, setBatchName] = useState('');
+  const [csvFile, setCsvFile] = useState(null);
+  const [manualStudents, setManualStudents] = useState([
+    { name: '', ic: '', email: '' }
+  ]);
+  const [uploadMode, setUploadMode] = useState('csv');
+  
+  // View batch modal
+  const [viewModal, setViewModal] = useState(false);
+  const [selectedBatch, setSelectedBatch] = useState(null);
+  const [batchStudents, setBatchStudents] = useState([]);
+  const [loadingStudents, setLoadingStudents] = useState(false);
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [batchesRes, typesRes, statsRes] = await Promise.all([
+        api.get('/institution/batches'),
+        api.get('/exam-types'),
+        api.get('/institution/dashboard')
+      ]);
+      setBatches(batchesRes.data.batches || []);
+      setExamTypes(typesRes.data.exam_types || []);
+      setStats(statsRes.data.stats || {});
+    } catch (error) {
+      console.error('Failed to fetch data:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return 'N/A';
+    try {
+      return format(parseISO(dateStr), 'dd MMM yyyy');
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const config = {
+      submitted: { class: 'bg-yellow-100 text-yellow-700', label: 'Pending Review', icon: Clock },
+      under_review: { class: 'bg-blue-100 text-blue-700', label: 'Under Review', icon: Clock },
+      approved: { class: 'bg-green-100 text-green-700', label: 'Approved', icon: CheckCircle },
+      rejected: { class: 'bg-red-100 text-red-700', label: 'Rejected', icon: XCircle },
+      payment_pending: { class: 'bg-orange-100 text-orange-700', label: 'Payment Pending', icon: AlertTriangle }
+    };
+    const c = config[status] || { class: 'bg-neutral-100 text-neutral-600', label: status, icon: Clock };
+    const Icon = c.icon;
+    return (
+      <Badge className={c.class}>
+        <Icon className="h-3 w-3 mr-1" />
+        {c.label}
+      </Badge>
+    );
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (!file.name.endsWith('.csv') && !file.name.endsWith('.xlsx') && !file.name.endsWith('.xls')) {
+        toast.error('Please upload a CSV or Excel file');
+        return;
+      }
+      setCsvFile(file);
+    }
+  };
+
+  const addManualStudent = () => {
+    setManualStudents([...manualStudents, { name: '', ic: '', email: '' }]);
+  };
+
+  const removeManualStudent = (index) => {
+    if (manualStudents.length > 1) {
+      setManualStudents(manualStudents.filter((_, i) => i !== index));
+    }
+  };
+
+  const updateManualStudent = (index, field, value) => {
+    const updated = [...manualStudents];
+    updated[index][field] = value;
+    setManualStudents(updated);
+  };
+
+  const handleUpload = async () => {
+    if (!selectedExamType) {
+      toast.error('Please select an exam type');
+      return;
+    }
+    if (!batchName.trim()) {
+      toast.error('Please enter a batch name');
+      return;
+    }
+    
+    setUploading(true);
+    try {
+      if (uploadMode === 'csv') {
+        if (!csvFile) {
+          toast.error('Please select a file to upload');
+          setUploading(false);
+          return;
+        }
+        
+        const formData = new FormData();
+        formData.append('file', csvFile);
+        formData.append('exam_type_id', selectedExamType);
+        formData.append('batch_name', batchName);
+        
+        await api.post('/institution/batches/upload', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        });
+      } else {
+        // Manual entry
+        const validStudents = manualStudents.filter(s => s.name && s.ic && s.email);
+        if (validStudents.length === 0) {
+          toast.error('Please add at least one student');
+          setUploading(false);
+          return;
+        }
+        
+        await api.post('/institution/batches', {
+          exam_type_id: selectedExamType,
+          batch_name: batchName,
+          students: validStudents
+        });
+      }
+      
+      toast.success('Batch uploaded successfully');
+      setUploadModal(false);
+      resetUploadForm();
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to upload batch');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const resetUploadForm = () => {
+    setSelectedExamType('');
+    setBatchName('');
+    setCsvFile(null);
+    setManualStudents([{ name: '', ic: '', email: '' }]);
+    setUploadMode('csv');
+  };
+
+  const viewBatchDetails = async (batch) => {
+    setSelectedBatch(batch);
+    setViewModal(true);
+    setLoadingStudents(true);
+    
+    try {
+      const response = await api.get(`/institution/batches/${batch.id}/students`);
+      setBatchStudents(response.data.students || []);
+    } catch (error) {
+      toast.error('Failed to load students');
+    } finally {
+      setLoadingStudents(false);
+    }
+  };
+
+  const downloadTemplate = () => {
+    const csvContent = 'name,ic,email\nJohn Doe,A12345678,john@email.com\nJane Smith,B87654321,jane@email.com';
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'student_batch_template.csv';
+    a.click();
+    window.URL.revokeObjectURL(url);
+  };
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-primary-900" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6" data-testid="student-batches">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="heading-section">Student Batches</h1>
+            <p className="text-neutral-600 mt-1">Upload and manage student batches for certification</p>
+          </div>
+          <Button onClick={() => setUploadModal(true)} data-testid="upload-batch-btn">
+            <Upload className="h-4 w-4 mr-2" />
+            Upload New Batch
+          </Button>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card className="stat-card">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
+                  <FileSpreadsheet className="h-5 w-5 text-primary-900" />
+                </div>
+                <div>
+                  <p className="text-2xl font-heading font-bold">{stats.student_batches || batches.length}</p>
+                  <p className="text-sm text-neutral-500">Total Batches</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="stat-card">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <Users className="h-5 w-5 text-blue-700" />
+                </div>
+                <div>
+                  <p className="text-2xl font-heading font-bold">{stats.total_students || 0}</p>
+                  <p className="text-sm text-neutral-500">Total Students</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="stat-card border-yellow-200">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center">
+                  <Clock className="h-5 w-5 text-yellow-700" />
+                </div>
+                <div>
+                  <p className="text-2xl font-heading font-bold text-yellow-700">{stats.pending_batches || 0}</p>
+                  <p className="text-sm text-neutral-500">Pending Review</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="stat-card border-green-200">
+            <CardContent className="p-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                  <CheckCircle className="h-5 w-5 text-green-700" />
+                </div>
+                <div>
+                  <p className="text-2xl font-heading font-bold text-green-700">{stats.approved_batches || 0}</p>
+                  <p className="text-sm text-neutral-500">Approved</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Batches Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle>All Batches</CardTitle>
+            <CardDescription>Student batches uploaded by your institution</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {batches.length === 0 ? (
+              <div className="text-center py-12">
+                <FileSpreadsheet className="h-16 w-16 text-neutral-300 mx-auto mb-4" />
+                <h3 className="font-heading font-semibold text-lg mb-2">No Batches Yet</h3>
+                <p className="text-neutral-500 mb-4">Upload your first student batch to get started</p>
+                <Button onClick={() => setUploadModal(true)}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  Upload Batch
+                </Button>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Batch Name</TableHead>
+                    <TableHead>Exam Type</TableHead>
+                    <TableHead>Students</TableHead>
+                    <TableHead>Uploaded</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {batches.map((batch) => (
+                    <TableRow key={batch.id} data-testid={`batch-row-${batch.id}`}>
+                      <TableCell className="font-medium">{batch.batch_name}</TableCell>
+                      <TableCell>{batch.exam_type_name || 'N/A'}</TableCell>
+                      <TableCell>{batch.student_count || 0}</TableCell>
+                      <TableCell>{formatDate(batch.created_at)}</TableCell>
+                      <TableCell>{getStatusBadge(batch.status)}</TableCell>
+                      <TableCell className="text-right">
+                        <Button 
+                          size="sm" 
+                          variant="ghost" 
+                          onClick={() => viewBatchDetails(batch)}
+                          data-testid={`view-batch-${batch.id}`}
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Upload Modal */}
+      <Dialog open={uploadModal} onOpenChange={setUploadModal}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Upload Student Batch</DialogTitle>
+            <DialogDescription>
+              Add students for certification examination
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Batch Name *</Label>
+                <Input
+                  placeholder="e.g., Batch 2025-01"
+                  value={batchName}
+                  onChange={(e) => setBatchName(e.target.value)}
+                  data-testid="batch-name-input"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Exam Type *</Label>
+                <Select value={selectedExamType} onValueChange={setSelectedExamType}>
+                  <SelectTrigger data-testid="exam-type-select">
+                    <SelectValue placeholder="Select exam type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {examTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>
+                        {type.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <Tabs value={uploadMode} onValueChange={setUploadMode}>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="csv">Upload CSV/Excel</TabsTrigger>
+                <TabsTrigger value="manual">Manual Entry</TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="csv" className="space-y-4 mt-4">
+                <Alert className="bg-blue-50 border-blue-200">
+                  <FileSpreadsheet className="h-4 w-4 text-blue-600" />
+                  <AlertDescription className="text-blue-700">
+                    Required columns: <strong>name</strong>, <strong>ic</strong> (IC/Passport), <strong>email</strong>
+                  </AlertDescription>
+                </Alert>
+                
+                <div className="flex items-center gap-4">
+                  <Button variant="outline" size="sm" onClick={downloadTemplate}>
+                    <Download className="h-4 w-4 mr-2" />
+                    Download Template
+                  </Button>
+                </div>
+                
+                <div className="border-2 border-dashed border-neutral-200 rounded-lg p-6 text-center">
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    onChange={handleFileChange}
+                    className="hidden"
+                    id="csv-upload"
+                  />
+                  <label htmlFor="csv-upload" className="cursor-pointer">
+                    <Upload className="h-8 w-8 text-neutral-400 mx-auto mb-2" />
+                    <p className="text-neutral-600">
+                      {csvFile ? csvFile.name : 'Click to upload or drag and drop'}
+                    </p>
+                    <p className="text-sm text-neutral-400 mt-1">CSV or Excel files only</p>
+                  </label>
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="manual" className="space-y-4 mt-4">
+                <div className="space-y-3">
+                  {manualStudents.map((student, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <Input
+                        placeholder="Student Name"
+                        value={student.name}
+                        onChange={(e) => updateManualStudent(index, 'name', e.target.value)}
+                        className="flex-1"
+                      />
+                      <Input
+                        placeholder="IC/Passport"
+                        value={student.ic}
+                        onChange={(e) => updateManualStudent(index, 'ic', e.target.value)}
+                        className="w-36"
+                      />
+                      <Input
+                        placeholder="Email"
+                        value={student.email}
+                        onChange={(e) => updateManualStudent(index, 'email', e.target.value)}
+                        className="flex-1"
+                      />
+                      {manualStudents.length > 1 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => removeManualStudent(index)}
+                          className="text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <Button variant="outline" size="sm" onClick={addManualStudent}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Student
+                </Button>
+              </TabsContent>
+            </Tabs>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setUploadModal(false); resetUploadForm(); }}>
+              Cancel
+            </Button>
+            <Button onClick={handleUpload} disabled={uploading} data-testid="submit-batch-btn">
+              {uploading ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4 mr-2" />
+              )}
+              Upload Batch
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Batch Modal */}
+      <Dialog open={viewModal} onOpenChange={setViewModal}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Batch Details: {selectedBatch?.batch_name}</DialogTitle>
+            <DialogDescription>
+              {selectedBatch && getStatusBadge(selectedBatch.status)}
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="py-4">
+            {loadingStudents ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-primary-900" />
+              </div>
+            ) : batchStudents.length === 0 ? (
+              <div className="text-center py-8">
+                <Users className="h-12 w-12 text-neutral-300 mx-auto mb-2" />
+                <p className="text-neutral-500">No students in this batch</p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Candidate ID</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>IC/Passport</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {batchStudents.map((student) => (
+                    <TableRow key={student.id}>
+                      <TableCell className="font-mono text-sm">{student.candidate_id || 'Pending'}</TableCell>
+                      <TableCell className="font-medium">{student.name}</TableCell>
+                      <TableCell>{student.ic}</TableCell>
+                      <TableCell>{student.email}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="capitalize">{student.status || 'pending'}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </DashboardLayout>
+  );
+};
+
+export default StudentBatches;
