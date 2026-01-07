@@ -4071,7 +4071,13 @@ async def review_reschedule_request(
     request: Request,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """Review and approve/reject reschedule request"""
+    """
+    FIX #3: Review and approve/reject reschedule request.
+    After approval:
+    - Update status to 'approved'
+    - Mark original booking as 'rescheduled'
+    - Notify candidate to SELECT and BOOK a new session (not auto-assigned)
+    """
     reschedule_req = await db.reschedule_requests.find_one({"id": request_id}, {"_id": 0})
     if not reschedule_req:
         raise HTTPException(status_code=404, detail="Request not found")
@@ -4079,7 +4085,7 @@ async def review_reschedule_request(
     if reschedule_req.get("status") != "pending":
         raise HTTPException(status_code=400, detail="Request has already been processed")
     
-    # Update request
+    # Update request status
     await db.reschedule_requests.update_one(
         {"id": request_id},
         {
@@ -4093,24 +4099,65 @@ async def review_reschedule_request(
         }
     )
     
-    # If approved, mark original booking as rescheduled and notify candidate
+    # FIX #3: If approved, mark original booking and allow candidate to rebook
     if data.status == "approved":
-        # Update booking status
         collection = "exam_bookings" if reschedule_req["booking_type"] == "exam" else "interview_bookings"
+        
+        # Get original booking to find the application
+        original_booking = await db[collection].find_one({"id": reschedule_req["booking_id"]}, {"_id": 0})
+        application_id = original_booking.get("application_id") if original_booking else None
+        
+        # Update booking status to 'rescheduled'
         await db[collection].update_one(
             {"id": reschedule_req["booking_id"]},
-            {"$set": {"status": "rescheduled", "updated_at": datetime.now(timezone.utc).isoformat()}}
+            {"$set": {
+                "status": "rescheduled", 
+                "rescheduled_at": datetime.now(timezone.utc).isoformat(),
+                "reschedule_request_id": request_id,
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }}
         )
         
-        # Notify candidate
+        # FIX #3: Update application to allow rebooking
+        if application_id and reschedule_req["booking_type"] == "exam":
+            await db.written_exam_applications.update_one(
+                {"id": application_id},
+                {"$set": {
+                    "status": "approved",  # Reset to approved so candidate can rebook
+                    "can_rebook": True,
+                    "rescheduled_from_booking": reschedule_req["booking_id"],
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+        
+        # FIX #3: Notify candidate to SELECT and BOOK a new slot (not auto-assigned)
         candidate = await db.candidates.find_one({"id": reschedule_req["candidate_id"]}, {"_id": 0})
         if candidate:
             notification = {
                 "id": generate_uuid(),
                 "user_id": candidate["user_id"],
                 "type": "reschedule_approved",
-                "subject": "Reschedule Request Approved",
-                "message": f"Your reschedule request has been approved. Please select a new session for your {reschedule_req['booking_type']}.",
+                "subject": "Reschedule Request Approved - Book New Session",
+                "message": f"Your reschedule request has been approved. Please go to your application and select a new {reschedule_req['booking_type']} session from the available slots. Your original booking has been cancelled.",
+                "reference_type": "reschedule_request",
+                "reference_id": request_id,
+                "action_required": True,
+                "action_url": f"/candidate/applications/{application_id}" if application_id else "/candidate/applications",
+                "is_read": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.notifications.insert_one(notification)
+    
+    elif data.status == "rejected":
+        # Notify candidate of rejection
+        candidate = await db.candidates.find_one({"id": reschedule_req["candidate_id"]}, {"_id": 0})
+        if candidate:
+            notification = {
+                "id": generate_uuid(),
+                "user_id": candidate["user_id"],
+                "type": "reschedule_rejected",
+                "subject": "Reschedule Request Rejected",
+                "message": f"Your reschedule request was not approved. Please attend your originally scheduled {reschedule_req['booking_type']}. Reason: {data.review_notes or 'No additional notes provided.'}",
                 "reference_type": "reschedule_request",
                 "reference_id": request_id,
                 "is_read": False,
