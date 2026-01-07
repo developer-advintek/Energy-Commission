@@ -44,9 +44,10 @@ const navItems = {
     { label: 'Question Bank', icon: BookOpen, path: '/staff/question-bank' },
     { label: 'Batches', icon: Users, path: '/staff/batches' },
     { label: 'Exam Sessions', icon: Calendar, path: '/staff/exam-sessions' },
+    { label: 'Exam Results', icon: Award, path: '/staff/results' },
     { label: 'Interviews', icon: Users, path: '/staff/interview-sessions' },
+    { label: 'Interview Results', icon: CheckCheck, path: '/staff/interview-results' },
     { label: 'Reschedule', icon: RefreshCw, path: '/staff/reschedule-requests' },
-    { label: 'Results', icon: Award, path: '/staff/results' },
     { label: 'Institutions', icon: Building2, path: '/staff/institutions' },
   ],
   candidate: [
