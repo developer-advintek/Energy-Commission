@@ -279,6 +279,11 @@ function App() {
                 <StudentBatches />
               </ProtectedRoute>
             } />
+            <Route path="/institution/accreditation" element={
+              <ProtectedRoute allowedRoles={['institution_admin']}>
+                <InstitutionAccreditation />
+              </ProtectedRoute>
+            } />
 
             {/* Interviewer Routes */}
             <Route path="/interviewer" element={
