@@ -467,9 +467,9 @@ const BookingsPage = () => {
                                 Reviewed: {formatDate(request.reviewed_at)}
                               </p>
                             )}
-                            {request.reviewer_notes && (
+                            {request.review_notes && (
                               <p className="text-sm text-neutral-600 mt-2">
-                                <strong>Staff Notes:</strong> {request.reviewer_notes}
+                                <strong>Staff Notes:</strong> {request.review_notes}
                               </p>
                             )}
                           </div>
