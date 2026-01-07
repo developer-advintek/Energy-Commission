@@ -49,6 +49,7 @@ const navItems = {
     { label: 'Interview Results', icon: CheckCheck, path: '/staff/interview-results' },
     { label: 'Reschedule', icon: RefreshCw, path: '/staff/reschedule-requests' },
     { label: 'Institutions', icon: Building2, path: '/staff/institutions' },
+    { label: 'Enforcement', icon: AlertTriangle, path: '/staff/enforcement' },
   ],
   candidate: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/candidate' },
@@ -57,6 +58,7 @@ const navItems = {
     { label: 'My Interviews', icon: Users, path: '/candidate/interviews' },
     { label: 'My Results', icon: Award, path: '/candidate/results' },
     { label: 'My Certificates', icon: Award, path: '/candidate/certificates' },
+    { label: 'Appeals', icon: Shield, path: '/candidate/appeals' },
   ],
   institution_admin: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/institution' },
