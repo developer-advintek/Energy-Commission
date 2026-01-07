@@ -98,13 +98,16 @@ class TestStaffAuditManagement:
     
     def test_create_auditor_user(self):
         """Create an auditor user for testing"""
-        # First check if auditor exists
+        # First check if auditor exists with valid user
         auditors_response = requests.get(f"{BASE_URL}/api/staff/auditors", headers=self.headers)
         auditors = auditors_response.json().get("auditors", [])
         
-        if len(auditors) > 0:
-            print(f"✓ Auditor already exists: {auditors[0].get('user', {}).get('email')}")
-            return auditors[0]
+        # Filter auditors with valid user
+        valid_auditors = [a for a in auditors if a.get("user") is not None]
+        
+        if len(valid_auditors) > 0:
+            print(f"✓ Auditor already exists: {valid_auditors[0].get('user', {}).get('email')}")
+            return valid_auditors[0]
         
         # Create auditor user
         timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
