@@ -257,6 +257,22 @@ Build a comprehensive examination and competency certification management system
 - Performance optimization for large datasets
 - Add pagination for list views
 
+### 2026-01-07 - Critical Fixes: Interview Eligibility & Reschedule Flow (Session 16)
+- [x] **FIX #1: Interview Eligibility from Results Section ONLY**
+  - Changed `/staff/interview-sessions/{id}/eligible-candidates` to fetch from `exam_results` (status=pass, is_published=true)
+  - Results section is now the SINGLE SOURCE OF TRUTH for interview eligibility
+  - Eligible candidates include: result_id, application_number, written_score, source='results'
+  - Assignment now uses `result_id` instead of `interview_app_id`
+- [x] **FIX #2: Removed Wrong Filters**
+  - No longer fetches from bookings, upcoming exams, or interview_applications
+  - Criteria: Written Exam = PASS + Interview Status = NOT ASSIGNED + Exam Type Match
+- [x] **FIX #3: Post-Reschedule Booking Flow**
+  - Approved reschedule marks booking as 'rescheduled' and sets application `can_rebook=True`
+  - Candidate receives notification to SELECT and BOOK new session (not auto-assigned)
+  - "Book New Session" button shown in approved reschedule requests
+- [x] **Bug Fix**: Interview session detail endpoint updated to use `candidate_id` directly
+- [x] **Testing**: 17/17 backend tests passed, all UI verifications passed
+
 ### 2026-01-07 - P1 Staff Results Page & Reschedule Fix (Session 15)
 - [x] **Staff Results Page** (`/staff/results`)
   - Comprehensive results dashboard with stats: Total, Passed, Failed, Published, Pending Publish
