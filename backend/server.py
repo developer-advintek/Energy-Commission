@@ -8224,6 +8224,859 @@ async def list_candidate_enforcements(
     return {"enforcements": enforcements}
 
 
+# ============ P06: AUDIT MANAGEMENT ============
+
+# Default checklist templates
+DEFAULT_CHECKLIST_SECTIONS = [
+    {
+        "section": "Facilities & Safety",
+        "items": [
+            {"id": "f1", "question": "Training rooms meet minimum space requirements", "category": "facilities"},
+            {"id": "f2", "question": "Adequate ventilation and lighting", "category": "facilities"},
+            {"id": "f3", "question": "Fire safety equipment available and maintained", "category": "safety"},
+            {"id": "f4", "question": "Emergency exits clearly marked", "category": "safety"},
+            {"id": "f5", "question": "First aid kit available and stocked", "category": "safety"}
+        ]
+    },
+    {
+        "section": "Trainer Qualification",
+        "items": [
+            {"id": "t1", "question": "All trainers have valid competency certificates", "category": "qualification"},
+            {"id": "t2", "question": "Trainers have relevant work experience (min 3 years)", "category": "experience"},
+            {"id": "t3", "question": "Training-to-trainer ratio meets standards", "category": "ratio"},
+            {"id": "t4", "question": "Trainers maintain continuing professional development", "category": "cpd"}
+        ]
+    },
+    {
+        "section": "Equipment Availability",
+        "items": [
+            {"id": "e1", "question": "All required training equipment available", "category": "equipment"},
+            {"id": "e2", "question": "Equipment calibrated and certified", "category": "calibration"},
+            {"id": "e3", "question": "Safety equipment for practical sessions", "category": "safety"},
+            {"id": "e4", "question": "Equipment maintenance records up to date", "category": "maintenance"}
+        ]
+    },
+    {
+        "section": "Record Keeping",
+        "items": [
+            {"id": "r1", "question": "Student attendance records maintained", "category": "attendance"},
+            {"id": "r2", "question": "Assessment records properly documented", "category": "assessment"},
+            {"id": "r3", "question": "Training materials version controlled", "category": "materials"},
+            {"id": "r4", "question": "Complaint handling records maintained", "category": "complaints"}
+        ]
+    }
+]
+
+
+class AuditScheduleCreate(BaseModel):
+    institution_id: str
+    auditor_id: str
+    audit_type: str = "routine"  # routine, follow_up, special
+    scheduled_date: str  # ISO date
+    notes: Optional[str] = None
+
+
+class ChecklistItemResponse(BaseModel):
+    item_id: str
+    response: str  # yes, no, na
+    remarks: Optional[str] = None
+    evidence_url: Optional[str] = None
+
+
+class AuditReportSubmit(BaseModel):
+    checklist_responses: List[ChecklistItemResponse]
+    overall_remarks: Optional[str] = None
+    recommendations: Optional[str] = None
+
+
+class CARCreate(BaseModel):
+    non_compliance_description: str
+    severity: str = "medium"  # low, medium, high, critical
+    due_days: int = 30
+
+
+class CARDecision(BaseModel):
+    decision: str  # approved, rejected
+    notes: Optional[str] = None
+
+
+@api_router.get("/staff/audits")
+async def list_audits(
+    status: Optional[str] = None,
+    institution_id: Optional[str] = None,
+    skip: int = 0,
+    limit: int = 50,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all audit schedules"""
+    query = {}
+    if status:
+        query["status"] = status
+    if institution_id:
+        query["institution_id"] = institution_id
+    
+    total = await db.audit_schedules.count_documents(query)
+    audits = await db.audit_schedules.find(query, {"_id": 0}).sort("scheduled_date", -1).skip(skip).limit(limit).to_list(limit)
+    
+    # Enrich with institution and auditor names
+    for audit in audits:
+        institution = await db.institutions.find_one({"id": audit["institution_id"]}, {"_id": 0, "name": 1})
+        audit["institution_name"] = institution.get("name") if institution else "N/A"
+        
+        auditor = await db.auditors.find_one({"id": audit["auditor_id"]}, {"_id": 0, "user_id": 1})
+        if auditor:
+            user = await db.users.find_one({"id": auditor["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1})
+            audit["auditor_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+        else:
+            audit["auditor_name"] = "N/A"
+    
+    return {"audits": audits, "total": total}
+
+
+@api_router.post("/staff/audits")
+async def create_audit_schedule(
+    data: AuditScheduleCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Create a new audit schedule"""
+    user_id = current_user.get("sub")
+    
+    # Verify institution exists and is accredited
+    institution = await db.institutions.find_one({"id": data.institution_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    # Verify auditor exists
+    auditor = await db.auditors.find_one({"id": data.auditor_id}, {"_id": 0})
+    if not auditor:
+        raise HTTPException(status_code=404, detail="Auditor not found")
+    
+    audit_id = generate_uuid()
+    audit = {
+        "id": audit_id,
+        "institution_id": data.institution_id,
+        "auditor_id": data.auditor_id,
+        "audit_type": data.audit_type,
+        "scheduled_date": data.scheduled_date,
+        "checklist_template": DEFAULT_CHECKLIST_SECTIONS,
+        "status": "scheduled",
+        "notes": data.notes,
+        "created_by": user_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.audit_schedules.insert_one(audit)
+    
+    # Notify institution
+    if institution.get("user_id"):
+        await create_notification(
+            user_id=institution["user_id"],
+            subject="Audit Scheduled",
+            message=f"An audit has been scheduled for your institution on {data.scheduled_date}. Please ensure all documentation is ready.",
+            notification_type="in_app"
+        )
+    
+    # Notify auditor
+    if auditor.get("user_id"):
+        await create_notification(
+            user_id=auditor["user_id"],
+            subject="New Audit Assignment",
+            message=f"You have been assigned to audit {institution['name']} on {data.scheduled_date}.",
+            notification_type="in_app"
+        )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="audits",
+        entity_type="audit_schedule",
+        entity_id=audit_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Created audit schedule for institution {institution['name']}"
+    )
+    
+    return {"id": audit_id, "message": "Audit scheduled successfully"}
+
+
+@api_router.get("/staff/audits/{audit_id}")
+async def get_audit_details(
+    audit_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get audit schedule details"""
+    audit = await db.audit_schedules.find_one({"id": audit_id}, {"_id": 0})
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found")
+    
+    # Enrich
+    institution = await db.institutions.find_one({"id": audit["institution_id"]}, {"_id": 0})
+    audit["institution"] = institution
+    
+    auditor = await db.auditors.find_one({"id": audit["auditor_id"]}, {"_id": 0})
+    if auditor:
+        user = await db.users.find_one({"id": auditor["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+        audit["auditor"] = {"id": auditor["id"], "user": user}
+    
+    # Get report if exists
+    report = await db.audit_reports.find_one({"audit_schedule_id": audit_id}, {"_id": 0})
+    audit["report"] = report
+    
+    # Get CARs if report exists
+    if report:
+        cars = await db.corrective_action_requests.find({"audit_report_id": report["id"]}, {"_id": 0}).to_list(100)
+        audit["cars"] = cars
+    
+    return audit
+
+
+@api_router.put("/staff/audits/{audit_id}/reschedule")
+async def reschedule_audit(
+    audit_id: str,
+    new_date: str,
+    reason: Optional[str] = None,
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Reschedule an audit"""
+    user_id = current_user.get("sub")
+    
+    audit = await db.audit_schedules.find_one({"id": audit_id}, {"_id": 0})
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found")
+    
+    if audit["status"] not in ["scheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot reschedule audit in current status")
+    
+    old_date = audit["scheduled_date"]
+    await db.audit_schedules.update_one(
+        {"id": audit_id},
+        {"$set": {
+            "scheduled_date": new_date,
+            "reschedule_reason": reason,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Notify institution
+    institution = await db.institutions.find_one({"id": audit["institution_id"]}, {"_id": 0})
+    if institution and institution.get("user_id"):
+        await create_notification(
+            user_id=institution["user_id"],
+            subject="Audit Rescheduled",
+            message=f"Your audit has been rescheduled from {old_date} to {new_date}. {reason or ''}",
+            notification_type="in_app"
+        )
+    
+    # Notify auditor
+    auditor = await db.auditors.find_one({"id": audit["auditor_id"]}, {"_id": 0})
+    if auditor and auditor.get("user_id"):
+        await create_notification(
+            user_id=auditor["user_id"],
+            subject="Audit Rescheduled",
+            message=f"Audit for {institution['name'] if institution else 'Unknown'} rescheduled to {new_date}.",
+            notification_type="in_app"
+        )
+    
+    return {"message": "Audit rescheduled successfully"}
+
+
+@api_router.put("/staff/audits/{audit_id}/cancel")
+async def cancel_audit(
+    audit_id: str,
+    reason: str,
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Cancel an audit"""
+    user_id = current_user.get("sub")
+    
+    audit = await db.audit_schedules.find_one({"id": audit_id}, {"_id": 0})
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found")
+    
+    if audit["status"] not in ["scheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot cancel audit in current status")
+    
+    await db.audit_schedules.update_one(
+        {"id": audit_id},
+        {"$set": {
+            "status": "cancelled",
+            "cancellation_reason": reason,
+            "cancelled_by": user_id,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Notify parties
+    institution = await db.institutions.find_one({"id": audit["institution_id"]}, {"_id": 0})
+    if institution and institution.get("user_id"):
+        await create_notification(
+            user_id=institution["user_id"],
+            subject="Audit Cancelled",
+            message=f"Your scheduled audit has been cancelled. Reason: {reason}",
+            notification_type="in_app"
+        )
+    
+    return {"message": "Audit cancelled"}
+
+
+@api_router.get("/staff/auditors")
+async def list_auditors(
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """List all auditors for assignment"""
+    auditors = await db.auditors.find({}, {"_id": 0}).to_list(100)
+    
+    for auditor in auditors:
+        user = await db.users.find_one({"id": auditor["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+        auditor["user"] = user
+    
+    return {"auditors": auditors}
+
+
+# ============ AUDITOR ENDPOINTS ============
+
+@api_router.get("/auditor/audits")
+async def list_auditor_audits(
+    status: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["auditor"]))
+):
+    """List audits assigned to current auditor"""
+    user_id = current_user.get("sub")
+    
+    auditor = await db.auditors.find_one({"user_id": user_id}, {"_id": 0})
+    if not auditor:
+        raise HTTPException(status_code=404, detail="Auditor profile not found")
+    
+    query = {"auditor_id": auditor["id"]}
+    if status:
+        query["status"] = status
+    
+    audits = await db.audit_schedules.find(query, {"_id": 0}).sort("scheduled_date", 1).to_list(100)
+    
+    # Enrich with institution names
+    for audit in audits:
+        institution = await db.institutions.find_one({"id": audit["institution_id"]}, {"_id": 0, "name": 1, "address": 1})
+        audit["institution"] = institution
+    
+    return {"audits": audits}
+
+
+@api_router.get("/auditor/audits/{audit_id}")
+async def get_auditor_audit_details(
+    audit_id: str,
+    current_user: Dict = Depends(require_role(["auditor"]))
+):
+    """Get audit details for auditor"""
+    user_id = current_user.get("sub")
+    
+    auditor = await db.auditors.find_one({"user_id": user_id}, {"_id": 0})
+    if not auditor:
+        raise HTTPException(status_code=404, detail="Auditor profile not found")
+    
+    audit = await db.audit_schedules.find_one(
+        {"id": audit_id, "auditor_id": auditor["id"]},
+        {"_id": 0}
+    )
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found")
+    
+    # Enrich
+    institution = await db.institutions.find_one({"id": audit["institution_id"]}, {"_id": 0})
+    audit["institution"] = institution
+    
+    # Get existing report if any
+    report = await db.audit_reports.find_one({"audit_schedule_id": audit_id}, {"_id": 0})
+    audit["report"] = report
+    
+    return audit
+
+
+@api_router.put("/auditor/audits/{audit_id}/start")
+async def start_audit(
+    audit_id: str,
+    current_user: Dict = Depends(require_role(["auditor"]))
+):
+    """Start an audit (change status to in_progress)"""
+    user_id = current_user.get("sub")
+    
+    auditor = await db.auditors.find_one({"user_id": user_id}, {"_id": 0})
+    if not auditor:
+        raise HTTPException(status_code=404, detail="Auditor profile not found")
+    
+    audit = await db.audit_schedules.find_one(
+        {"id": audit_id, "auditor_id": auditor["id"]},
+        {"_id": 0}
+    )
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found")
+    
+    if audit["status"] != "scheduled":
+        raise HTTPException(status_code=400, detail="Audit cannot be started in current status")
+    
+    await db.audit_schedules.update_one(
+        {"id": audit_id},
+        {"$set": {
+            "status": "in_progress",
+            "started_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return {"message": "Audit started"}
+
+
+@api_router.post("/auditor/audits/{audit_id}/submit-report")
+async def submit_audit_report(
+    audit_id: str,
+    data: AuditReportSubmit,
+    request: Request,
+    current_user: Dict = Depends(require_role(["auditor"]))
+):
+    """Submit audit report with checklist responses"""
+    user_id = current_user.get("sub")
+    
+    auditor = await db.auditors.find_one({"user_id": user_id}, {"_id": 0})
+    if not auditor:
+        raise HTTPException(status_code=404, detail="Auditor profile not found")
+    
+    audit = await db.audit_schedules.find_one(
+        {"id": audit_id, "auditor_id": auditor["id"]},
+        {"_id": 0}
+    )
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found")
+    
+    if audit["status"] not in ["in_progress", "scheduled"]:
+        raise HTTPException(status_code=400, detail="Cannot submit report for this audit")
+    
+    # Check for existing report
+    existing_report = await db.audit_reports.find_one({"audit_schedule_id": audit_id})
+    if existing_report:
+        raise HTTPException(status_code=400, detail="Report already submitted")
+    
+    # Calculate compliance score
+    responses = {r.item_id: r for r in data.checklist_responses}
+    total_items = 0
+    compliant_items = 0
+    non_compliant_items = []
+    
+    for section in audit.get("checklist_template", DEFAULT_CHECKLIST_SECTIONS):
+        for item in section["items"]:
+            response = responses.get(item["id"])
+            if response and response.response != "na":
+                total_items += 1
+                if response.response == "yes":
+                    compliant_items += 1
+                else:
+                    non_compliant_items.append({
+                        "item_id": item["id"],
+                        "question": item["question"],
+                        "section": section["section"],
+                        "remarks": response.remarks
+                    })
+    
+    score = (compliant_items / total_items * 100) if total_items > 0 else 0
+    compliance_status = "compliant" if score >= 80 else "partial" if score >= 50 else "non_compliant"
+    
+    # Create report
+    report_id = generate_uuid()
+    report = {
+        "id": report_id,
+        "audit_schedule_id": audit_id,
+        "institution_id": audit["institution_id"],
+        "auditor_id": auditor["id"],
+        "checklist_responses": [r.dict() for r in data.checklist_responses],
+        "findings": non_compliant_items,
+        "overall_score": round(score, 2),
+        "compliance_status": compliance_status,
+        "recommendations": data.recommendations,
+        "overall_remarks": data.overall_remarks,
+        "status": "submitted",
+        "submitted_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.audit_reports.insert_one(report)
+    
+    # Update audit status
+    await db.audit_schedules.update_one(
+        {"id": audit_id},
+        {"$set": {
+            "status": "completed",
+            "completed_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Notify staff
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="Audit Report Submitted",
+        message=f"An audit report has been submitted for review. Compliance: {compliance_status}, Score: {round(score, 2)}%"
+    )
+    
+    return {
+        "report_id": report_id,
+        "compliance_status": compliance_status,
+        "score": round(score, 2),
+        "non_compliant_count": len(non_compliant_items),
+        "message": "Audit report submitted successfully"
+    }
+
+
+# ============ CAR (CORRECTIVE ACTION REQUEST) ============
+
+@api_router.post("/staff/audits/{audit_id}/car")
+async def create_car(
+    audit_id: str,
+    data: CARCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Create a Corrective Action Request for non-compliance"""
+    user_id = current_user.get("sub")
+    
+    # Get audit report
+    report = await db.audit_reports.find_one({"audit_schedule_id": audit_id}, {"_id": 0})
+    if not report:
+        raise HTTPException(status_code=404, detail="Audit report not found")
+    
+    # Create CAR
+    car_id = generate_uuid()
+    due_date = datetime.now(timezone.utc) + timedelta(days=data.due_days)
+    
+    car = {
+        "id": car_id,
+        "audit_report_id": report["id"],
+        "institution_id": report["institution_id"],
+        "non_compliance_description": data.non_compliance_description,
+        "severity": data.severity,
+        "issue_date": datetime.now(timezone.utc).isoformat(),
+        "due_date": due_date.isoformat(),
+        "status": "open",
+        "created_by": user_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.corrective_action_requests.insert_one(car)
+    
+    # Notify institution
+    institution = await db.institutions.find_one({"id": report["institution_id"]}, {"_id": 0})
+    if institution and institution.get("user_id"):
+        await create_notification(
+            user_id=institution["user_id"],
+            subject="Corrective Action Required",
+            message=f"A corrective action request has been issued. Severity: {data.severity}. Due: {due_date.strftime('%d %b %Y')}. Please respond with evidence.",
+            notification_type="in_app"
+        )
+    
+    return {"id": car_id, "message": "Corrective Action Request created"}
+
+
+@api_router.get("/institution/cars")
+async def list_institution_cars(
+    status: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """List CARs for the institution"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    query = {"institution_id": institution["id"]}
+    if status:
+        query["status"] = status
+    
+    cars = await db.corrective_action_requests.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    
+    return {"cars": cars}
+
+
+@api_router.post("/institution/cars/{car_id}/evidence")
+async def submit_car_evidence(
+    car_id: str,
+    description: str,
+    file: UploadFile,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Submit evidence for a CAR"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    car = await db.corrective_action_requests.find_one(
+        {"id": car_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not car:
+        raise HTTPException(status_code=404, detail="CAR not found")
+    
+    if car["status"] not in ["open", "evidence_submitted"]:
+        raise HTTPException(status_code=400, detail="Cannot submit evidence for this CAR")
+    
+    # Save file
+    file_ext = file.filename.split('.')[-1] if '.' in file.filename else 'pdf'
+    file_name = f"car_{car_id}_{generate_uuid()[:8]}.{file_ext}"
+    file_path = UPLOAD_DIR / "car_evidence" / file_name
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    
+    content = await file.read()
+    with open(file_path, "wb") as f:
+        f.write(content)
+    
+    # Create evidence record
+    evidence_id = generate_uuid()
+    evidence = {
+        "id": evidence_id,
+        "car_id": car_id,
+        "description": description,
+        "document_url": f"/uploads/car_evidence/{file_name}",
+        "submitted_by": user_id,
+        "submitted_date": datetime.now(timezone.utc).isoformat(),
+        "acknowledged_by": None,
+        "acknowledged_date": None
+    }
+    await db.car_evidence.insert_one(evidence)
+    
+    # Update CAR status
+    await db.corrective_action_requests.update_one(
+        {"id": car_id},
+        {"$set": {
+            "status": "evidence_submitted",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Notify auditor
+    report = await db.audit_reports.find_one({"id": car["audit_report_id"]}, {"_id": 0})
+    if report:
+        auditor = await db.auditors.find_one({"id": report["auditor_id"]}, {"_id": 0})
+        if auditor and auditor.get("user_id"):
+            await create_notification(
+                user_id=auditor["user_id"],
+                subject="CAR Evidence Submitted",
+                message=f"Institution has submitted evidence for corrective action. Please review.",
+                notification_type="in_app"
+            )
+    
+    return {"evidence_id": evidence_id, "message": "Evidence submitted successfully"}
+
+
+@api_router.get("/auditor/cars/{car_id}/evidence")
+async def get_car_evidence(
+    car_id: str,
+    current_user: Dict = Depends(require_role(["auditor", "super_admin", "st_staff"]))
+):
+    """Get evidence for a CAR"""
+    evidence_list = await db.car_evidence.find({"car_id": car_id}, {"_id": 0}).to_list(50)
+    return {"evidence": evidence_list}
+
+
+@api_router.put("/auditor/cars/{car_id}/acknowledge")
+async def acknowledge_car_evidence(
+    car_id: str,
+    current_user: Dict = Depends(require_role(["auditor"]))
+):
+    """Auditor acknowledges CAR evidence"""
+    user_id = current_user.get("sub")
+    
+    auditor = await db.auditors.find_one({"user_id": user_id}, {"_id": 0})
+    if not auditor:
+        raise HTTPException(status_code=404, detail="Auditor profile not found")
+    
+    car = await db.corrective_action_requests.find_one({"id": car_id}, {"_id": 0})
+    if not car:
+        raise HTTPException(status_code=404, detail="CAR not found")
+    
+    # Update all evidence as acknowledged
+    await db.car_evidence.update_many(
+        {"car_id": car_id, "acknowledged_by": None},
+        {"$set": {
+            "acknowledged_by": user_id,
+            "acknowledged_date": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Update CAR status
+    await db.corrective_action_requests.update_one(
+        {"id": car_id},
+        {"$set": {
+            "status": "under_review",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    return {"message": "Evidence acknowledged"}
+
+
+@api_router.put("/staff/cars/{car_id}/decide")
+async def decide_car(
+    car_id: str,
+    data: CARDecision,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Staff decision on CAR closure"""
+    user_id = current_user.get("sub")
+    
+    car = await db.corrective_action_requests.find_one({"id": car_id}, {"_id": 0})
+    if not car:
+        raise HTTPException(status_code=404, detail="CAR not found")
+    
+    new_status = "closed" if data.decision == "approved" else "reopened"
+    
+    await db.corrective_action_requests.update_one(
+        {"id": car_id},
+        {"$set": {
+            "status": new_status,
+            "decision": data.decision,
+            "decision_notes": data.notes,
+            "decided_by": user_id,
+            "decided_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Notify institution
+    institution = await db.institutions.find_one({"id": car["institution_id"]}, {"_id": 0})
+    if institution and institution.get("user_id"):
+        msg = f"Your corrective action evidence has been {data.decision}."
+        if data.decision == "rejected":
+            msg += " Please submit additional evidence."
+        await create_notification(
+            user_id=institution["user_id"],
+            subject=f"CAR Decision: {data.decision.title()}",
+            message=msg,
+            notification_type="in_app"
+        )
+    
+    return {"message": f"CAR {data.decision}"}
+
+
+@api_router.put("/staff/audits/{audit_id}/jk-decision")
+async def record_jk_decision(
+    audit_id: str,
+    decision: str,
+    notes: Optional[str] = None,
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Record JK (Jawatankuasa) decision on audit"""
+    user_id = current_user.get("sub")
+    
+    report = await db.audit_reports.find_one({"audit_schedule_id": audit_id}, {"_id": 0})
+    if not report:
+        raise HTTPException(status_code=404, detail="Audit report not found")
+    
+    await db.audit_reports.update_one(
+        {"audit_schedule_id": audit_id},
+        {"$set": {
+            "jk_decision": decision,
+            "jk_decision_notes": notes,
+            "jk_decision_date": datetime.now(timezone.utc).isoformat(),
+            "jk_decided_by": user_id,
+            "status": "jk_reviewed",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    # Notify institution
+    institution = await db.institutions.find_one({"id": report["institution_id"]}, {"_id": 0})
+    if institution and institution.get("user_id"):
+        await create_notification(
+            user_id=institution["user_id"],
+            subject="Audit JK Decision",
+            message=f"The JK has reviewed your audit. Decision: {decision}. {notes or ''}",
+            notification_type="in_app"
+        )
+    
+    return {"message": "JK decision recorded"}
+
+
+# ============ INSTITUTION AUDITS VIEW ============
+
+@api_router.get("/institution/audits")
+async def list_institution_audits(
+    status: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """List audits for the institution"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    query = {"institution_id": institution["id"]}
+    if status:
+        query["status"] = status
+    
+    audits = await db.audit_schedules.find(query, {"_id": 0}).sort("scheduled_date", -1).to_list(100)
+    
+    # Enrich with auditor names and reports
+    for audit in audits:
+        auditor = await db.auditors.find_one({"id": audit["auditor_id"]}, {"_id": 0})
+        if auditor:
+            user = await db.users.find_one({"id": auditor["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1})
+            audit["auditor_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+        
+        report = await db.audit_reports.find_one({"audit_schedule_id": audit["id"]}, {"_id": 0, "overall_score": 1, "compliance_status": 1})
+        audit["report"] = report
+    
+    return {"audits": audits}
+
+
+# ============ CHECKLIST TEMPLATE MANAGEMENT ============
+
+@api_router.get("/staff/checklist-templates")
+async def get_checklist_templates(
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get configurable checklist templates"""
+    templates = await db.checklist_templates.find({}, {"_id": 0}).to_list(100)
+    
+    if not templates:
+        # Return default template
+        return {"templates": [{"id": "default", "name": "Default Audit Checklist", "sections": DEFAULT_CHECKLIST_SECTIONS}]}
+    
+    return {"templates": templates}
+
+
+@api_router.post("/staff/checklist-templates")
+async def create_checklist_template(
+    name: str,
+    sections: List[dict],
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Create a new checklist template"""
+    user_id = current_user.get("sub")
+    
+    template_id = generate_uuid()
+    template = {
+        "id": template_id,
+        "name": name,
+        "sections": sections,
+        "version": 1,
+        "is_active": True,
+        "created_by": user_id,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.checklist_templates.insert_one(template)
+    
+    return {"id": template_id, "message": "Template created successfully"}
+
+
 # ============ SEED DATA ============
 
 @api_router.post("/seed")
