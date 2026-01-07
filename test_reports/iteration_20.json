@@ -1,0 +1,111 @@
+{
+  "summary": "Iteration 20 Testing Complete - P05 Institution Self-Registration and P04 Student Batch Upload features verified. Backend: 16/16 tests passed. Frontend: All UI flows working correctly. Fixed frontend bug where manual entry was calling wrong endpoint.",
+
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+
+  "passed_tests": [
+    "API health check",
+    "POST /api/institutions/register - Institution registration with admin user",
+    "POST /api/institutions/register - Duplicate registration number rejected",
+    "POST /api/institutions/register - Duplicate admin email rejected",
+    "POST /api/institutions/register - Registration without admin credentials",
+    "GET /api/institution/dashboard - Requires authentication",
+    "GET /api/institution/dashboard - Requires institution_admin role",
+    "POST /api/institution/batches/upload - Requires authentication",
+    "POST /api/institution/batches/with-students - Requires authentication",
+    "GET /api/institution/batches - Requires authentication",
+    "GET /api/exam-types - Lists exam types",
+    "GET /api/institutions - Lists all institutions",
+    "GET /api/institutions?status=pending - Status filter working",
+    "Institution ID auto-generation verified (UUID format)",
+    "GET /api/staff/institutions - Staff can list institutions",
+    "PUT /api/staff/institutions/{id}/accreditation - Staff can approve institution",
+    "GET /api/institution/dashboard - Returns institution details and stats",
+    "GET /api/institution/batches - Returns batches list with exam_type_name",
+    "GET /api/institution/batches/{id}/students - Returns students with candidate_id",
+    "POST /api/institution/batches/with-students - Manual entry creates batch with students",
+    "POST /api/institution/batches/upload - CSV upload creates batch with students",
+    "Candidate ID auto-generation verified (CAND-YYYYMMDD-XXXXXXXX format)",
+    "Frontend: Institution registration page loads correctly",
+    "Frontend: 2-step registration form works (Institution Details -> Admin Account)",
+    "Frontend: Registration success shows Institution ID",
+    "Frontend: Homepage has 'Register Institution' button",
+    "Frontend: Institution dashboard shows institution details and stats",
+    "Frontend: Student Batches page lists all batches",
+    "Frontend: Upload Batch modal has CSV/Excel and Manual Entry tabs",
+    "Frontend: Manual entry batch upload works (after fix)",
+    "Frontend: Batch details modal shows candidate_id for each student"
+  ],
+
+  "test_report_links": [
+    "/app/tests/test_institution_registration_batch_upload.py",
+    "/app/test_reports/pytest/pytest_institution_batch_iteration20.xml"
+  ],
+
+  "action_items": [],
+
+  "critical_code_review_comments": [],
+
+  "updated_files": [
+    "/app/tests/test_institution_registration_batch_upload.py",
+    "/app/frontend/src/pages/institution/StudentBatches.js"
+  ],
+
+  "success_rate": {
+    "backend": "100% (16/16 tests passed)",
+    "frontend": "100% (all UI verifications passed)"
+  },
+
+  "test_credentials": {
+    "admin_staff": "admin@st-energy.gov.my / Admin@123",
+    "institution_admin": "admin@testacademy.edu.my / Admin@123"
+  },
+
+  "seed_data_creation": "Created multiple test institutions and batches during testing",
+
+  "mocked_apis": {
+    "Payment Gateway": "MOCKED - stores payment reference only",
+    "Email/SMS Notifications": "MOCKED - stored in database but not sent"
+  },
+
+  "features_verified": {
+    "P05_Institution_Self_Registration": {
+      "status": "WORKING",
+      "details": "POST /api/institutions/register creates institution with pending status and optional admin user. Admin user is created but inactive until ST Staff approves. Institution ID (UUID) is auto-generated. Frontend 2-step form at /institution/register works correctly. Homepage has 'Register Institution' button."
+    },
+    "P04_Student_Batch_Upload": {
+      "status": "WORKING",
+      "details": "POST /api/institution/batches/upload handles CSV/Excel files with openpyxl. POST /api/institution/batches/with-students handles manual entry. Both endpoints auto-generate candidate_id in format CAND-YYYYMMDD-XXXXXXXX. Frontend Upload modal has both CSV and Manual Entry tabs."
+    },
+    "Institution_Dashboard": {
+      "status": "WORKING",
+      "details": "GET /api/institution/dashboard returns institution details and stats (total_batches, pending_batches, approved_batches, total_students). Frontend shows institution ID, accreditation status, and quick action cards."
+    },
+    "ID_Auto_Generation": {
+      "status": "WORKING",
+      "details": "institution_id uses UUID format. candidate_id uses CAND-YYYYMMDD-XXXXXXXX format. Both IDs are visible in frontend (institution ID on dashboard, candidate_id in batch details modal)."
+    }
+  },
+
+  "bugs_fixed": [
+    {
+      "file": "/app/frontend/src/pages/institution/StudentBatches.js",
+      "issue": "Manual entry was calling wrong endpoint /institution/batches instead of /institution/batches/with-students",
+      "fix": "Changed API call from '/institution/batches' to '/institution/batches/with-students' for manual entry"
+    }
+  ],
+
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+
+  "context_for_next_testing_agent": "Iteration 20 verified P05 Institution Self-Registration and P04 Student Batch Upload features. All backend endpoints working correctly. Fixed frontend bug where manual entry was calling wrong endpoint. Test Training Academy (admin@testacademy.edu.my / Admin@123) is the approved institution for testing. Multiple test batches created during testing. Institution registration creates pending institutions that require ST Staff approval."
+}
