@@ -39,6 +39,7 @@ import InterviewSessions from "./pages/staff/InterviewSessions";
 import InterviewSessionDetail from "./pages/staff/InterviewSessionDetail";
 import RescheduleManagement from "./pages/staff/RescheduleManagement";
 import StaffResults from "./pages/staff/Results";
+import InterviewResults from "./pages/staff/InterviewResults";
 
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
