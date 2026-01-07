@@ -85,7 +85,7 @@ const RescheduleManagement = () => {
     try {
       await api.put(`/staff/reschedule-requests/${selectedRequest.id}`, {
         status: reviewAction,
-        reviewer_notes: reviewNotes
+        review_notes: reviewNotes
       });
 
       toast.success(`Reschedule request ${reviewAction === 'approved' ? 'approved' : 'rejected'}`);
