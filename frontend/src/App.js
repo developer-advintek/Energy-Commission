@@ -216,6 +216,11 @@ function App() {
                 <EnforcementManagement />
               </ProtectedRoute>
             } />
+            <Route path="/staff/audits" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <AuditManagement />
+              </ProtectedRoute>
+            } />
 
             {/* Candidate Routes */}
             <Route path="/candidate" element={
