@@ -57,6 +57,7 @@ import InterviewerDashboardPage from "./pages/interviewer/Dashboard";
 import InstitutionRegister from "./pages/institution/Register";
 import InstitutionDashboard from "./pages/institution/Dashboard";
 import StudentBatches from "./pages/institution/StudentBatches";
+import InstitutionAccreditation from "./pages/institution/Accreditation";
 
 const AuditorDashboard = () => (
   <div className="p-8">
