@@ -183,6 +183,11 @@ function App() {
                 <InterviewSessionDetail />
               </ProtectedRoute>
             } />
+            <Route path="/staff/reschedule-requests" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <RescheduleManagement />
+              </ProtectedRoute>
+            } />
 
             {/* Candidate Routes */}
             <Route path="/candidate" element={
