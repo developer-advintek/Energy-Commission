@@ -154,7 +154,7 @@ const StudentBatches = () => {
           return;
         }
         
-        await api.post('/institution/batches', {
+        await api.post('/institution/batches/with-students', {
           exam_type_id: selectedExamType,
           batch_name: batchName,
           students: validStudents
