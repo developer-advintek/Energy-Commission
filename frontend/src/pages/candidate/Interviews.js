@@ -24,7 +24,9 @@ const CandidateInterviews = () => {
         api.get('/candidate/interview-eligibility'),
         api.get('/candidate/interview-bookings')
       ]);
-      setEligibleInterviews(eligibilityRes.data.eligible_interviews || []);
+      // FIX #1: Check if interview is completed
+      const eligData = eligibilityRes.data;
+      setEligibleInterviews(eligData.interview_completed || eligData.interview_assigned ? [] : (eligData.eligible_interviews || []));
       setBookings(bookingsRes.data.bookings || []);
     } catch (error) {
       console.error('Failed to fetch data:', error);
