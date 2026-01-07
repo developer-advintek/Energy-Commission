@@ -595,5 +595,6 @@ Build a comprehensive examination and competency certification management system
 | Phase 7 | Interview Module - Sessions, Panel, Booking, Evaluation, Results | ✅ Complete |
 | P0 Fixes | Strict Interview Control - Staff-only assignment, Certificate gating | ✅ Complete |
 | P1 Reschedule | Reschedule Request UI - Candidate request, Staff review | ✅ Complete |
-| Phase 8 | Institution Accreditation | 🔲 Next |
-| Phase 9 | Enforcement & Appeals | 🔲 Not Started |
+| Phase 9 | Institution Accreditation - Staff management UI for institution accreditation | ✅ Complete |
+| Phase 10 | Enforcement & Appeals - Suspend/Revoke certificates, Appeal workflow | ✅ Complete |
+| P0 Fix | Certificate PDF Download - Fixed KeyError for certificates without application_id | ✅ Complete |
