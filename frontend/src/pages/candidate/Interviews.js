@@ -2,14 +2,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { DashboardLayout } from '../../components/DashboardLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
-import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../components/ui/dialog';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { 
   Calendar, MapPin, Clock, Users, CheckCircle, XCircle, 
-  Loader2, Award, AlertTriangle, BookOpen
+  Loader2, Award, AlertTriangle, BookOpen, Bell
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, parseISO } from 'date-fns';
@@ -19,14 +16,6 @@ const CandidateInterviews = () => {
   const [eligibleInterviews, setEligibleInterviews] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
-  
-  // Booking dialog
-  const [bookingDialog, setBookingDialog] = useState(false);
-  const [selectedEligible, setSelectedEligible] = useState(null);
-  const [availableSessions, setAvailableSessions] = useState([]);
-  const [selectedSession, setSelectedSession] = useState('');
-  const [bookingLoading, setBookingLoading] = useState(false);
-  const [sessionsLoading, setSessionsLoading] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -47,44 +36,6 @@ const CandidateInterviews = () => {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-
-  const openBookingDialog = async (eligible) => {
-    setSelectedEligible(eligible);
-    setSelectedSession('');
-    setBookingDialog(true);
-    setSessionsLoading(true);
-    
-    try {
-      const response = await api.get(`/candidate/interview-sessions?exam_type_id=${eligible.exam_type_id}`);
-      setAvailableSessions(response.data.sessions || []);
-    } catch (error) {
-      toast.error('Failed to load available sessions');
-    } finally {
-      setSessionsLoading(false);
-    }
-  };
-
-  const handleBookInterview = async () => {
-    if (!selectedEligible || !selectedSession) {
-      toast.error('Please select a session');
-      return;
-    }
-    
-    setBookingLoading(true);
-    try {
-      await api.post('/candidate/interview-bookings', {
-        interview_app_id: selectedEligible.interview_app_id,
-        interview_session_id: selectedSession
-      });
-      toast.success('Interview booked successfully');
-      setBookingDialog(false);
-      fetchData();
-    } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to book interview');
-    } finally {
-      setBookingLoading(false);
-    }
-  };
 
   const getResultBadge = (result) => {
     if (!result) return null;
@@ -124,6 +75,7 @@ const CandidateInterviews = () => {
   }
 
   const passedInterviews = bookings.filter(b => b.result?.final_outcome === 'pass').length;
+  const pendingAssignment = eligibleInterviews.length;
 
   return (
     <DashboardLayout>
@@ -131,7 +83,7 @@ const CandidateInterviews = () => {
         {/* Header */}
         <div>
           <h1 className="heading-section">My Interviews</h1>
-          <p className="text-neutral-600 mt-1">Book and track your interview sessions</p>
+          <p className="text-neutral-600 mt-1">View your assigned interview sessions and results</p>
         </div>
 
         {/* Stats */}
@@ -143,8 +95,8 @@ const CandidateInterviews = () => {
                   <BookOpen className="h-5 w-5 text-yellow-700" />
                 </div>
                 <div>
-                  <p className="text-2xl font-heading font-bold">{eligibleInterviews.length}</p>
-                  <p className="text-sm text-neutral-500">Eligible</p>
+                  <p className="text-2xl font-heading font-bold">{pendingAssignment}</p>
+                  <p className="text-sm text-neutral-500">Awaiting Assignment</p>
                 </div>
               </div>
             </CardContent>
@@ -157,7 +109,7 @@ const CandidateInterviews = () => {
                 </div>
                 <div>
                   <p className="text-2xl font-heading font-bold">{bookings.length}</p>
-                  <p className="text-sm text-neutral-500">Booked</p>
+                  <p className="text-sm text-neutral-500">Assigned</p>
                 </div>
               </div>
             </CardContent>
@@ -190,63 +142,73 @@ const CandidateInterviews = () => {
           </Card>
         </div>
 
-        {/* Eligible Interviews */}
-        {eligibleInterviews.length > 0 && (
+        {/* P0 FIX: Info about interview assignment process (no self-booking) */}
+        {pendingAssignment > 0 && (
           <Card className="border-yellow-200 bg-yellow-50">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-yellow-800">
-                <AlertTriangle className="h-5 w-5" />
-                Pending Interview Bookings
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-yellow-800 text-lg">
+                <Bell className="h-5 w-5" />
+                Awaiting Interview Assignment
               </CardTitle>
-              <CardDescription className="text-yellow-700">
-                You have passed the written exam. Book your interview to complete certification.
-              </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-3">
+              <p className="text-yellow-700 mb-4">
+                Congratulations on passing your written exam(s)! You are now eligible for an interview.
+                <strong> ST Staff will contact you to assign your interview session.</strong>
+              </p>
+              <div className="space-y-2">
                 {eligibleInterviews.map((eligible) => (
                   <div 
                     key={eligible.interview_app_id}
-                    className="flex items-center justify-between p-4 bg-white rounded-lg border"
+                    className="flex items-center justify-between p-3 bg-white rounded-lg border border-yellow-200"
+                    data-testid={`eligible-interview-${eligible.interview_app_id}`}
                   >
                     <div>
                       <p className="font-medium">{eligible.exam_type_name}</p>
                       <p className="text-sm text-neutral-500">
-                        Written Exam Score: <span className="text-green-600 font-medium">{eligible.written_score}%</span>
+                        Written Exam Score: <span className="text-green-600 font-medium">{eligible.written_score?.toFixed(1)}%</span>
                       </p>
                     </div>
-                    <Button onClick={() => openBookingDialog(eligible)} data-testid={`book-interview-${eligible.interview_app_id}`}>
-                      <Calendar className="h-4 w-4 mr-2" />
-                      Book Interview
-                    </Button>
+                    <Badge className="bg-yellow-100 text-yellow-700">
+                      <Clock className="h-3 w-3 mr-1" />
+                      Pending Assignment
+                    </Badge>
                   </div>
                 ))}
               </div>
+              <Alert className="mt-4 border-yellow-300 bg-yellow-100">
+                <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                <AlertDescription className="text-yellow-700 text-sm">
+                  Interview slots are managed by ST Energy Commission staff. You will receive a notification 
+                  once your interview session has been assigned.
+                </AlertDescription>
+              </Alert>
             </CardContent>
           </Card>
         )}
 
-        {/* Booked Interviews */}
+        {/* Assigned Interview Bookings */}
         <Card>
           <CardHeader>
-            <CardTitle>Interview Bookings</CardTitle>
-            <CardDescription>Your scheduled and completed interviews</CardDescription>
+            <CardTitle>Assigned Interview Sessions</CardTitle>
+            <CardDescription>Your scheduled and completed interview sessions assigned by ST Staff</CardDescription>
           </CardHeader>
           <CardContent>
             {bookings.length === 0 ? (
               <div className="text-center py-8">
                 <Calendar className="h-12 w-12 text-neutral-300 mx-auto mb-4" />
-                <p className="text-neutral-500">No interview bookings yet</p>
-                {eligibleInterviews.length > 0 && (
+                <p className="text-neutral-500">No interview sessions assigned yet</p>
+                {pendingAssignment > 0 && (
                   <p className="text-sm text-neutral-400 mt-2">
-                    You have {eligibleInterviews.length} eligible interview(s) to book
+                    You have {pendingAssignment} exam(s) where you're eligible for interview. 
+                    Staff will assign your interview session soon.
                   </p>
                 )}
               </div>
             ) : (
               <div className="space-y-4">
                 {bookings.map((booking) => (
-                  <Card key={booking.id} className="overflow-hidden">
+                  <Card key={booking.id} className="overflow-hidden" data-testid={`interview-booking-${booking.id}`}>
                     <div className="flex flex-col md:flex-row">
                       {/* Date Visual */}
                       <div className={`md:w-32 p-4 flex items-center justify-center ${
@@ -254,10 +216,10 @@ const CandidateInterviews = () => {
                           ? 'bg-gradient-to-br from-green-500 to-green-600'
                           : booking.result?.final_outcome === 'fail'
                           ? 'bg-gradient-to-br from-red-500 to-red-600'
-                          : 'bg-gradient-to-br from-blue-500 to-blue-600'
+                          : 'bg-gradient-to-br from-purple-500 to-purple-600'
                       }`}>
                         <div className="text-center text-white">
-                          <Calendar className="h-6 w-6 mx-auto mb-1" />
+                          <Users className="h-6 w-6 mx-auto mb-1" />
                           <p className="text-sm font-medium">{formatDate(booking.session_date)}</p>
                         </div>
                       </div>
@@ -277,7 +239,7 @@ const CandidateInterviews = () => {
                                 {booking.venue}
                               </span>
                             </div>
-                            <div className="mt-3">
+                            <div className="mt-3 flex items-center gap-2">
                               <Badge className={
                                 booking.status === 'confirmed' ? 'bg-green-100 text-green-700' :
                                 booking.status === 'evaluated' ? 'bg-blue-100 text-blue-700' :
@@ -285,6 +247,9 @@ const CandidateInterviews = () => {
                               }>
                                 {booking.status?.toUpperCase()}
                               </Badge>
+                              <span className="text-xs text-neutral-400">
+                                Assigned by ST Staff
+                              </span>
                             </div>
                           </div>
 
@@ -309,7 +274,7 @@ const CandidateInterviews = () => {
           </CardContent>
         </Card>
 
-        {/* Info Alert */}
+        {/* Success Alert */}
         {passedInterviews > 0 && (
           <Alert className="border-green-200 bg-green-50">
             <Award className="h-4 w-4 text-green-600" />
@@ -320,78 +285,6 @@ const CandidateInterviews = () => {
           </Alert>
         )}
       </div>
-
-      {/* Booking Dialog */}
-      <Dialog open={bookingDialog} onOpenChange={setBookingDialog}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Book Interview Session</DialogTitle>
-            <DialogDescription>
-              Select an available session for {selectedEligible?.exam_type_name}
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="py-4">
-            {sessionsLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-primary-900" />
-              </div>
-            ) : availableSessions.length === 0 ? (
-              <div className="text-center py-8">
-                <Calendar className="h-12 w-12 text-neutral-300 mx-auto mb-4" />
-                <p className="text-neutral-500">No available sessions at this time</p>
-                <p className="text-sm text-neutral-400 mt-2">
-                  Please check back later or contact support
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {availableSessions.map((session) => (
-                  <div
-                    key={session.id}
-                    className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                      selectedSession === session.id
-                        ? 'border-primary-500 bg-primary-50'
-                        : 'border-neutral-200 hover:border-neutral-300'
-                    }`}
-                    onClick={() => setSelectedSession(session.id)}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium">{formatDate(session.session_date)}</p>
-                        <p className="text-sm text-neutral-500">
-                          {session.start_time} - {session.end_time}
-                        </p>
-                        <p className="text-sm text-neutral-500 flex items-center gap-1 mt-1">
-                          <MapPin className="h-3 w-3" />
-                          {session.venue}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        <Badge variant="outline">
-                          {session.available_slots} slots
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setBookingDialog(false)}>Cancel</Button>
-            <Button 
-              onClick={handleBookInterview} 
-              disabled={!selectedSession || bookingLoading}
-              data-testid="confirm-booking-btn"
-            >
-              {bookingLoading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              Confirm Booking
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </DashboardLayout>
   );
 };
