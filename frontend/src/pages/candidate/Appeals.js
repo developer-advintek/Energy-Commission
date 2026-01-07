@@ -276,7 +276,7 @@ const CandidateAppeals = () => {
           <Card>
             <CardHeader>
               <CardTitle>Your Appeals</CardTitle>
-              <CardDescription>History of appeals you've submitted</CardDescription>
+              <CardDescription>History of appeals you have submitted</CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
