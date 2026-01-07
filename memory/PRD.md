@@ -257,6 +257,22 @@ Build a comprehensive examination and competency certification management system
 - Performance optimization for large datasets
 - Add pagination for list views
 
+### 2026-01-07 - P1 Reschedule Request UI (Session 14)
+- [x] **Candidate Bookings Page - Reschedule Button & Modal**
+  - Added "Reschedule" button for confirmed bookings
+  - Modal with reason input (required) and optional document upload
+  - Reschedule Requests tab showing request status (pending/approved/rejected)
+  - Stats card showing "Reschedule Pending" count
+- [x] **Staff Reschedule Management Page** (`/staff/reschedule-requests`)
+  - Tabs for Pending/Approved/Rejected/All requests
+  - Stats cards: Total, Pending Review, Approved, Rejected
+  - Approve/Reject buttons with review modal
+  - Review notes input for staff feedback
+  - Candidate info enrichment (name, email) in requests list
+- [x] **Navigation Updates**
+  - Added "Reschedule" link to Staff sidebar navigation
+- [x] **Testing**: 15/15 backend tests passed, all frontend UI verified
+
 ### 2026-01-07 - P0 Fixes: Strict Interview Control & Certificate Logic (Session 13)
 - [x] **P0 FIX 1: Strict Interview Control - Candidates CANNOT self-book interviews**
   - Removed POST `/api/candidate/interview-bookings` endpoint (now returns 404)
