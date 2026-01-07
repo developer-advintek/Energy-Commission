@@ -6001,6 +6001,10 @@ async def issue_certificate_from_interview(
     exam_type = await db.exam_types.find_one({"id": written_result["exam_type_id"]}, {"_id": 0})
     user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0})
     
+    # Get application for IC/passport info
+    application = await db.written_exam_applications.find_one({"id": written_result.get("application_id")}, {"_id": 0})
+    candidate_ic = application.get("applicant_details", {}).get("ic_passport") if application else None
+    
     # Generate certificate
     cert_id = generate_uuid()
     cert_number = f"CERT-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{cert_id[:8].upper()}"
@@ -6009,11 +6013,13 @@ async def issue_certificate_from_interview(
         "id": cert_id,
         "certificate_number": cert_number,
         "candidate_id": interview_result["candidate_id"],
+        "application_id": written_result.get("application_id"),
         "result_id": written_result["id"],
         "interview_result_id": result_id,
         "exam_type_id": written_result["exam_type_id"],
         "exam_type_name": exam_type.get("name") if exam_type else "N/A",
         "candidate_name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A",
+        "candidate_ic": candidate_ic,
         "competency_class": exam_type.get("competency_class") if exam_type else None,
         "score": written_result.get("percentage"),
         "interview_score": interview_result.get("average_score"),
