@@ -404,7 +404,10 @@ const BookingsPage = () => {
                                         )}
                                         Hall Ticket
                                       </Button>
-                                      {!hasPendingRequest(booking.id) && (
+                                      {/* RULE: No reschedule for PASSED exams */}
+                                      {!hasPendingRequest(booking.id) && 
+                                       booking.application_status !== 'passed' && 
+                                       booking.application_status !== 'eligible_for_interview' && (
                                         <Button
                                           size="sm"
                                           variant="outline"
