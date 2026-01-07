@@ -264,15 +264,18 @@ function App() {
               </ProtectedRoute>
             } />
 
+            {/* Institution Public Route */}
+            <Route path="/institution/register" element={<InstitutionRegister />} />
+
             {/* Institution Routes */}
             <Route path="/institution" element={
               <ProtectedRoute allowedRoles={['institution_admin']}>
                 <InstitutionDashboard />
               </ProtectedRoute>
             } />
-            <Route path="/institution/*" element={
+            <Route path="/institution/batches" element={
               <ProtectedRoute allowedRoles={['institution_admin']}>
-                <InstitutionDashboard />
+                <StudentBatches />
               </ProtectedRoute>
             } />
 
