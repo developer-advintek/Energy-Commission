@@ -487,10 +487,25 @@ const BookingsPage = () => {
                         
                         {request.status === 'approved' && (
                           <div className="mt-4 p-3 bg-green-50 rounded-lg border border-green-200">
-                            <p className="text-sm text-green-700">
-                              <CheckCircle className="h-4 w-4 inline mr-1" />
-                              Your reschedule request has been approved. Please check available sessions and book a new slot.
-                            </p>
+                            <div className="flex items-start justify-between gap-4">
+                              <div>
+                                <p className="text-sm text-green-700 font-medium">
+                                  <CheckCircle className="h-4 w-4 inline mr-1" />
+                                  Reschedule Approved
+                                </p>
+                                <p className="text-sm text-green-600 mt-1">
+                                  Your original booking has been cancelled. Please select and book a new exam session.
+                                </p>
+                              </div>
+                              <Button
+                                size="sm"
+                                onClick={() => window.location.href = '/candidate/applications'}
+                                data-testid={`book-new-session-${request.id}`}
+                              >
+                                <Calendar className="h-4 w-4 mr-1" />
+                                Book New Session
+                              </Button>
+                            </div>
                           </div>
                         )}
                         
