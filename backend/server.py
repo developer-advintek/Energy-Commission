@@ -6675,6 +6675,289 @@ async def reject_institution(
     return {"message": "Institution rejected"}
 
 
+# ============ INSTITUTION ACCREDITATION CERTIFICATE ============
+
+@api_router.post("/staff/institutions/{institution_id}/issue-accreditation-certificate")
+async def issue_institution_accreditation_certificate(
+    institution_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Issue accreditation certificate to institution after approval + audit"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"id": institution_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    if institution.get("accreditation_status") not in ["approved", "accredited"]:
+        raise HTTPException(status_code=400, detail="Institution must be approved first")
+    
+    # Check if certificate already exists
+    existing_cert = await db.institution_certificates.find_one(
+        {"institution_id": institution_id, "status": "active"},
+        {"_id": 0}
+    )
+    if existing_cert:
+        raise HTTPException(status_code=400, detail="Active accreditation certificate already exists")
+    
+    # Check for completed audit with compliant status (optional but recommended)
+    latest_audit = await db.audit_reports.find_one(
+        {"institution_id": institution_id, "compliance_status": {"$in": ["compliant", "partial"]}},
+        {"_id": 0},
+        sort=[("created_at", -1)]
+    )
+    
+    # Generate certificate
+    cert_id = generate_uuid()
+    cert_number = f"ACC-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{cert_id[:8].upper()}"
+    issue_date = datetime.now(timezone.utc)
+    expiry_date = issue_date + timedelta(days=365 * 3)  # 3 years validity
+    
+    certificate = {
+        "id": cert_id,
+        "certificate_number": cert_number,
+        "institution_id": institution_id,
+        "institution_name": institution["name"],
+        "registration_number": institution.get("registration_number"),
+        "issue_date": issue_date.isoformat(),
+        "expiry_date": expiry_date.isoformat(),
+        "issued_by": user_id,
+        "audit_report_id": latest_audit["id"] if latest_audit else None,
+        "audit_score": latest_audit.get("overall_score") if latest_audit else None,
+        "status": "active",
+        "created_at": issue_date.isoformat(),
+        "updated_at": issue_date.isoformat()
+    }
+    await db.institution_certificates.insert_one(certificate)
+    
+    # Update institution
+    await db.institutions.update_one(
+        {"id": institution_id},
+        {"$set": {
+            "accreditation_status": "accredited",
+            "accreditation_certificate_id": cert_id,
+            "accreditation_certificate_number": cert_number,
+            "accreditation_expiry": expiry_date.isoformat(),
+            "updated_at": issue_date.isoformat()
+        }}
+    )
+    
+    # Notify institution
+    if institution.get("user_id"):
+        await create_notification(
+            user_id=institution["user_id"],
+            subject="Accreditation Certificate Issued",
+            message=f"Your institution has been issued an accreditation certificate. Certificate Number: {cert_number}. Valid until: {expiry_date.strftime('%d %B %Y')}.",
+            notification_type="in_app"
+        )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="institution_certificates",
+        entity_type="accreditation_certificate",
+        entity_id=cert_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Issued accreditation certificate {cert_number} to {institution['name']}"
+    )
+    
+    return {
+        "certificate_id": cert_id,
+        "certificate_number": cert_number,
+        "expiry_date": expiry_date.isoformat(),
+        "message": "Accreditation certificate issued successfully"
+    }
+
+
+@api_router.get("/institution/accreditation-certificate")
+async def get_institution_accreditation_certificate(
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Get institution's accreditation certificate details"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    certificate = await db.institution_certificates.find_one(
+        {"institution_id": institution["id"], "status": "active"},
+        {"_id": 0}
+    )
+    
+    return {"certificate": certificate, "institution": institution}
+
+
+@api_router.get("/institution/accreditation-certificate/pdf")
+async def download_institution_accreditation_certificate_pdf(
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Download institution accreditation certificate as PDF"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    certificate = await db.institution_certificates.find_one(
+        {"institution_id": institution["id"], "status": "active"},
+        {"_id": 0}
+    )
+    if not certificate:
+        raise HTTPException(status_code=404, detail="No active accreditation certificate found")
+    
+    # Generate PDF
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=landscape(A4), topMargin=1*cm, bottomMargin=1*cm)
+    elements = []
+    styles = getSampleStyleSheet()
+    
+    # Certificate styles
+    title_style = ParagraphStyle(
+        'CertTitle',
+        parent=styles['Heading1'],
+        fontSize=28,
+        alignment=1,
+        spaceAfter=20,
+        textColor=colors.HexColor('#1e3a5f')
+    )
+    subtitle_style = ParagraphStyle(
+        'CertSubtitle',
+        parent=styles['Normal'],
+        fontSize=16,
+        alignment=1,
+        spaceAfter=30,
+        textColor=colors.HexColor('#4a5568')
+    )
+    body_style = ParagraphStyle(
+        'CertBody',
+        parent=styles['Normal'],
+        fontSize=14,
+        alignment=1,
+        spaceAfter=15
+    )
+    
+    # Header
+    elements.append(Spacer(1, 1*cm))
+    elements.append(Paragraph("SURUHANJAYA TENAGA", title_style))
+    elements.append(Paragraph("ENERGY COMMISSION OF MALAYSIA", subtitle_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Certificate title
+    cert_title_style = ParagraphStyle(
+        'CertMainTitle',
+        parent=styles['Heading1'],
+        fontSize=24,
+        alignment=1,
+        spaceAfter=20,
+        textColor=colors.HexColor('#2d5016')
+    )
+    elements.append(Paragraph("CERTIFICATE OF ACCREDITATION", cert_title_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Certificate content
+    elements.append(Paragraph("This is to certify that", body_style))
+    elements.append(Spacer(1, 0.3*cm))
+    
+    inst_style = ParagraphStyle(
+        'InstName',
+        parent=styles['Heading2'],
+        fontSize=20,
+        alignment=1,
+        spaceAfter=10,
+        textColor=colors.HexColor('#1e3a5f')
+    )
+    elements.append(Paragraph(f"<b>{institution['name']}</b>", inst_style))
+    elements.append(Paragraph(f"Registration No: {institution.get('registration_number', 'N/A')}", body_style))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    elements.append(Paragraph(
+        "has been duly accredited as a Training Provider for Electrical Competency Certification",
+        body_style
+    ))
+    elements.append(Paragraph(
+        "in accordance with the regulations of the Energy Commission of Malaysia.",
+        body_style
+    ))
+    elements.append(Spacer(1, 0.5*cm))
+    
+    # Certificate details
+    details_style = ParagraphStyle(
+        'Details',
+        parent=styles['Normal'],
+        fontSize=12,
+        alignment=1,
+        spaceAfter=8
+    )
+    elements.append(Paragraph(f"Certificate Number: <b>{certificate['certificate_number']}</b>", details_style))
+    elements.append(Paragraph(f"Issue Date: <b>{certificate['issue_date'][:10]}</b>", details_style))
+    elements.append(Paragraph(f"Valid Until: <b>{certificate['expiry_date'][:10]}</b>", details_style))
+    
+    # QR Code
+    elements.append(Spacer(1, 0.5*cm))
+    verification_url = f"{os.environ.get('REACT_APP_BACKEND_URL', '')}/verify/institution/{certificate['certificate_number']}"
+    qr = qrcode.QRCode(version=1, box_size=4, border=2)
+    qr.add_data(verification_url)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    qr_buffer = io.BytesIO()
+    qr_img.save(qr_buffer, format='PNG')
+    qr_buffer.seek(0)
+    elements.append(Image(qr_buffer, width=2*cm, height=2*cm))
+    elements.append(Paragraph("Scan to verify", details_style))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=accreditation_certificate_{certificate['certificate_number']}.pdf"
+        }
+    )
+
+
+@api_router.get("/verify/institution/{certificate_number}")
+async def verify_institution_certificate(certificate_number: str):
+    """Public endpoint to verify institution accreditation certificate"""
+    certificate = await db.institution_certificates.find_one(
+        {"certificate_number": certificate_number},
+        {"_id": 0}
+    )
+    
+    if not certificate:
+        return {
+            "valid": False,
+            "message": "Certificate not found",
+            "certificate_number": certificate_number
+        }
+    
+    # Check expiry
+    expiry = datetime.fromisoformat(certificate["expiry_date"].replace('Z', '+00:00'))
+    is_expired = expiry < datetime.now(timezone.utc)
+    
+    institution = await db.institutions.find_one(
+        {"id": certificate["institution_id"]},
+        {"_id": 0, "name": 1, "registration_number": 1, "address": 1}
+    )
+    
+    return {
+        "valid": certificate["status"] == "active" and not is_expired,
+        "certificate_number": certificate_number,
+        "institution_name": certificate.get("institution_name"),
+        "registration_number": certificate.get("registration_number"),
+        "issue_date": certificate.get("issue_date"),
+        "expiry_date": certificate.get("expiry_date"),
+        "status": "expired" if is_expired else certificate["status"],
+        "institution_address": institution.get("address") if institution else None
+    }
+
+
 # ============ INSTITUTION ADMIN: BATCH UPLOAD ============
 
 def generate_batch_number():
