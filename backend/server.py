@@ -658,7 +658,99 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
     if active_role:
         user_with_roles["active_role"] = active_role
     
+    # Get role-specific IDs
+    system_ids = {"user_id": user_id}
+    
+    # Check for candidate profile
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0, "id": 1})
+    if candidate:
+        system_ids["candidate_id"] = candidate["id"]
+    
+    # Check for staff profile
+    staff = await db.staff.find_one({"user_id": user_id}, {"_id": 0, "id": 1, "employee_id": 1})
+    if staff:
+        system_ids["staff_id"] = staff["id"]
+        system_ids["employee_id"] = staff.get("employee_id")
+    
+    # Check for interviewer profile
+    interviewer = await db.interviewers.find_one({"user_id": user_id}, {"_id": 0, "id": 1})
+    if interviewer:
+        system_ids["interviewer_id"] = interviewer["id"]
+    
+    # Check for auditor profile
+    auditor = await db.auditors.find_one({"user_id": user_id}, {"_id": 0, "id": 1, "auditor_id": 1})
+    if auditor:
+        system_ids["auditor_id"] = auditor["id"]
+        system_ids["auditor_number"] = auditor.get("auditor_id")
+    
+    # Check for institution admin
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0, "id": 1})
+    if institution:
+        system_ids["institution_id"] = institution["id"]
+    
+    user_with_roles["system_ids"] = system_ids
+    
     return user_with_roles
+
+
+class ProfileUpdate(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    phone: Optional[str] = None
+    address: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    nationality: Optional[str] = None
+
+
+@api_router.put("/auth/profile")
+async def update_profile(
+    profile_data: ProfileUpdate,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Update current user profile"""
+    user_id = current_user.get("sub")
+    
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Build update data (only non-None fields)
+    update_data = {}
+    if profile_data.first_name is not None:
+        update_data["first_name"] = profile_data.first_name
+    if profile_data.last_name is not None:
+        update_data["last_name"] = profile_data.last_name
+    if profile_data.phone is not None:
+        update_data["phone"] = profile_data.phone
+    if profile_data.address is not None:
+        update_data["address"] = profile_data.address
+    if profile_data.date_of_birth is not None:
+        update_data["date_of_birth"] = profile_data.date_of_birth
+    if profile_data.nationality is not None:
+        update_data["nationality"] = profile_data.nationality
+    
+    if not update_data:
+        return {"message": "No changes to update"}
+    
+    update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
+    
+    await db.users.update_one({"id": user_id}, {"$set": update_data})
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=user.get("email"),
+        action_type="UPDATE",
+        module="profile",
+        entity_type="user",
+        entity_id=user_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description="Profile updated"
+    )
+    
+    return {"message": "Profile updated successfully"}
 
 
 # ============ USER MANAGEMENT (Admin) ============
