@@ -248,10 +248,6 @@ metadata:
 
 test_plan:
   current_focus:
-    - "P1 - Digital Accreditation Certificate - Issue endpoint"
-    - "P1 - Digital Accreditation Certificate - Download endpoint"
-    - "P1 - Profile Update endpoint"
-    - "P2 - Bulk Question Import endpoint"
     - "P1 - Staff Issue Certificate UI"
     - "P1 - Institution Download Certificate UI"
     - "P1 - Profile Page"
