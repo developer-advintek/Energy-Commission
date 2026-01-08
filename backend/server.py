@@ -1619,7 +1619,7 @@ async def bulk_import_questions(
         marks = 1
         try:
             marks = int(row.get('marks', 1))
-        except:
+        except (ValueError, TypeError):
             pass
         
         question_type = str(row.get('question_type', 'mcq')).strip().lower()
