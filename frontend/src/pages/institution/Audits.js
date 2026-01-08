@@ -241,25 +241,135 @@ const InstitutionAudits = () => {
           </Card>
         )}
 
+        {/* Upcoming/Scheduled Audits - Prominent Section */}
+        {audits.filter(a => a.status === 'scheduled').length > 0 && (
+          <Card className="border-blue-200 bg-blue-50/30">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-blue-900">
+                <Calendar className="h-5 w-5" />
+                Upcoming Audits
+              </CardTitle>
+              <CardDescription>Scheduled audits requiring your preparation</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {audits.filter(a => a.status === 'scheduled').map((audit) => (
+                  <Card key={audit.id} className="bg-white border-blue-200" data-testid={`scheduled-audit-${audit.id}`}>
+                    <CardContent className="p-5">
+                      <div className="flex flex-col lg:flex-row gap-6">
+                        {/* Left: Main Info */}
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-3">
+                            {getStatusBadge(audit.status)}
+                            <Badge variant="outline" className="capitalize">{audit.audit_type} Audit</Badge>
+                          </div>
+                          
+                          {/* Audit Date - Prominent */}
+                          <div className="flex items-center gap-3 p-3 bg-blue-100 rounded-lg mb-4">
+                            <div className="w-12 h-12 bg-blue-200 rounded-lg flex items-center justify-center">
+                              <Calendar className="h-6 w-6 text-blue-700" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-blue-600 font-medium">Scheduled Date</p>
+                              <p className="text-xl font-bold text-blue-900">{formatDate(audit.scheduled_date)}</p>
+                            </div>
+                          </div>
+
+                          {/* Notes */}
+                          {audit.notes && (
+                            <div className="p-3 bg-neutral-50 rounded-lg">
+                              <p className="text-sm text-neutral-500 flex items-center gap-1">
+                                <Info className="h-4 w-4" />
+                                Notes
+                              </p>
+                              <p className="text-sm mt-1">{audit.notes}</p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Right: Auditor Info */}
+                        <div className="lg:w-64 lg:border-l lg:pl-6">
+                          <p className="text-sm font-medium text-neutral-500 mb-3">Assigned Auditor</p>
+                          <div className="flex items-start gap-3">
+                            <div className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center">
+                              <User className="h-5 w-5 text-primary-700" />
+                            </div>
+                            <div>
+                              <p className="font-medium">{audit.auditor_name || 'Not Assigned'}</p>
+                              {audit.auditor_email && (
+                                <p className="text-sm text-neutral-500 flex items-center gap-1 mt-1">
+                                  <Mail className="h-3 w-3" />
+                                  {audit.auditor_email}
+                                </p>
+                              )}
+                              {audit.auditor_phone && (
+                                <p className="text-sm text-neutral-500 flex items-center gap-1">
+                                  <Phone className="h-3 w-3" />
+                                  {audit.auditor_phone}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Checklist Info */}
+                          {audit.checklist_template && (
+                            <div className="mt-4 p-3 bg-neutral-50 rounded-lg">
+                              <p className="text-xs text-neutral-500 mb-1">Audit Areas</p>
+                              <div className="flex flex-wrap gap-1">
+                                {audit.checklist_template.slice(0, 4).map((section, idx) => (
+                                  <Badge key={idx} variant="outline" className="text-xs">
+                                    {section.section_name || section.name}
+                                  </Badge>
+                                ))}
+                                {audit.checklist_template.length > 4 && (
+                                  <Badge variant="outline" className="text-xs">
+                                    +{audit.checklist_template.length - 4} more
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Preparation Reminder */}
+                      <Alert className="mt-4 border-yellow-200 bg-yellow-50">
+                        <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                        <AlertDescription className="text-yellow-700">
+                          Please ensure all documentation, safety records, and compliance certificates are ready for inspection.
+                        </AlertDescription>
+                      </Alert>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {/* Audits List */}
         <Card>
           <CardHeader>
             <CardTitle>Audit History</CardTitle>
-            <CardDescription>Scheduled and completed audits for your institution</CardDescription>
+            <CardDescription>Completed and past audits for your institution</CardDescription>
           </CardHeader>
           <CardContent>
-            {audits.length === 0 ? (
+            {audits.filter(a => a.status !== 'scheduled').length === 0 && audits.filter(a => a.status === 'scheduled').length === 0 ? (
               <div className="text-center py-12">
                 <ClipboardCheck className="h-16 w-16 text-neutral-300 mx-auto mb-4" />
                 <h3 className="font-heading font-semibold text-lg mb-2">No Audits</h3>
                 <p className="text-neutral-500">No audits have been scheduled for your institution yet.</p>
               </div>
+            ) : audits.filter(a => a.status !== 'scheduled').length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-neutral-500">No completed audits yet. Your upcoming audits are shown above.</p>
+              </div>
             ) : (
               <div className="space-y-4">
-                {audits.map((audit) => (
+                {audits.filter(a => a.status !== 'scheduled').map((audit) => (
                   <Card key={audit.id} className="overflow-hidden" data-testid={`audit-${audit.id}`}>
                     <div className="flex">
-                      <div className={`w-2 ${audit.status === 'scheduled' ? 'bg-blue-500' : audit.status === 'completed' ? 'bg-green-500' : 'bg-yellow-500'}`} />
+                      <div className={`w-2 ${audit.status === 'completed' ? 'bg-green-500' : audit.status === 'in_progress' ? 'bg-yellow-500' : 'bg-neutral-400'}`} />
                       <CardContent className="p-4 flex-1">
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                           <div>
