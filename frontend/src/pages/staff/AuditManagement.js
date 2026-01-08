@@ -353,11 +353,14 @@ const AuditManagement = () => {
                   <SelectValue placeholder="Select institution" />
                 </SelectTrigger>
                 <SelectContent>
-                  {institutions.filter(i => i.accreditation_status === 'approved' || i.accreditation_status === 'accredited').map((inst) => (
+                  {institutions.filter(i => ['active', 'under_review'].includes(i.accreditation_status)).map((inst) => (
                     <SelectItem key={inst.id} value={inst.id}>{inst.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {institutions.filter(i => ['active', 'under_review'].includes(i.accreditation_status)).length === 0 && (
+                <p className="text-sm text-yellow-600">No active institutions available for audit. Activate pending institutions first.</p>
+              )}
             </div>
             
             <div className="space-y-2">
