@@ -494,6 +494,10 @@ class STEnergyAPITester:
         if admin_login_success or registration_success:
             self.test_authenticated_endpoints()
             self.test_candidate_workflows()
+            
+            # Test P1 & P2 features (requires admin token)
+            if admin_login_success:
+                self.test_p1_p2_features()
         
         # Print summary
         self.print_summary()
