@@ -2929,7 +2929,7 @@ async def download_hall_ticket_pdf(
     import qrcode
     from io import BytesIO
     
-    verification_url = f"{os.environ.get('FRONTEND_URL', 'https://energycert-system.preview.emergentagent.com')}/verify/application/{application_id}"
+    verification_url = f"{os.environ.get('FRONTEND_URL', 'https://energycert-portal.preview.emergentagent.com')}/verify/application/{application_id}"
     qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=4, border=2)
     qr.add_data(verification_url)
     qr.make(fit=True)
@@ -4736,7 +4736,7 @@ async def download_certificate_pdf(
     
     # Generate QR code for verification
     import qrcode
-    verification_url = f"{os.environ.get('FRONTEND_URL', 'https://energycert-system.preview.emergentagent.com')}/verify/certificate/{certificate['certificate_number']}"
+    verification_url = f"{os.environ.get('FRONTEND_URL', 'https://energycert-portal.preview.emergentagent.com')}/verify/certificate/{certificate['certificate_number']}"
     qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=5, border=2)
     qr.add_data(verification_url)
     qr.make(fit=True)

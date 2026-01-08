@@ -10,7 +10,7 @@ import os
 import uuid
 from datetime import datetime
 
-BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://energycert-system.preview.emergentagent.com').rstrip('/')
+BASE_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://energycert-portal.preview.emergentagent.com').rstrip('/')
 
 # Test data
 ADMIN_EMAIL = "admin@st-energy.gov.my"
