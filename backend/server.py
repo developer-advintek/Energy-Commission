@@ -6767,10 +6767,17 @@ async def update_institution_accreditation(
     request: Request,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """Update institution accreditation status (Phase 9)"""
+    """Update institution accreditation status
+    
+    Workflow:
+    1. pending -> active (account activation, can log in)
+    2. active -> under_review (audit scheduled)
+    3. under_review -> approved (accreditation approved after audit)
+    4. approved -> accredited (certificate issued - done via issue-certificate endpoint)
+    """
     user_id = current_user.get("sub")
     
-    valid_statuses = ["pending", "approved", "rejected", "suspended", "revoked"]
+    valid_statuses = ["pending", "active", "under_review", "approved", "rejected", "suspended", "revoked"]
     if data.status not in valid_statuses:
         raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
     
@@ -6788,7 +6795,14 @@ async def update_institution_accreditation(
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     
-    if data.status == "approved":
+    # Handle different status transitions
+    if data.status == "active":
+        # Account activation - institution can now log in
+        update_data["is_active"] = True
+        update_data["activated_by"] = user_id
+        update_data["activated_at"] = datetime.now(timezone.utc).isoformat()
+    elif data.status == "approved":
+        # Accreditation approved after audit
         update_data["is_active"] = True
         update_data["approved_by"] = user_id
         update_data["approved_at"] = datetime.now(timezone.utc).isoformat()
@@ -6799,7 +6813,7 @@ async def update_institution_accreditation(
     
     # Activate/deactivate the admin user
     if institution.get("user_id"):
-        if data.status == "approved":
+        if data.status in ["active", "under_review", "approved"]:
             await db.users.update_one(
                 {"id": institution["user_id"]},
                 {"$set": {"is_active": True, "is_verified": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
@@ -6812,24 +6826,27 @@ async def update_institution_accreditation(
         
         # Notify institution admin
         message_map = {
-            "approved": f"Your institution '{institution['name']}' has been accredited. You can now log in and manage student batches.",
+            "active": f"Your institution '{institution['name']}' account has been activated. You can now log in to the system. An audit will be scheduled before final accreditation.",
+            "under_review": f"An audit has been scheduled for your institution '{institution['name']}'. Please prepare for the audit.",
+            "approved": f"Your institution '{institution['name']}' has been approved for accreditation after successful audit. Your certificate will be issued shortly.",
             "rejected": f"Your institution accreditation application has been rejected. Reason: {data.notes or 'Not specified'}",
             "suspended": f"Your institution '{institution['name']}' has been suspended. Please contact ST Energy Commission for more information.",
             "revoked": f"Your institution accreditation has been revoked. Please contact ST Energy Commission for more information."
         }
         
-        notification = {
-            "id": generate_uuid(),
-            "user_id": institution["user_id"],
-            "type": f"institution_{data.status}",
-            "subject": f"Institution Accreditation: {data.status.upper()}",
-            "message": message_map.get(data.status, f"Your institution status has been updated to: {data.status}"),
-            "reference_type": "institution",
-            "reference_id": institution_id,
-            "is_read": False,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.notifications.insert_one(notification)
+        if data.status in message_map:
+            notification = {
+                "id": generate_uuid(),
+                "user_id": institution["user_id"],
+                "type": f"institution_{data.status}",
+                "subject": f"Institution Status: {data.status.upper().replace('_', ' ')}",
+                "message": message_map.get(data.status),
+                "reference_type": "institution",
+                "reference_id": institution_id,
+                "is_read": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.notifications.insert_one(notification)
     
     # Log audit
     await log_audit(
@@ -6843,10 +6860,10 @@ async def update_institution_accreditation(
         new_value={"status": data.status, "notes": data.notes},
         ip_address=get_client_ip(request),
         user_agent=get_user_agent(request),
-        description=f"Updated institution accreditation: {old_status} -> {data.status}"
+        description=f"Updated institution status: {old_status} -> {data.status}"
     )
     
-    return {"message": f"Institution accreditation {data.status}"}
+    return {"message": f"Institution status updated to {data.status}"}
 
 
 # ============ ST STAFF: INSTITUTION APPROVAL ============
