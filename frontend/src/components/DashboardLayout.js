@@ -66,14 +66,13 @@ const navItems = {
     { label: 'Student Batches', icon: Users, path: '/institution/batches' },
     { label: 'Accreditation', icon: Award, path: '/institution/accreditation' },
     { label: 'Audits', icon: ClipboardCheck, path: '/institution/audits' },
+    { label: 'Appeals', icon: Shield, path: '/institution/appeals' },
   ],
   interviewer: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/interviewer' },
   ],
   auditor: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/auditor' },
-    { label: 'Scheduled Audits', icon: Calendar, path: '/auditor/audits' },
-    { label: 'Reports', icon: FileText, path: '/auditor/reports' },
   ],
 };
 
