@@ -206,7 +206,7 @@ const ProfilePage = () => {
               <Alert className="border-neutral-200 bg-neutral-50">
                 <Shield className="h-4 w-4" />
                 <AlertDescription>
-                  Click "Show" to reveal your system identifiers. These IDs are used for support and reference purposes.
+                  Click &quot;Show&quot; to reveal your system identifiers. These IDs are used for support and reference purposes.
                 </AlertDescription>
               </Alert>
             )}
