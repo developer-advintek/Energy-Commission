@@ -100,6 +100,28 @@ const InstitutionAccreditation = () => {
   const isRejected = status === 'rejected';
   const isSuspended = status === 'suspended' || status === 'revoked';
 
+  const handleDownloadCertificate = async () => {
+    setDownloading(true);
+    try {
+      const response = await api.get('/institution/accreditation-certificate/pdf', {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `accreditation_certificate_${certificate?.certificate_number || 'cert'}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Certificate downloaded successfully');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to download certificate');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-6" data-testid="institution-accreditation">
