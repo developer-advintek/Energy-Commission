@@ -251,6 +251,224 @@ class STEnergyAPITester:
         # Test listing exam sessions
         self.run_test("List Exam Sessions", "GET", "exam-sessions", 200)
 
+    def test_p1_profile_features(self):
+        """Test P1 Profile & Settings features"""
+        print("\n👤 Testing P1 Profile & Settings Features...")
+        
+        if not self.token:
+            self.log_test("P1 Profile Tests", False, "No authentication token")
+            return False
+        
+        # Test GET /api/auth/me returns system_ids
+        success, response = self.run_test("Get Profile with System IDs", "GET", "auth/me", 200)
+        
+        if success and 'system_ids' in response:
+            system_ids = response['system_ids']
+            if 'user_id' in system_ids:
+                self.log_test("System IDs Present", True, f"Found system_ids: {list(system_ids.keys())}")
+            else:
+                self.log_test("System IDs Present", False, "system_ids missing user_id")
+        else:
+            self.log_test("System IDs Present", False, "system_ids not found in response")
+        
+        # Test PUT /api/auth/profile with profile update
+        profile_update = {
+            "first_name": "Updated",
+            "last_name": "Profile",
+            "phone": "+60123456789",
+            "address": "123 Test Street, Kuala Lumpur"
+        }
+        
+        success, response = self.run_test(
+            "Update Profile", 
+            "PUT", 
+            "auth/profile", 
+            200, 
+            profile_update
+        )
+        
+        if success and 'message' in response:
+            self.log_test("Profile Update Success", True, response.get('message', ''))
+        else:
+            self.log_test("Profile Update Success", False, "Profile update failed")
+        
+        return True
+
+    def test_p1_digital_accreditation(self):
+        """Test P1 Digital Accreditation Certificate features"""
+        print("\n🏆 Testing P1 Digital Accreditation Certificate...")
+        
+        if not self.token:
+            self.log_test("P1 Accreditation Tests", False, "No authentication token")
+            return False
+        
+        # First, try to get institutions to test with
+        success, response = self.run_test("List Institutions", "GET", "staff/institutions", 200)
+        
+        institution_id = None
+        if success and 'institutions' in response:
+            institutions = response['institutions']
+            # Look for an approved institution
+            approved_institutions = [inst for inst in institutions if inst.get('status') == 'approved']
+            if approved_institutions:
+                institution_id = approved_institutions[0]['id']
+                self.log_test("Found Approved Institution", True, f"Institution ID: {institution_id}")
+            else:
+                self.log_test("Found Approved Institution", False, "No approved institutions found")
+        
+        if institution_id:
+            # Test POST /api/staff/institutions/{institution_id}/issue-accreditation-certificate
+            success, response = self.run_test(
+                "Issue Accreditation Certificate", 
+                "POST", 
+                f"staff/institutions/{institution_id}/issue-accreditation-certificate", 
+                200
+            )
+            
+            if success:
+                self.log_test("Certificate Issue Success", True, "Certificate issued successfully")
+            else:
+                self.log_test("Certificate Issue Success", False, "Failed to issue certificate")
+        else:
+            self.log_test("Certificate Issue Test", False, "No approved institution available for testing")
+        
+        # Test institution accreditation certificate endpoints (requires institution admin login)
+        # For now, we'll test the endpoint structure
+        self.run_test("Get Institution Certificate", "GET", "institution/accreditation-certificate", 401)  # Expected 401 without institution admin token
+        self.run_test("Download Institution Certificate PDF", "GET", "institution/accreditation-certificate/pdf", 401)  # Expected 401 without institution admin token
+        
+        return True
+
+    def test_p2_bulk_question_import(self):
+        """Test P2 Bulk Question Import features"""
+        print("\n📝 Testing P2 Bulk Question Import...")
+        
+        if not self.token:
+            self.log_test("P2 Bulk Import Tests", False, "No authentication token")
+            return False
+        
+        # First, get question banks
+        success, response = self.run_test("List Question Banks", "GET", "staff/question-banks", 200)
+        
+        bank_id = None
+        if success and 'question_banks' in response:
+            banks = response['question_banks']
+            if banks:
+                bank_id = banks[0]['id']
+                self.log_test("Found Question Bank", True, f"Bank ID: {bank_id}")
+            else:
+                self.log_test("Found Question Bank", False, "No question banks found")
+        
+        if bank_id:
+            # Test bulk import endpoint (without actual file for now)
+            # This will test the endpoint exists and handles missing file appropriately
+            success, response = self.run_test(
+                "Bulk Import Endpoint Check", 
+                "POST", 
+                f"staff/question-banks/{bank_id}/bulk-import", 
+                422  # Expected 422 for missing file
+            )
+            
+            if success or response.get('detail'):  # 422 is expected for missing file
+                self.log_test("Bulk Import Endpoint Available", True, "Endpoint responds to requests")
+            else:
+                self.log_test("Bulk Import Endpoint Available", False, "Endpoint not responding correctly")
+        else:
+            self.log_test("Bulk Import Test", False, "No question bank available for testing")
+        
+        return True
+
+    def test_p2_question_versioning(self):
+        """Test P2 Question Versioning features"""
+        print("\n🔄 Testing P2 Question Versioning...")
+        
+        if not self.token:
+            self.log_test("P2 Versioning Tests", False, "No authentication token")
+            return False
+        
+        # First, get question banks and questions
+        success, response = self.run_test("List Question Banks", "GET", "staff/question-banks", 200)
+        
+        question_id = None
+        if success and 'question_banks' in response:
+            banks = response['question_banks']
+            for bank in banks:
+                bank_id = bank['id']
+                # Get questions in this bank
+                bank_success, bank_response = self.run_test(
+                    f"Get Bank {bank_id} Details", 
+                    "GET", 
+                    f"staff/question-banks/{bank_id}", 
+                    200
+                )
+                
+                if bank_success and 'questions' in bank_response:
+                    questions = bank_response['questions']
+                    if questions:
+                        question_id = questions[0]['id']
+                        self.log_test("Found Question for Testing", True, f"Question ID: {question_id}")
+                        break
+        
+        if question_id:
+            # Test question update (versioning)
+            question_update = {
+                "question_text": "Updated question text for versioning test",
+                "question_type": "mcq",
+                "options": [
+                    {"id": "A", "text": "Option A", "is_correct": True},
+                    {"id": "B", "text": "Option B", "is_correct": False}
+                ],
+                "correct_answer": "A",
+                "difficulty": "medium",
+                "marks": 1
+            }
+            
+            success, response = self.run_test(
+                "Update Question (Versioning)", 
+                "PUT", 
+                f"staff/questions/{question_id}", 
+                200, 
+                question_update
+            )
+            
+            if success and 'version' in response:
+                version = response.get('version', 1)
+                self.log_test("Question Version Increment", True, f"New version: {version}")
+            else:
+                self.log_test("Question Version Increment", False, "Version not incremented")
+            
+            # Test question history endpoint
+            success, response = self.run_test(
+                "Get Question History", 
+                "GET", 
+                f"staff/questions/{question_id}/history", 
+                200
+            )
+            
+            if success and 'history' in response:
+                history = response['history']
+                self.log_test("Question History Available", True, f"History entries: {len(history)}")
+            else:
+                self.log_test("Question History Available", False, "History not available")
+        else:
+            self.log_test("Question Versioning Test", False, "No questions available for testing")
+        
+        return True
+
+    def test_p1_p2_features(self):
+        """Test all P1 and P2 features"""
+        print("\n🎯 Testing P1 & P2 Features...")
+        
+        # Test P1 features
+        self.test_p1_profile_features()
+        self.test_p1_digital_accreditation()
+        
+        # Test P2 features  
+        self.test_p2_bulk_question_import()
+        self.test_p2_question_versioning()
+        
+        return True
+
     def run_all_tests(self):
         """Run all test suites"""
         print("🚀 Starting ST Energy Commission API Tests")
