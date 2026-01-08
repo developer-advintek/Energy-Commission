@@ -648,6 +648,10 @@ const QuestionBankPage = () => {
                 ))}
               </SelectContent>
             </Select>
+            <Button variant="outline" onClick={() => setImportDialogOpen(true)} data-testid="bulk-import-btn">
+              <Upload className="h-4 w-4 mr-2" />
+              Bulk Import
+            </Button>
             <Button onClick={openCreateQuestionDialog} data-testid="add-question-btn">
               <Plus className="h-4 w-4 mr-2" />
               Add Question
