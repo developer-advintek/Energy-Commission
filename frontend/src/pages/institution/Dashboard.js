@@ -91,21 +91,34 @@ const InstitutionDashboard = () => {
   }
 
   const isPending = institution.accreditation_status === 'pending';
-  const isAccredited = institution.accreditation_status === 'approved' || institution.accreditation_status === 'accredited';
+  const isActive = institution.accreditation_status === 'active';
+  const isUnderReview = institution.accreditation_status === 'under_review';
+  const isApproved = institution.accreditation_status === 'approved';
+  const isAccredited = institution.accreditation_status === 'accredited';
+  const isFullyAccredited = isApproved || isAccredited;
+  const canAccessFeatures = isActive || isUnderReview || isApproved || isAccredited;
 
   return (
     <DashboardLayout>
       <div className="space-y-6" data-testid="institution-dashboard">
-        {/* Header */}
+        {/* Header with Accreditation Badge */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="heading-section">{institution.name}</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="heading-section">{institution.name}</h1>
+              {isAccredited && (
+                <div className="flex items-center gap-1 bg-green-600 text-white px-3 py-1 rounded-full text-sm font-medium">
+                  <Award className="h-4 w-4" />
+                  Accredited
+                </div>
+              )}
+            </div>
             <div className="flex items-center gap-3 mt-2">
               {getStatusBadge(institution.accreditation_status)}
               <span className="text-sm text-neutral-500">ID: {institution.id}</span>
             </div>
           </div>
-          {isAccredited && (
+          {canAccessFeatures && (
             <Button onClick={() => navigate('/institution/batches/new')}>
               <Upload className="h-4 w-4 mr-2" />
               Upload Student Batch
@@ -113,13 +126,53 @@ const InstitutionDashboard = () => {
           )}
         </div>
 
-        {/* Pending Status Alert */}
+        {/* Status Alerts */}
         {isPending && (
           <Alert className="border-yellow-200 bg-yellow-50">
             <Clock className="h-4 w-4 text-yellow-600" />
             <AlertDescription className="text-yellow-700">
-              Your institution registration is pending approval by ST Energy Commission.
-              You will be notified once your application is reviewed.
+              <strong>Account pending activation.</strong> Your institution registration is awaiting activation by ST Energy Commission. 
+              You will be notified once your account is activated.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {isActive && (
+          <Alert className="border-blue-200 bg-blue-50">
+            <CheckCircle className="h-4 w-4 text-blue-600" />
+            <AlertDescription className="text-blue-700">
+              <strong>Account activated!</strong> Your account is now active. An audit will be scheduled to verify your institution before accreditation approval.
+              You can now access all features while awaiting the audit.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {isUnderReview && (
+          <Alert className="border-purple-200 bg-purple-50">
+            <Clock className="h-4 w-4 text-purple-600" />
+            <AlertDescription className="text-purple-700">
+              <strong>Under Review.</strong> An audit has been scheduled for your institution. 
+              Please check the <a href="/institution/audits" className="underline font-medium">Audits page</a> for details and prepare for the inspection.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {isApproved && !isAccredited && (
+          <Alert className="border-green-200 bg-green-50">
+            <CheckCircle className="h-4 w-4 text-green-600" />
+            <AlertDescription className="text-green-700">
+              <strong>Accreditation Approved!</strong> Your institution has been approved for accreditation. 
+              Your digital certificate will be issued shortly by ST Energy Commission.
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {isAccredited && institution.accreditation_certificate_number && (
+          <Alert className="border-green-200 bg-green-50">
+            <Award className="h-4 w-4 text-green-600" />
+            <AlertDescription className="text-green-700">
+              <strong>Accredited Institution!</strong> Certificate: <span className="font-mono font-medium">{institution.accreditation_certificate_number}</span>. 
+              <a href="/institution/accreditation" className="underline font-medium ml-1">View & download your certificate</a>
             </AlertDescription>
           </Alert>
         )}
