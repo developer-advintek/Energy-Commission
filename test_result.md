@@ -101,3 +101,150 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+user_problem_statement: "ST Energy Commission Exam & Certification System - Implementing P1 Digital Accreditation Certificate, Profile & Settings, P2 Bulk Question Import, P2 Question Versioning, and Multiple Certificate Templates support"
+
+backend:
+  - task: "P1 - Digital Accreditation Certificate - Issue endpoint"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented POST /staff/institutions/{id}/issue-accreditation-certificate endpoint with PDF generation"
+
+  - task: "P1 - Digital Accreditation Certificate - Download endpoint"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented GET /institution/accreditation-certificate/pdf endpoint"
+
+  - task: "P1 - Profile Update endpoint"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented PUT /auth/profile endpoint with system IDs in GET /auth/me"
+
+  - task: "P2 - Bulk Question Import endpoint"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented POST /staff/question-banks/{id}/bulk-import with CSV/XLSX support"
+
+  - task: "P2 - Question Versioning"
+    implemented: true
+    working: "NA"
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Updated PUT /staff/questions/{id} to track version history, added GET /staff/questions/{id}/history"
+
+frontend:
+  - task: "P1 - Staff Issue Certificate UI"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/pages/staff/InstitutionManagement.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added Issue Certificate button and modal for approved institutions"
+
+  - task: "P1 - Institution Download Certificate UI"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/pages/institution/Accreditation.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Connected Download PDF button to actual endpoint, shows certificate details"
+
+  - task: "P1 - Profile Page"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/pages/common/Profile.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Created Profile page accessible by all roles with system IDs display and edit form"
+
+  - task: "P2 - Bulk Import UI"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/pages/staff/QuestionBank.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added Bulk Import button, dialog with template download, file upload, and result display"
+
+  - task: "P2 - Question Version History UI"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/pages/staff/QuestionBank.js"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Added version badge on questions, History button, and version history dialog"
+
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 23
+  run_ui: true
+
+test_plan:
+  current_focus:
+    - "P1 - Digital Accreditation Certificate - Issue endpoint"
+    - "P1 - Digital Accreditation Certificate - Download endpoint"
+    - "P1 - Profile Update endpoint"
+    - "P2 - Bulk Question Import endpoint"
+    - "P1 - Staff Issue Certificate UI"
+    - "P1 - Institution Download Certificate UI"
+    - "P1 - Profile Page"
+    - "P2 - Bulk Import UI"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: "Implemented all P1 and P2 features. Ready for testing: 1) Digital Accreditation Certificate (Staff issue + Institution download), 2) Profile page with system IDs for all roles, 3) Bulk Question Import with CSV/XLSX, 4) Question Versioning with history tracking. Test credentials: admin@st-energy.gov.my/Admin@123 (staff), register new candidate/institution for testing."
