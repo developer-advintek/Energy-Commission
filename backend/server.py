@@ -1479,6 +1479,23 @@ async def update_question(
     return {"message": "Question updated", "version": new_version}
 
 
+@api_router.get("/staff/questions/{question_id}/history")
+async def get_question_history(
+    question_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get version history of a question"""
+    question = await db.questions.find_one({"id": question_id}, {"_id": 0})
+    if not question:
+        raise HTTPException(status_code=404, detail="Question not found")
+    
+    return {
+        "question_id": question_id,
+        "current_version": question.get("version", 1),
+        "history": question.get("version_history", [])
+    }
+
+
 @api_router.put("/staff/questions/{question_id}/toggle")
 async def toggle_question(
     question_id: str,
