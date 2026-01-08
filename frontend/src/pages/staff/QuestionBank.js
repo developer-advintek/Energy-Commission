@@ -321,6 +321,78 @@ const QuestionBankPage = () => {
     }
   };
 
+  // Bulk Import Functions
+  const handleBulkImport = async () => {
+    if (!importFile) {
+      toast.error('Please select a file');
+      return;
+    }
+    
+    setImporting(true);
+    setImportResult(null);
+    
+    try {
+      const formData = new FormData();
+      formData.append('file', importFile);
+      
+      const response = await api.post(
+        `/staff/question-banks/${selectedBank.id}/bulk-import`,
+        formData,
+        { headers: { 'Content-Type': 'multipart/form-data' } }
+      );
+      
+      setImportResult(response.data);
+      
+      if (response.data.imported > 0) {
+        toast.success(`Imported ${response.data.imported} questions`);
+        fetchBankDetails(selectedBank.id);
+      }
+      
+      if (response.data.errors?.length > 0) {
+        toast.warning(`${response.data.errors.length} rows had errors`);
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to import questions');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const downloadTemplate = () => {
+    const csvContent = `question_text,option_a,option_b,option_c,option_d,correct_answer,difficulty,category,marks
+"What is the maximum voltage for low voltage systems?","230V","415V","1000V","11kV","C","easy","Electrical Safety",1
+"Which gas is used in SF6 circuit breakers?","Nitrogen","Sulfur Hexafluoride","Carbon Dioxide","Argon","B","medium","Circuit Breakers",1`;
+    
+    const blob = new Blob([csvContent], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'question_import_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    toast.success('Template downloaded');
+  };
+
+  // Version History
+  const handleViewHistory = async (question) => {
+    setLoadingHistory(true);
+    setHistoryDialogOpen(true);
+    
+    try {
+      const response = await api.get(`/staff/questions/${question.id}/history`);
+      setSelectedQuestionHistory({
+        question,
+        ...response.data
+      });
+    } catch (error) {
+      toast.error('Failed to load version history');
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
   // Filter questions
   const filteredQuestions = questions.filter(q => {
     const matchesSearch = q.question_text.toLowerCase().includes(searchTerm.toLowerCase()) ||
