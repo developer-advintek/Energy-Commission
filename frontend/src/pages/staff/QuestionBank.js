@@ -767,6 +767,9 @@ const QuestionBankPage = () => {
                           <Badge variant="outline" className="text-xs">{question.category}</Badge>
                         )}
                         <Badge variant="outline" className="text-xs">{question.marks} mark{question.marks > 1 ? 's' : ''}</Badge>
+                        {question.version > 1 && (
+                          <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">v{question.version}</Badge>
+                        )}
                         {!question.is_active && (
                           <Badge className="bg-neutral-200 text-neutral-600">Inactive</Badge>
                         )}
