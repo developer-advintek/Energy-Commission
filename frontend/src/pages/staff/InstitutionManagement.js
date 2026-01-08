@@ -83,8 +83,11 @@ const InstitutionManagement = () => {
 
   const getStatusBadge = (status) => {
     const config = {
-      pending: { class: 'bg-yellow-100 text-yellow-700', label: 'Pending Review', icon: Clock },
-      approved: { class: 'bg-green-100 text-green-700', label: 'Accredited', icon: CheckCircle },
+      pending: { class: 'bg-yellow-100 text-yellow-700', label: 'Pending Activation', icon: Clock },
+      active: { class: 'bg-blue-100 text-blue-700', label: 'Active (Awaiting Audit)', icon: CheckCircle },
+      under_review: { class: 'bg-purple-100 text-purple-700', label: 'Under Review', icon: Clock },
+      approved: { class: 'bg-green-100 text-green-700', label: 'Approved (Awaiting Certificate)', icon: CheckCircle },
+      accredited: { class: 'bg-green-100 text-green-700', label: 'Accredited', icon: CheckCircle },
       rejected: { class: 'bg-red-100 text-red-700', label: 'Rejected', icon: XCircle },
       suspended: { class: 'bg-orange-100 text-orange-700', label: 'Suspended', icon: AlertTriangle },
       revoked: { class: 'bg-red-100 text-red-700', label: 'Revoked', icon: XCircle }
