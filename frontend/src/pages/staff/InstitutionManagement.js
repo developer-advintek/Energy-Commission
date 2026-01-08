@@ -342,17 +342,18 @@ const InstitutionManagement = () => {
                           <Button size="sm" variant="ghost" onClick={() => openDetailModal(inst)} title="View Details">
                             <Eye className="h-4 w-4" />
                           </Button>
+                          {/* Step 1: Pending -> Activate Account */}
                           {inst.accreditation_status === 'pending' && (
                             <>
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="text-green-600 hover:bg-green-50"
-                                onClick={() => openApprovalModal(inst, 'approved')}
-                                data-testid={`approve-btn-${inst.id}`}
+                                className="text-blue-600 hover:bg-blue-50"
+                                onClick={() => openApprovalModal(inst, 'active')}
+                                data-testid={`activate-btn-${inst.id}`}
                               >
                                 <CheckCircle className="h-4 w-4 mr-1" />
-                                Approve
+                                Activate
                               </Button>
                               <Button
                                 size="sm"
@@ -365,7 +366,32 @@ const InstitutionManagement = () => {
                               </Button>
                             </>
                           )}
-                          {(inst.accreditation_status === 'approved' || inst.accreditation_status === 'accredited') && !inst.accreditation_certificate_number && (
+                          {/* Step 3: After Audit -> Approve Accreditation */}
+                          {inst.accreditation_status === 'under_review' && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-green-600 hover:bg-green-50"
+                                onClick={() => openApprovalModal(inst, 'approved')}
+                                data-testid={`approve-btn-${inst.id}`}
+                              >
+                                <CheckCircle className="h-4 w-4 mr-1" />
+                                Approve Accreditation
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-red-600 hover:bg-red-50"
+                                onClick={() => openApprovalModal(inst, 'rejected')}
+                              >
+                                <XCircle className="h-4 w-4 mr-1" />
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                          {/* Step 4: Approved -> Issue Certificate */}
+                          {inst.accreditation_status === 'approved' && !inst.accreditation_certificate_number && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -377,7 +403,8 @@ const InstitutionManagement = () => {
                               Issue Certificate
                             </Button>
                           )}
-                          {(inst.accreditation_status === 'approved' || inst.accreditation_status === 'accredited') && (
+                          {/* Suspend action for active/approved/accredited */}
+                          {['active', 'under_review', 'approved', 'accredited'].includes(inst.accreditation_status) && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -388,12 +415,13 @@ const InstitutionManagement = () => {
                               Suspend
                             </Button>
                           )}
+                          {/* Reinstate suspended */}
                           {inst.accreditation_status === 'suspended' && (
                             <Button
                               size="sm"
                               variant="outline"
                               className="text-green-600 hover:bg-green-50"
-                              onClick={() => openApprovalModal(inst, 'approved')}
+                              onClick={() => openApprovalModal(inst, 'active')}
                             >
                               <CheckCircle className="h-4 w-4 mr-1" />
                               Reinstate
