@@ -497,13 +497,15 @@ const InstitutionManagement = () => {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
+              {approvalAction === 'active' && 'Activate Institution Account'}
               {approvalAction === 'approved' && 'Approve Accreditation'}
-              {approvalAction === 'rejected' && 'Reject Accreditation'}
-              {approvalAction === 'suspended' && 'Suspend Accreditation'}
+              {approvalAction === 'rejected' && 'Reject Institution'}
+              {approvalAction === 'suspended' && 'Suspend Institution'}
             </DialogTitle>
             <DialogDescription>
-              {approvalAction === 'approved' && 'This institution will be accredited and can manage student batches.'}
-              {approvalAction === 'rejected' && 'This institution will not be accredited.'}
+              {approvalAction === 'active' && 'This will activate the institution account. The institution admin can log in and an audit will be scheduled.'}
+              {approvalAction === 'approved' && 'This will approve the institution for accreditation after successful audit. A certificate can then be issued.'}
+              {approvalAction === 'rejected' && 'This institution will not be activated or accredited.'}
               {approvalAction === 'suspended' && 'This institution will be temporarily suspended from operations.'}
             </DialogDescription>
           </DialogHeader>
@@ -533,6 +535,7 @@ const InstitutionManagement = () => {
               onClick={handleApproval}
               disabled={processingId === selectedInstitution?.id}
               className={
+                approvalAction === 'active' ? 'bg-blue-600 hover:bg-blue-700' :
                 approvalAction === 'approved' ? 'bg-green-600 hover:bg-green-700' :
                 approvalAction === 'rejected' ? 'bg-red-600 hover:bg-red-700' :
                 'bg-orange-600 hover:bg-orange-700'
@@ -540,6 +543,8 @@ const InstitutionManagement = () => {
             >
               {processingId === selectedInstitution?.id ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : approvalAction === 'active' ? (
+                <CheckCircle className="h-4 w-4 mr-2" />
               ) : approvalAction === 'approved' ? (
                 <CheckCircle className="h-4 w-4 mr-2" />
               ) : approvalAction === 'rejected' ? (
