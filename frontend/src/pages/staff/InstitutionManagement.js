@@ -520,6 +520,59 @@ const InstitutionManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Issue Certificate Modal */}
+      <Dialog open={certificateModal} onOpenChange={setCertificateModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Award className="h-5 w-5 text-blue-600" />
+              Issue Accreditation Certificate
+            </DialogTitle>
+            <DialogDescription>
+              Issue an official accreditation certificate to this institution.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {selectedInstitution && (
+            <div className="space-y-4 py-4">
+              <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <p className="font-medium text-blue-900">{selectedInstitution.name}</p>
+                <p className="text-sm text-blue-700">{selectedInstitution.registration_number}</p>
+              </div>
+
+              <Alert className="border-amber-200 bg-amber-50">
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-amber-700">
+                  This will generate an official accreditation certificate valid for 3 years.
+                  The institution will be notified and can download their certificate.
+                </AlertDescription>
+              </Alert>
+
+              <div className="text-sm text-neutral-600 space-y-1">
+                <p><strong>Certificate validity:</strong> 3 years from issue date</p>
+                <p><strong>Features enabled:</strong> Student batch uploads, exam registrations</p>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCertificateModal(false)}>Cancel</Button>
+            <Button
+              onClick={handleIssueCertificate}
+              disabled={issuingCertificate}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {issuingCertificate ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Award className="h-4 w-4 mr-2" />
+              )}
+              Issue Certificate
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
