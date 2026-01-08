@@ -66,6 +66,9 @@ import InstitutionAppeals from "./pages/institution/Appeals";
 // Auditor Pages
 import AuditorDashboard from "./pages/auditor/AuditorDashboard";
 
+// Common Pages
+import ProfilePage from "./pages/common/Profile";
+
 const UnauthorizedPage = () => (
   <div className="min-h-screen flex items-center justify-center bg-neutral-50">
     <div className="text-center">
