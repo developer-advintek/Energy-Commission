@@ -10,7 +10,7 @@ import { Label } from '../../components/ui/label';
 import { Alert, AlertDescription } from '../../components/ui/alert';
 import { 
   ClipboardCheck, Calendar, CheckCircle, Clock, XCircle,
-  Loader2, FileText, AlertTriangle, Upload
+  Loader2, FileText, AlertTriangle, Upload, User, MapPin, Phone, Mail, Info
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, parseISO } from 'date-fns';
