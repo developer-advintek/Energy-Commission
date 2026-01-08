@@ -811,6 +811,16 @@ const QuestionBankPage = () => {
                           <ToggleLeft className="h-5 w-5 text-neutral-400" />
                         )}
                       </Button>
+                      {question.version > 1 && (
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          onClick={() => handleViewHistory(question)}
+                          title="View History"
+                        >
+                          <History className="h-4 w-4 text-blue-600" />
+                        </Button>
+                      )}
                       <Button 
                         variant="ghost" 
                         size="icon"
