@@ -527,29 +527,30 @@ class STEnergyAPITester:
             self.log_test("Audit Scheduling Test", False, "No auditor available for testing")
             audit_data = None
         
-        success, response = self.run_test(
-            "Schedule Audit", 
-            "POST", 
-            "staff/audits", 
-            200,
-            audit_data
-        )
-        
-        if success:
-            self.log_test("Audit Scheduling Success", True, "Audit scheduled successfully")
-            # Verify institution status changed to under_review
-            success, inst_response = self.run_test(
-                "Verify Status Change to under_review", 
-                "GET", 
-                f"staff/institutions/{test_institution_id}", 
-                200
+        if audit_data:
+            success, response = self.run_test(
+                "Schedule Audit", 
+                "POST", 
+                "staff/audits", 
+                200,
+                audit_data
             )
-            if success and inst_response.get('accreditation_status') == 'under_review':
-                self.log_test("Auto Status Update", True, "Status automatically updated to under_review")
+            
+            if success:
+                self.log_test("Audit Scheduling Success", True, "Audit scheduled successfully")
+                # Verify institution status changed to under_review
+                success, inst_response = self.run_test(
+                    "Verify Status Change to under_review", 
+                    "GET", 
+                    f"staff/institutions/{test_institution_id}", 
+                    200
+                )
+                if success and inst_response.get('accreditation_status') == 'under_review':
+                    self.log_test("Auto Status Update", True, "Status automatically updated to under_review")
+                else:
+                    self.log_test("Auto Status Update", False, "Status not updated to under_review")
             else:
-                self.log_test("Auto Status Update", False, "Status not updated to under_review")
-        else:
-            self.log_test("Audit Scheduling Success", False, "Failed to schedule audit")
+                self.log_test("Audit Scheduling Success", False, "Failed to schedule audit")
         
         # Test 3: under_review → approved (accreditation approval after audit)
         print("\n  Testing Status Transition: under_review → approved")
