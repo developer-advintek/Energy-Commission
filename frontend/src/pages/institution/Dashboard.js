@@ -49,9 +49,11 @@ const InstitutionDashboard = () => {
 
   const getStatusBadge = (status) => {
     const config = {
-      pending: { class: 'bg-yellow-100 text-yellow-700', label: 'Pending Approval', icon: Clock },
-      approved: { class: 'bg-green-100 text-green-700', label: 'Accredited', icon: CheckCircle },
-      accredited: { class: 'bg-green-100 text-green-700', label: 'Accredited', icon: CheckCircle },
+      pending: { class: 'bg-yellow-100 text-yellow-700', label: 'Pending Activation', icon: Clock },
+      active: { class: 'bg-blue-100 text-blue-700', label: 'Account Activated', icon: CheckCircle },
+      under_review: { class: 'bg-purple-100 text-purple-700', label: 'Under Review (Audit)', icon: Clock },
+      approved: { class: 'bg-green-100 text-green-700', label: 'Accreditation Approved', icon: CheckCircle },
+      accredited: { class: 'bg-green-100 text-green-700', label: 'Accredited Institution', icon: Award },
       rejected: { class: 'bg-red-100 text-red-700', label: 'Rejected', icon: XCircle },
       suspended: { class: 'bg-orange-100 text-orange-700', label: 'Suspended', icon: AlertTriangle },
       revoked: { class: 'bg-red-100 text-red-700', label: 'Revoked', icon: XCircle }
@@ -59,8 +61,8 @@ const InstitutionDashboard = () => {
     const c = config[status] || { class: 'bg-neutral-100 text-neutral-600', label: status, icon: Clock };
     const Icon = c.icon;
     return (
-      <Badge className={c.class}>
-        <Icon className="h-3 w-3 mr-1" />
+      <Badge className={`${c.class} text-sm px-3 py-1`}>
+        <Icon className="h-4 w-4 mr-1" />
         {c.label}
       </Badge>
     );
