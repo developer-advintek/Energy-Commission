@@ -605,3 +605,6 @@ Build a comprehensive examination and competency certification management system
 | P0 Fix | Institution Accreditation 403 - Created missing Accreditation page and API endpoint | ✅ Complete |
 | P0 Fix | Exam Type Dropdown Empty - Verified working, returns 5 exam types | ✅ Complete |
 | P06 | Audit Management - Scheduling, Online Checklist, CAR workflow, full status tracking | ✅ Complete |
+| P0 Fix | Certificate Verification - Public /verify page working with QR/certificate number | ✅ Complete |
+| P0 Fix | Staff Batch Management - Created /staff/batches page with review workflow | ✅ Complete |
+| P1 | Institution Appeals - Enforcement view and appeal submission | ✅ Complete |
