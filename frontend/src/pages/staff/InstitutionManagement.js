@@ -12,7 +12,7 @@ import { Textarea } from '../../components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { 
   Building2, CheckCircle, XCircle, Clock, Search, Loader2, 
-  Eye, FileText, Shield, AlertTriangle, Users, Calendar
+  Eye, FileText, Shield, AlertTriangle, Users, Calendar, Award
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, parseISO } from 'date-fns';
@@ -33,6 +33,10 @@ const InstitutionManagement = () => {
   const [approvalModal, setApprovalModal] = useState(false);
   const [approvalAction, setApprovalAction] = useState(null);
   const [approvalNotes, setApprovalNotes] = useState('');
+  
+  // Certificate modal
+  const [certificateModal, setCertificateModal] = useState(false);
+  const [issuingCertificate, setIssuingCertificate] = useState(false);
 
   const fetchInstitutions = useCallback(async () => {
     setLoading(true);
