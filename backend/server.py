@@ -1435,10 +1435,27 @@ async def update_question(
     request: Request,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
-    """Update a question"""
+    """Update a question with versioning"""
     question = await db.questions.find_one({"id": question_id}, {"_id": 0})
     if not question:
         raise HTTPException(status_code=404, detail="Question not found")
+    
+    # Get current version
+    current_version = question.get("version", 1)
+    new_version = current_version + 1
+    
+    # Store previous version in history
+    version_history = question.get("version_history", [])
+    previous_snapshot = {
+        "version": current_version,
+        "question_text": question.get("question_text"),
+        "options": question.get("options"),
+        "correct_answer": question.get("correct_answer"),
+        "difficulty": question.get("difficulty"),
+        "updated_at": question.get("updated_at"),
+        "updated_by": question.get("updated_by")
+    }
+    version_history.append(previous_snapshot)
     
     await db.questions.update_one(
         {"id": question_id},
@@ -1451,12 +1468,15 @@ async def update_question(
                 "difficulty": data.difficulty,
                 "category": data.category,
                 "marks": data.marks,
+                "version": new_version,
+                "version_history": version_history,
+                "updated_by": current_user.get("sub"),
                 "updated_at": datetime.now(timezone.utc).isoformat()
             }
         }
     )
     
-    return {"message": "Question updated"}
+    return {"message": "Question updated", "version": new_version}
 
 
 @api_router.put("/staff/questions/{question_id}/toggle")
