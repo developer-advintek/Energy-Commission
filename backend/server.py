@@ -9035,6 +9035,132 @@ async def list_institution_audits(
     return {"audits": audits}
 
 
+# ============ INSTITUTION ENFORCEMENTS & APPEALS ============
+
+@api_router.get("/institution/enforcements")
+async def list_institution_enforcements(
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """List enforcements against current institution"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    enforcements = await db.enforcements.find(
+        {"entity_id": institution["id"], "entity_type": "institution"},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    return {"enforcements": enforcements}
+
+
+@api_router.get("/institution/appeals")
+async def list_institution_appeals(
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """List appeals submitted by current institution"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    appeals = await db.appeals.find(
+        {"appellant_id": institution["id"], "appellant_type": "institution"},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    
+    # Enrich with enforcement details
+    for appeal in appeals:
+        enforcement = await db.enforcements.find_one({"id": appeal["enforcement_id"]}, {"_id": 0})
+        if enforcement:
+            appeal["enforcement"] = enforcement
+    
+    return {"appeals": appeals}
+
+
+@api_router.post("/institution/appeals")
+async def create_institution_appeal(
+    data: AppealCreate,
+    request: Request,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Institution submits an appeal against enforcement"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    # Verify enforcement exists and is against this institution
+    enforcement = await db.enforcements.find_one(
+        {"id": data.enforcement_id, "entity_id": institution["id"], "entity_type": "institution"},
+        {"_id": 0}
+    )
+    if not enforcement:
+        raise HTTPException(status_code=404, detail="Enforcement not found or not applicable to your institution")
+    
+    if enforcement["status"] != "active":
+        raise HTTPException(status_code=400, detail="Can only appeal active enforcements")
+    
+    # Check for existing pending appeal
+    existing_appeal = await db.appeals.find_one({
+        "enforcement_id": data.enforcement_id,
+        "status": {"$in": ["submitted", "under_review"]}
+    })
+    if existing_appeal:
+        raise HTTPException(status_code=400, detail="An appeal is already pending for this enforcement")
+    
+    # Create appeal
+    appeal_id = generate_uuid()
+    appeal = {
+        "id": appeal_id,
+        "enforcement_id": data.enforcement_id,
+        "appellant_id": institution["id"],
+        "appellant_type": "institution",
+        "reason": data.reason,
+        "supporting_docs": [],
+        "status": "submitted",
+        "reviewed_by": None,
+        "review_date": None,
+        "decision": None,
+        "decision_notes": None,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.appeals.insert_one(appeal)
+    
+    # Update enforcement status
+    await db.enforcements.update_one(
+        {"id": data.enforcement_id},
+        {"$set": {"status": "appealed", "updated_at": datetime.now(timezone.utc).isoformat()}}
+    )
+    
+    # Notify staff
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="New Institution Appeal",
+        message=f"Institution '{institution['name']}' has submitted an appeal against an enforcement action. Please review."
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="CREATE",
+        module="appeals",
+        entity_type="appeal",
+        entity_id=appeal_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"Institution submitted appeal for enforcement {data.enforcement_id}"
+    )
+    
+    return {"id": appeal_id, "message": "Appeal submitted successfully"}
+
+
 # ============ CHECKLIST TEMPLATE MANAGEMENT ============
 
 @api_router.get("/staff/checklist-templates")
