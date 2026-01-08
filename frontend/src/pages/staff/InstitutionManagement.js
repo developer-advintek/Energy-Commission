@@ -130,6 +130,27 @@ const InstitutionManagement = () => {
     }
   };
 
+  const handleIssueCertificate = async () => {
+    if (!selectedInstitution) return;
+    
+    setIssuingCertificate(true);
+    try {
+      const response = await api.post(`/staff/institutions/${selectedInstitution.id}/issue-accreditation-certificate`);
+      toast.success(`Certificate ${response.data.certificate_number} issued successfully!`);
+      setCertificateModal(false);
+      fetchInstitutions();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to issue certificate');
+    } finally {
+      setIssuingCertificate(false);
+    }
+  };
+
+  const openCertificateModal = (institution) => {
+    setSelectedInstitution(institution);
+    setCertificateModal(true);
+  };
+
   // Stats
   const pendingCount = institutions.filter(i => i.accreditation_status === 'pending').length;
   const accreditedCount = institutions.filter(i => i.accreditation_status === 'approved').length;
