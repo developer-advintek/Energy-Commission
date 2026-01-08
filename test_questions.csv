@@ -1,0 +1,6 @@
+question_text,correct_answer,option_a,option_b,option_c,option_d,difficulty,category,marks
+"What is the primary safety concern when working with natural gas?","A","Gas leakage and explosion risk","High pressure only","Temperature variations","Equipment malfunction",medium,"Safety",2
+"Which gas competency class covers industrial installations?","B","Class A","Class B","Class C","Class D",easy,"Regulations",1
+"What is the minimum pipe pressure for Class B installations?","C","1 bar","5 bar","10 bar","20 bar",hard,"Technical",3
+"Gas appliances must be tested every how many years?","A","1 year","2 years","3 years","5 years",medium,"Maintenance",1
+"What color coding is used for natural gas pipes?","D","Red","Blue","Green","Yellow",easy,"Standards",1
