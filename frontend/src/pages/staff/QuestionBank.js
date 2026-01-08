@@ -82,6 +82,17 @@ const QuestionBankPage = () => {
   const [bankStats, setBankStats] = useState({});
   
   const [saving, setSaving] = useState(false);
+  
+  // Bulk import state
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState(null);
+  
+  // Version history modal
+  const [historyDialogOpen, setHistoryDialogOpen] = useState(false);
+  const [selectedQuestionHistory, setSelectedQuestionHistory] = useState(null);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   // Fetch exam types
   const fetchExamTypes = useCallback(async () => {
