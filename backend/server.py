@@ -43,12 +43,15 @@ from utils import (
 )
 from fastapi.responses import StreamingResponse
 from io import BytesIO
-from reportlab.lib.pagesizes import A4
+import io
+from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import cm
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.colors import HexColor
+from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+import qrcode
 
 
 ROOT_DIR = Path(__file__).parent
