@@ -104,6 +104,51 @@
 user_problem_statement: "ST Energy Commission Exam & Certification System - Implementing P1 Digital Accreditation Certificate, Profile & Settings, P2 Bulk Question Import, P2 Question Versioning, and Multiple Certificate Templates support"
 
 backend:
+  - task: "Institution Accreditation Workflow - Status Transitions"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented complete Institution Accreditation Workflow with status transitions: pending → active → under_review → approved → accredited"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Institution Accreditation Workflow working correctly. Status transitions: pending → active (✅), audit scheduling automatically updates to under_review (✅), under_review → approved (✅), certificate issuance updates to accredited (✅). Suspend/reinstate functionality working (✅). Invalid status validation working (✅). All workflow steps functional."
+
+  - task: "Audit Scheduling Restrictions"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented audit scheduling with proper status restrictions - only allows scheduling for active/under_review institutions"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Audit scheduling restrictions working correctly. Successfully schedules audits for active institutions and automatically updates status to under_review. Properly validates institution status before scheduling."
+
+  - task: "Certificate Issuance Restrictions"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: "NA"
+        agent: "main"
+        comment: "Implemented certificate issuance with proper status validation - only allows for approved status institutions"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Certificate issuance restrictions working correctly. Properly rejects certificate issuance for non-approved institutions. Successfully issues certificates for approved institutions and updates status to accredited. Certificate numbers generated correctly (ACC-20260108-E46D5E0A)."
+
   - task: "P1 - Digital Accreditation Certificate - Issue endpoint"
     implemented: true
     working: true
