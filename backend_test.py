@@ -538,17 +538,23 @@ class STEnergyAPITester:
             
             if success:
                 self.log_test("Audit Scheduling Success", True, "Audit scheduled successfully")
-                # Verify institution status changed to under_review
-                success, inst_response = self.run_test(
-                    "Verify Status Change to under_review", 
+                # Check if institution status changed by listing institutions again
+                success, inst_list_response = self.run_test(
+                    "Check Institution Status After Audit", 
                     "GET", 
-                    f"staff/institutions/{test_institution_id}", 
+                    "staff/institutions", 
                     200
                 )
-                if success and inst_response.get('accreditation_status') == 'under_review':
-                    self.log_test("Auto Status Update", True, "Status automatically updated to under_review")
+                if success and 'institutions' in inst_list_response:
+                    institutions = inst_list_response['institutions']
+                    test_inst = next((inst for inst in institutions if inst['id'] == test_institution_id), None)
+                    if test_inst and test_inst.get('accreditation_status') == 'under_review':
+                        self.log_test("Auto Status Update", True, "Status automatically updated to under_review")
+                    else:
+                        current_status = test_inst.get('accreditation_status') if test_inst else 'not found'
+                        self.log_test("Auto Status Update", False, f"Status not updated to under_review (current: {current_status})")
                 else:
-                    self.log_test("Auto Status Update", False, "Status not updated to under_review")
+                    self.log_test("Auto Status Update", False, "Could not verify status change")
             else:
                 self.log_test("Audit Scheduling Success", False, "Failed to schedule audit")
         
