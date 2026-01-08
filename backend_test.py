@@ -696,26 +696,35 @@ class STEnergyAPITester:
         
         # Test 2: Schedule audit for active institution (should succeed)
         if active_institution:
-            audit_data = {
-                "institution_id": active_institution,
-                "audit_type": "initial",
-                "scheduled_date": "2025-02-15T10:00:00Z",
-                "auditor_ids": [],
-                "scope": "Test audit for active institution"
-            }
+            # Get auditor for test
+            auditor_id = None
+            success, auditor_response = self.run_test("Get Auditors for Active Test", "GET", "staff/auditors", 200)
+            if success and 'auditors' in auditor_response and auditor_response['auditors']:
+                auditor_id = auditor_response['auditors'][0]['id']
             
-            success, response = self.run_test(
-                "Schedule Audit for Active Institution", 
-                "POST", 
-                "staff/audits", 
-                200,
-                audit_data
-            )
-            
-            if success:
-                self.log_test("Active Institution Audit Success", True, "Successfully scheduled audit for active institution")
+            if auditor_id:
+                audit_data = {
+                    "institution_id": active_institution,
+                    "auditor_id": auditor_id,
+                    "audit_type": "initial",
+                    "scheduled_date": "2025-02-15T10:00:00Z",
+                    "notes": "Test audit for active institution"
+                }
+                
+                success, response = self.run_test(
+                    "Schedule Audit for Active Institution", 
+                    "POST", 
+                    "staff/audits", 
+                    200,
+                    audit_data
+                )
+                
+                if success:
+                    self.log_test("Active Institution Audit Success", True, "Successfully scheduled audit for active institution")
+                else:
+                    self.log_test("Active Institution Audit Success", False, "Failed to schedule audit for active institution")
             else:
-                self.log_test("Active Institution Audit Success", False, "Failed to schedule audit for active institution")
+                self.log_test("Active Institution Audit Test", False, "No auditor available for testing")
         
         return True
 
