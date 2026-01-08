@@ -332,6 +332,13 @@ function App() {
               </ProtectedRoute>
             } />
 
+            {/* Profile Route - Accessible by all authenticated users */}
+            <Route path="/profile" element={
+              <ProtectedRoute allowedRoles={['super_admin', 'st_staff', 'candidate', 'institution_admin', 'interviewer', 'auditor']}>
+                <ProfilePage />
+              </ProtectedRoute>
+            } />
+
             {/* Error Pages */}
             <Route path="/unauthorized" element={<UnauthorizedPage />} />
             <Route path="*" element={<NotFoundPage />} />
