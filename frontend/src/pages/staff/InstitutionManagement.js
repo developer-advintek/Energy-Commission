@@ -361,7 +361,19 @@ const InstitutionManagement = () => {
                               </Button>
                             </>
                           )}
-                          {inst.accreditation_status === 'approved' && (
+                          {(inst.accreditation_status === 'approved' || inst.accreditation_status === 'accredited') && !inst.accreditation_certificate_number && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-blue-600 hover:bg-blue-50"
+                              onClick={() => openCertificateModal(inst)}
+                              data-testid={`issue-cert-btn-${inst.id}`}
+                            >
+                              <Award className="h-4 w-4 mr-1" />
+                              Issue Certificate
+                            </Button>
+                          )}
+                          {(inst.accreditation_status === 'approved' || inst.accreditation_status === 'accredited') && (
                             <Button
                               size="sm"
                               variant="outline"
