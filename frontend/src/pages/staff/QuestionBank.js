@@ -969,6 +969,130 @@ const QuestionBankPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Bulk Import Dialog */}
+      <Dialog open={importDialogOpen} onOpenChange={(open) => {
+        setImportDialogOpen(open);
+        if (!open) {
+          setImportFile(null);
+          setImportResult(null);
+        }
+      }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Upload className="h-5 w-5" />
+              Bulk Import Questions
+            </DialogTitle>
+            <DialogDescription>
+              Upload a CSV or Excel file to import multiple questions at once.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            {/* Template Download */}
+            <Alert className="border-blue-200 bg-blue-50">
+              <FileSpreadsheet className="h-4 w-4 text-blue-600" />
+              <AlertDescription className="text-blue-700">
+                <button 
+                  onClick={downloadTemplate}
+                  className="underline font-medium hover:text-blue-800"
+                >
+                  Download template
+                </button>
+                {' '}to see the required format. Include columns: question_text, option_a, option_b, option_c, option_d, correct_answer, difficulty, category, marks.
+              </AlertDescription>
+            </Alert>
+
+            {/* File Input */}
+            <div className="space-y-2">
+              <Label>Select File</Label>
+              <Input
+                type="file"
+                accept=".csv,.xlsx"
+                onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+              />
+              <p className="text-xs text-neutral-500">Supported formats: CSV, XLSX</p>
+            </div>
+
+            {/* Import Result */}
+            {importResult && (
+              <div className="space-y-2">
+                <Alert className={importResult.errors?.length > 0 ? 'border-yellow-200 bg-yellow-50' : 'border-green-200 bg-green-50'}>
+                  <CheckCircle className={`h-4 w-4 ${importResult.errors?.length > 0 ? 'text-yellow-600' : 'text-green-600'}`} />
+                  <AlertDescription>
+                    <strong>{importResult.imported}</strong> of <strong>{importResult.total_rows}</strong> questions imported successfully.
+                  </AlertDescription>
+                </Alert>
+
+                {importResult.errors?.length > 0 && (
+                  <div className="max-h-32 overflow-y-auto border rounded p-2 text-xs">
+                    <p className="font-medium text-red-600 mb-1">Errors:</p>
+                    {importResult.errors.map((err, idx) => (
+                      <p key={idx} className="text-red-600">Row {err.row}: {err.error}</p>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setImportDialogOpen(false)}>Close</Button>
+            <Button onClick={handleBulkImport} disabled={importing || !importFile}>
+              {importing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+              Import
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Version History Dialog */}
+      <Dialog open={historyDialogOpen} onOpenChange={setHistoryDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" />
+              Question Version History
+            </DialogTitle>
+          </DialogHeader>
+          
+          {loadingHistory ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin" />
+            </div>
+          ) : selectedQuestionHistory && (
+            <div className="space-y-4 py-4">
+              <div className="p-3 bg-neutral-50 rounded-lg">
+                <p className="text-sm font-medium">Current Version: v{selectedQuestionHistory.current_version}</p>
+                <p className="text-sm text-neutral-600 mt-1">{selectedQuestionHistory.question?.question_text}</p>
+              </div>
+
+              {selectedQuestionHistory.history?.length > 0 ? (
+                <div className="space-y-3">
+                  <p className="font-medium text-sm">Previous Versions</p>
+                  {selectedQuestionHistory.history.slice().reverse().map((ver, idx) => (
+                    <Card key={idx} className="p-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <Badge variant="outline">v{ver.version}</Badge>
+                        <span className="text-xs text-neutral-500">
+                          {ver.updated_at ? new Date(ver.updated_at).toLocaleString() : 'N/A'}
+                        </span>
+                      </div>
+                      <p className="text-sm text-neutral-700">{ver.question_text}</p>
+                      <div className="mt-2 text-xs text-neutral-500">
+                        Correct Answer: {ver.correct_answer} | Difficulty: {ver.difficulty}
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-neutral-500 text-center py-4">No previous versions</p>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
