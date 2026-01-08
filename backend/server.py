@@ -8931,10 +8931,13 @@ async def create_audit_schedule(
     """Create a new audit schedule"""
     user_id = current_user.get("sub")
     
-    # Verify institution exists and is accredited
+    # Verify institution exists and is active (ready for audit)
     institution = await db.institutions.find_one({"id": data.institution_id}, {"_id": 0})
     if not institution:
         raise HTTPException(status_code=404, detail="Institution not found")
+    
+    if institution.get("accreditation_status") not in ["active", "under_review"]:
+        raise HTTPException(status_code=400, detail="Institution must be active to schedule an audit")
     
     # Verify auditor exists
     auditor = await db.auditors.find_one({"id": data.auditor_id}, {"_id": 0})
@@ -8956,6 +8959,15 @@ async def create_audit_schedule(
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     await db.audit_schedules.insert_one(audit)
+    
+    # Update institution status to under_review
+    await db.institutions.update_one(
+        {"id": data.institution_id},
+        {"$set": {
+            "accreditation_status": "under_review",
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }}
+    )
     
     # Notify institution
     if institution.get("user_id"):
