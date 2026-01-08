@@ -1,0 +1,3344 @@
+{
+  "test_run": {
+    "timestamp": "2026-01-08T05:51:23.717034",
+    "base_url": "https://energycert-portal.preview.emergentagent.com",
+    "total_tests": 66,
+    "passed_tests": 50,
+    "failed_tests": 16,
+    "success_rate": 75.75757575757575
+  },
+  "test_results": [
+    {
+      "test_name": "API Root",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:21.717068",
+      "response_data": {
+        "message": "ST Energy Commission API",
+        "status": "operational"
+      }
+    },
+    {
+      "test_name": "Health Check",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:21.756968",
+      "response_data": {
+        "status": "healthy",
+        "timestamp": "2026-01-08T05:51:21.753371+00:00"
+      }
+    },
+    {
+      "test_name": "Seed Initial Data",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:21.798491",
+      "response_data": {
+        "message": "Seed data created successfully"
+      }
+    },
+    {
+      "test_name": "List Exam Types",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:21.837096",
+      "response_data": {
+        "exam_types": [
+          {
+            "name": "Gas Engineer Examination",
+            "competency_class": "gas_engineer",
+            "description": "For candidates with Degree + PE + 2 years experience",
+            "exam_fee": 150.0,
+            "registration_fee": 150.0,
+            "duration_minutes": 180,
+            "passing_score": 60,
+            "eligibility_requirements": "Degree in relevant engineering field, Professional Engineer (PE) certification, minimum 2 years experience",
+            "id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.672168+00:00",
+            "updated_at": "2026-01-05T04:15:35.672182+00:00"
+          },
+          {
+            "name": "Gas Engineer Supervisor Examination",
+            "competency_class": "gas_engineer_supervisor",
+            "description": "For candidates with Degree/Diploma + 2 years experience",
+            "exam_fee": 100.0,
+            "registration_fee": 100.0,
+            "duration_minutes": 150,
+            "passing_score": 60,
+            "eligibility_requirements": "Degree or Diploma in relevant field, minimum 2 years experience",
+            "id": "e150a64d-0c17-4b98-8b72-7164df01c0e3",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.683867+00:00",
+            "updated_at": "2026-01-05T04:15:35.683879+00:00"
+          },
+          {
+            "name": "Gas Fitter Class I Examination",
+            "competency_class": "gas_fitter_i",
+            "description": "For candidates with 2 years as Class II",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 120,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 2 years experience as Gas Fitter Class II",
+            "id": "e9da2ca7-dc2e-461a-8763-8a36368e0007",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.687813+00:00",
+            "updated_at": "2026-01-05T04:15:35.687824+00:00"
+          },
+          {
+            "name": "Gas Fitter Class II Examination",
+            "competency_class": "gas_fitter_ii",
+            "description": "For candidates with 2 years as Class III",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 120,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 2 years experience as Gas Fitter Class III",
+            "id": "d0b63478-feb8-46c7-bde6-60b5c0a2580c",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.689090+00:00",
+            "updated_at": "2026-01-05T04:15:35.689098+00:00"
+          },
+          {
+            "name": "Gas Fitter Class III Examination",
+            "competency_class": "gas_fitter_iii",
+            "description": "Entry level gas fitter examination",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 90,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 1 year experience in gas-related work",
+            "id": "e68716af-98b2-43c0-870e-114282c6ed1f",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.690021+00:00",
+            "updated_at": "2026-01-05T04:15:35.690030+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Exam Types Count",
+      "success": true,
+      "details": "Found 5 exam types",
+      "timestamp": "2026-01-08T05:51:21.837786",
+      "response_data": null
+    },
+    {
+      "test_name": "Gas Competency Types",
+      "success": true,
+      "details": "Found 5 gas competency types",
+      "timestamp": "2026-01-08T05:51:21.837810",
+      "response_data": null
+    },
+    {
+      "test_name": "Verify Invalid Certificate",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:21.877145",
+      "response_data": {
+        "valid": false,
+        "message": "Certificate not found",
+        "certificate_number": "INVALID-CERT-123"
+      }
+    },
+    {
+      "test_name": "Invalid Certificate Response",
+      "success": true,
+      "details": "Correctly returned invalid status",
+      "timestamp": "2026-01-08T05:51:21.877829",
+      "response_data": null
+    },
+    {
+      "test_name": "List Exam Sessions",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:21.921387",
+      "response_data": {
+        "sessions": [
+          {
+            "id": "d54afa92-8ee8-4185-9efd-b7920d3fa904",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "session_date": "2026-03-15",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "ST Training Center, Putrajaya",
+            "capacity": 30,
+            "booked_count": 1,
+            "status": "open",
+            "created_at": "2026-01-05T05:49:37.291242+00:00",
+            "updated_at": "2026-01-06T09:40:45.864709+00:00",
+            "exam_paper_id": "f0630aaf-69ac-46d9-8552-c40a6fa91180",
+            "exam_type": {
+              "name": "Gas Engineer Examination",
+              "competency_class": "gas_engineer"
+            }
+          },
+          {
+            "id": "f05e1ff1-4ee3-4239-8db8-741c7f20edf7",
+            "exam_type_id": "e9da2ca7-dc2e-461a-8763-8a36368e0007",
+            "session_date": "2026-01-31",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "Taman Batu Muda, Kuala Lampur, Malaysia",
+            "capacity": 30,
+            "booked_count": 1,
+            "status": "open",
+            "created_at": "2026-01-05T11:23:56.115415+00:00",
+            "updated_at": "2026-01-07T06:56:11.441461+00:00",
+            "exam_paper_id": "6b861f02-9194-433e-be44-526eba3d146d",
+            "exam_type": {
+              "name": "Gas Fitter Class I Examination",
+              "competency_class": "gas_fitter_i"
+            }
+          },
+          {
+            "id": "9630d51a-a6d2-4e58-aa4a-0f09332661e3",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "session_date": "2026-01-13",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "ST Energy Commission HQ - Hall A",
+            "capacity": 30,
+            "booked_count": 1,
+            "status": "open",
+            "created_at": "2026-01-06T03:10:08.730467+00:00",
+            "updated_at": "2026-01-06T10:15:46.383035+00:00",
+            "exam_paper_id": "469a6fb5-55dc-4b0b-89d9-bb780187bb4a",
+            "exam_type": {
+              "name": "Gas Engineer Examination",
+              "competency_class": "gas_engineer"
+            }
+          },
+          {
+            "id": "0784f5ff-4037-4d7e-924c-1b789d3a1102",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "session_date": "2026-01-20",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "ST Energy Commission HQ - Hall A",
+            "capacity": 30,
+            "booked_count": 0,
+            "status": "open",
+            "created_at": "2026-01-06T03:10:08.805509+00:00",
+            "updated_at": "2026-01-06T03:10:08.805517+00:00",
+            "exam_type": {
+              "name": "Gas Engineer Examination",
+              "competency_class": "gas_engineer"
+            }
+          },
+          {
+            "id": "ab63d071-b2fe-4316-995e-8e1cdee9f99e",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "session_date": "2026-01-27",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "ST Energy Commission HQ - Hall A",
+            "capacity": 30,
+            "booked_count": 0,
+            "status": "open",
+            "created_at": "2026-01-06T03:10:08.873791+00:00",
+            "updated_at": "2026-01-06T03:10:08.873798+00:00",
+            "exam_type": {
+              "name": "Gas Engineer Examination",
+              "competency_class": "gas_engineer"
+            }
+          },
+          {
+            "id": "b697a4d6-861e-4480-a255-d1875125603f",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "session_date": "2026-03-15",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "Capacity Test Center",
+            "capacity": 10,
+            "booked_count": 0,
+            "status": "open",
+            "created_at": "2026-01-06T03:12:40.468286+00:00",
+            "updated_at": "2026-01-06T03:12:40.468295+00:00",
+            "exam_type": {
+              "name": "Gas Engineer Examination",
+              "competency_class": "gas_engineer"
+            }
+          },
+          {
+            "id": "e607db40-745e-4148-ab72-a11650306821",
+            "exam_type_id": "e68716af-98b2-43c0-870e-114282c6ed1f",
+            "session_date": "2026-01-22",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "Kaula Lampur,Malaysia",
+            "capacity": 30,
+            "booked_count": 2,
+            "status": "open",
+            "created_at": "2026-01-06T05:19:53.374732+00:00",
+            "updated_at": "2026-01-06T10:39:55.895371+00:00",
+            "exam_paper_id": "7f55c7a2-efef-4aea-8499-262d317684f3",
+            "exam_type": {
+              "name": "Gas Fitter Class III Examination",
+              "competency_class": "gas_fitter_iii"
+            }
+          },
+          {
+            "id": "cb3fc2c8-6c44-48b9-88d1-f9c2558731af",
+            "exam_type_id": "e150a64d-0c17-4b98-8b72-7164df01c0e3",
+            "session_date": "2026-01-14",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "Kaula Lampur,Malaysia",
+            "capacity": 30,
+            "booked_count": 1,
+            "status": "open",
+            "created_at": "2026-01-06T06:22:58.778834+00:00",
+            "updated_at": "2026-01-06T09:43:40.812044+00:00",
+            "exam_paper_id": "f679921c-1299-4a17-a20f-5143f80b9ed8",
+            "exam_type": {
+              "name": "Gas Engineer Supervisor Examination",
+              "competency_class": "gas_engineer_supervisor"
+            }
+          },
+          {
+            "id": "dde5d056-24c6-4dc9-b745-70ef39d737b9",
+            "exam_type_id": "e150a64d-0c17-4b98-8b72-7164df01c0e3",
+            "session_date": "2026-01-29",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "ST Training Center,Malaysia",
+            "capacity": 30,
+            "booked_count": 0,
+            "status": "open",
+            "created_at": "2026-01-06T06:23:31.040847+00:00",
+            "updated_at": "2026-01-06T06:23:31.040854+00:00",
+            "exam_type": {
+              "name": "Gas Engineer Supervisor Examination",
+              "competency_class": "gas_engineer_supervisor"
+            }
+          },
+          {
+            "id": "71f31319-58f2-4724-b7d9-912b383ae5ce",
+            "exam_type_id": "d0b63478-feb8-46c7-bde6-60b5c0a2580c",
+            "session_date": "2026-01-22",
+            "start_time": "09:00",
+            "end_time": "12:00",
+            "venue": "Church street,Malaysia",
+            "capacity": 30,
+            "booked_count": 1,
+            "status": "open",
+            "created_at": "2026-01-07T07:24:44.894302+00:00",
+            "updated_at": "2026-01-07T07:29:37.053387+00:00",
+            "exam_paper_id": "536063ba-2808-4543-81a3-77e11a67869e",
+            "exam_type": {
+              "name": "Gas Fitter Class II Examination",
+              "competency_class": "gas_fitter_ii"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "User Registration",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.188377",
+      "response_data": {
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZGJmM2MzNC1jNTkwLTRhNzgtYWZhMC0wMGE5ODcyOWNiZGIiLCJlbWFpbCI6InRlc3QuY2FuZGlkYXRlLjIwMjYwMTA4MDU1MTIxQGV4YW1wbGUuY29tIiwicm9sZV9pZHMiOlsiMzYyZGY3NDUtNzg2Yy00Y2NmLTgwNjAtNzNkOTk0MDdhYWZmIl0sInBlcm1pc3Npb25zIjpbeyJtb2R1bGVfbmFtZSI6ImV4YW1zIiwicmVzb3VyY2VfdHlwZSI6ImFwcGxpY2F0aW9uIiwiY2FuX2NyZWF0ZSI6dHJ1ZSwiY2FuX3JlYWQiOnRydWUsImNhbl91cGRhdGUiOnRydWUsImNhbl9kZWxldGUiOmZhbHNlLCJjYW5fYXBwcm92ZSI6ZmFsc2UsImNhbl9leHBvcnQiOnRydWV9LHsibW9kdWxlX25hbWUiOiJjZXJ0aWZpY2F0ZXMiLCJyZXNvdXJjZV90eXBlIjoiY2VydGlmaWNhdGUiLCJjYW5fY3JlYXRlIjpmYWxzZSwiY2FuX3JlYWQiOnRydWUsImNhbl91cGRhdGUiOmZhbHNlLCJjYW5fZGVsZXRlIjpmYWxzZSwiY2FuX2FwcHJvdmUiOmZhbHNlLCJjYW5fZXhwb3J0Ijp0cnVlfSx7Im1vZHVsZV9uYW1lIjoicHJvZmlsZSIsInJlc291cmNlX3R5cGUiOiJ1c2VyIiwiY2FuX2NyZWF0ZSI6ZmFsc2UsImNhbl9yZWFkIjp0cnVlLCJjYW5fdXBkYXRlIjp0cnVlLCJjYW5fZGVsZXRlIjpmYWxzZSwiY2FuX2FwcHJvdmUiOmZhbHNlLCJjYW5fZXhwb3J0IjpmYWxzZX1dLCJleHAiOjE3Njc5Mzc4ODIsImlhdCI6MTc2Nzg1MTQ4Mn0.tfi6zoCGqiLed3i5gMYAbaoSP2Mr6RRAKV_Zf5fTMDU",
+        "token_type": "bearer",
+        "user": {
+          "id": "ddbf3c34-c590-4a78-afa0-00a98729cbdb",
+          "email": "test.candidate.20260108055121@example.com",
+          "first_name": "Test",
+          "last_name": "Candidate",
+          "phone": "+60123456789",
+          "is_active": true,
+          "is_verified": false,
+          "mfa_enabled": false,
+          "role_ids": [
+            "362df745-786c-4ccf-8060-73d99407aaff"
+          ],
+          "roles": [
+            {
+              "id": "362df745-786c-4ccf-8060-73d99407aaff",
+              "role_name": "Candidate",
+              "role_type": "candidate"
+            }
+          ]
+        },
+        "requires_mfa": false,
+        "requires_role_selection": false
+      }
+    },
+    {
+      "test_name": "Registration Token",
+      "success": true,
+      "details": "Received access token",
+      "timestamp": "2026-01-08T05:51:22.189025",
+      "response_data": null
+    },
+    {
+      "test_name": "Admin Login",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.449659",
+      "response_data": {
+        "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MzAyOWNiMS0zNWFkLTQxZTctODM3NC0yM2VlMGQwMzlhOWYiLCJlbWFpbCI6ImFkbWluQHN0LWVuZXJneS5nb3YubXkiLCJyb2xlX2lkcyI6WyI4NTE4ZjVlMy02ZGQ2LTQxOWYtOGM1NC0yNWIzZjk4NThmYTIiXSwicGVybWlzc2lvbnMiOlt7Im1vZHVsZV9uYW1lIjoiYWxsIiwicmVzb3VyY2VfdHlwZSI6ImFsbCIsImNhbl9jcmVhdGUiOnRydWUsImNhbl9yZWFkIjp0cnVlLCJjYW5fdXBkYXRlIjp0cnVlLCJjYW5fZGVsZXRlIjp0cnVlLCJjYW5fYXBwcm92ZSI6dHJ1ZSwiY2FuX2V4cG9ydCI6dHJ1ZX1dLCJzZXNzaW9uX2lkIjoiZGY2NGEzYjctYWZhYS00ZGY1LWEwYWYtMzVmZWY4MTI2N2I0IiwiYWN0aXZlX3JvbGUiOiJzdXBlcl9hZG1pbiIsImV4cCI6MTc2Nzg1MjM4MiwiaWF0IjoxNzY3ODUxNDgyfQ.2EWpxfdvLTVeCEYMv7__-lgmDIECyjtEurUMkVF4CUE",
+        "token_type": "bearer",
+        "user": {
+          "id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+          "email": "admin@st-energy.gov.my",
+          "first_name": "John Updated",
+          "last_name": "Doe Updated",
+          "phone": "+60123456789",
+          "is_active": true,
+          "is_verified": true,
+          "mfa_enabled": false,
+          "role_ids": [
+            "8518f5e3-6dd6-419f-8c54-25b3f9858fa2"
+          ],
+          "roles": [
+            {
+              "id": "8518f5e3-6dd6-419f-8c54-25b3f9858fa2",
+              "role_name": "Super Admin",
+              "role_type": "super_admin"
+            }
+          ]
+        },
+        "requires_mfa": false,
+        "requires_role_selection": false
+      }
+    },
+    {
+      "test_name": "Admin Role Check",
+      "success": true,
+      "details": "User has admin privileges",
+      "timestamp": "2026-01-08T05:51:22.450349",
+      "response_data": null
+    },
+    {
+      "test_name": "Get User Profile",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.492395",
+      "response_data": {
+        "id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+        "email": "admin@st-energy.gov.my",
+        "first_name": "John Updated",
+        "last_name": "Doe Updated",
+        "mfa_enabled": false,
+        "is_active": true,
+        "is_verified": true,
+        "failed_attempts": 0,
+        "role_ids": [
+          "8518f5e3-6dd6-419f-8c54-25b3f9858fa2"
+        ],
+        "created_at": "2026-01-05T04:15:36.355923+00:00",
+        "updated_at": "2026-01-08T05:20:49.185158+00:00",
+        "last_login": "2026-01-08T05:51:22.443576+00:00",
+        "locked_until": null,
+        "address": "123 Test Street, Kuala Lumpur",
+        "phone": "+60123456789",
+        "date_of_birth": "",
+        "nationality": "",
+        "roles": [
+          {
+            "id": "8518f5e3-6dd6-419f-8c54-25b3f9858fa2",
+            "role_name": "Super Admin",
+            "role_type": "super_admin",
+            "description": "Full system access",
+            "permissions": [
+              {
+                "module_name": "all",
+                "resource_type": "all",
+                "can_create": true,
+                "can_read": true,
+                "can_update": true,
+                "can_delete": true,
+                "can_approve": true,
+                "can_export": true
+              }
+            ],
+            "requires_mfa": true,
+            "session_timeout_minutes": 15,
+            "is_system_role": true,
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.644447+00:00",
+            "updated_at": "2026-01-05T04:15:35.644463+00:00"
+          }
+        ],
+        "permissions": [
+          {
+            "module_name": "all",
+            "resource_type": "all",
+            "can_create": true,
+            "can_read": true,
+            "can_update": true,
+            "can_delete": true,
+            "can_approve": true,
+            "can_export": true
+          }
+        ],
+        "requires_mfa": true,
+        "session_timeout": 15,
+        "active_role": "super_admin",
+        "system_ids": {
+          "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f"
+        }
+      }
+    },
+    {
+      "test_name": "Dashboard Stats",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.534686",
+      "response_data": {
+        "stats": {
+          "pending_applications": 0,
+          "total_candidates": 66,
+          "total_institutions": 16,
+          "active_certificates": 0,
+          "upcoming_sessions": 10,
+          "pending_audits": 2
+        },
+        "role_type": "super_admin"
+      }
+    },
+    {
+      "test_name": "List Notifications",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.574107",
+      "response_data": {
+        "notifications": [
+          {
+            "id": "6e5739af-cf35-4715-bf26-5eea65ffd471",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'JFK Training Academy' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "73eadf54-42f1-4871-9481-7cc527c2fa28",
+            "is_read": false,
+            "created_at": "2026-01-08T03:24:24.026268+00:00"
+          },
+          {
+            "id": "4b75b125-9ac7-4e1e-bc65-d2d2a6ec9990",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "notification_type": "in_app",
+            "subject": "Audit Report Submitted",
+            "message": "An audit report has been submitted for review. Compliance: compliant, Score: 94.12%",
+            "sent_at": "2026-01-07T14:47:18.128158+00:00",
+            "is_read": false,
+            "delivery_method": "in_app",
+            "delivery_status": "sent",
+            "metadata": {},
+            "created_at": "2026-01-07T14:47:18.128167+00:00",
+            "updated_at": "2026-01-07T14:47:18.128169+00:00"
+          },
+          {
+            "id": "30fe3336-3333-4cf1-bf6f-c79d5825452a",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "notification_type": "in_app",
+            "subject": "Audit Report Submitted",
+            "message": "An audit report has been submitted for review. Compliance: compliant, Score: 100.0%",
+            "sent_at": "2026-01-07T14:28:11.575644+00:00",
+            "is_read": false,
+            "delivery_method": "in_app",
+            "delivery_status": "sent",
+            "metadata": {},
+            "created_at": "2026-01-07T14:28:11.575655+00:00",
+            "updated_at": "2026-01-07T14:28:11.575657+00:00"
+          },
+          {
+            "id": "ad56928a-dffa-456d-bcdb-fbe7063d8501",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "notification_type": "in_app",
+            "subject": "Audit Report Submitted",
+            "message": "An audit report has been submitted for review. Compliance: compliant, Score: 88.24%",
+            "sent_at": "2026-01-07T14:23:15.882327+00:00",
+            "is_read": false,
+            "delivery_method": "in_app",
+            "delivery_status": "sent",
+            "metadata": {},
+            "created_at": "2026-01-07T14:23:15.882337+00:00",
+            "updated_at": "2026-01-07T14:23:15.882339+00:00"
+          },
+          {
+            "id": "ee8a3333-36e9-4037-ba3e-811b16c129ba",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'Approval Test Academy 3c413bfb' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "ad932e77-e06b-4207-8b35-5da929ae73b4",
+            "is_read": false,
+            "created_at": "2026-01-07T10:23:16.379833+00:00"
+          },
+          {
+            "id": "87e12a4e-e560-46f7-a92c-36ebb793644d",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'ID Test Academy 0d28596c' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "b95604b2-c3e7-47fa-b50a-f93c22a20723",
+            "is_read": false,
+            "created_at": "2026-01-07T10:23:15.583933+00:00"
+          },
+          {
+            "id": "65b3284d-55f0-445d-a54e-55761d4fa28a",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'No Admin Academy 87be38f6' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "af3de267-1d37-4510-a715-c3c2e1ed7682",
+            "is_read": false,
+            "created_at": "2026-01-07T10:23:14.943444+00:00"
+          },
+          {
+            "id": "3d757fba-461d-4fa0-a05a-5739e4726cfa",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'Academy A 2bcb4d2e' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "8d04ef0e-d5cd-4ba7-ad00-e6a6f850bfe0",
+            "is_read": false,
+            "created_at": "2026-01-07T10:23:14.865358+00:00"
+          },
+          {
+            "id": "591e72b8-4d70-4ac2-9b97-0beb7b72673d",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'First Academy f7c434fa' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "242581f8-2452-41a1-a416-4cc5d3ce366f",
+            "is_read": false,
+            "created_at": "2026-01-07T10:23:14.561410+00:00"
+          },
+          {
+            "id": "99abdf9c-c9a3-46ae-84f0-c097d7cf2035",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'Test Academy 07d23d36' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "cab0b497-66db-4140-8620-6eea88da609a",
+            "is_read": false,
+            "created_at": "2026-01-07T10:23:14.512907+00:00"
+          },
+          {
+            "id": "7d45bb19-da33-4e2b-b3ec-aa58b8200bf7",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "notification_type": "in_app",
+            "subject": "New Student Batch Submitted",
+            "message": "Institution 'Test Training Academy' has submitted batch 'UI Test Batch b423ae' with 1 students for review.",
+            "sent_at": "2026-01-07T10:22:59.467273+00:00",
+            "is_read": false,
+            "delivery_method": "in_app",
+            "delivery_status": "sent",
+            "metadata": {},
+            "created_at": "2026-01-07T10:22:59.467278+00:00",
+            "updated_at": "2026-01-07T10:22:59.467280+00:00"
+          },
+          {
+            "id": "3b501f99-d0df-481a-b86c-5c431e326225",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "notification_type": "in_app",
+            "subject": "New Student Batch Submitted",
+            "message": "Institution 'Test Training Academy' has submitted batch 'Test Batch CSV 1767781226' with 3 students for review.",
+            "sent_at": "2026-01-07T10:20:26.575253+00:00",
+            "is_read": false,
+            "delivery_method": "in_app",
+            "delivery_status": "sent",
+            "metadata": {},
+            "created_at": "2026-01-07T10:20:26.575257+00:00",
+            "updated_at": "2026-01-07T10:20:26.575259+00:00"
+          },
+          {
+            "id": "090b3eaa-0937-4ae3-80d9-cbf6b39e4321",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "notification_type": "in_app",
+            "subject": "New Student Batch Submitted",
+            "message": "Institution 'Test Training Academy' has submitted batch 'Test Batch Manual 1767781211' with 2 students for review.",
+            "sent_at": "2026-01-07T10:20:11.526151+00:00",
+            "is_read": false,
+            "delivery_method": "in_app",
+            "delivery_status": "sent",
+            "metadata": {},
+            "created_at": "2026-01-07T10:20:11.526156+00:00",
+            "updated_at": "2026-01-07T10:20:11.526158+00:00"
+          },
+          {
+            "id": "51b58803-2f58-448c-ab20-cf0922f21bfd",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'Test Academy a52fb6' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "b5ed0eb9-7e4e-4a34-85e1-3673b619d4ee",
+            "is_read": false,
+            "created_at": "2026-01-07T10:18:14.516494+00:00"
+          },
+          {
+            "id": "190579b5-3b2d-4fa2-bfca-0e3e68eb3284",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'Approval Test Academy f1b65f98' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "acdd1473-aa55-4bb0-b9e1-1eaabaeaf83c",
+            "is_read": false,
+            "created_at": "2026-01-07T10:17:36.991546+00:00"
+          },
+          {
+            "id": "29ca9385-b155-43d5-b461-be306b726d47",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'ID Test Academy 5970f325' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "8ed89fd1-8c12-441a-b2fe-7581a06f0adf",
+            "is_read": false,
+            "created_at": "2026-01-07T10:17:36.245430+00:00"
+          },
+          {
+            "id": "8677779e-0746-4943-bc37-a568ec7377f5",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'No Admin Academy db479819' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "1c1d603d-5248-488c-8c2c-ac79769a2696",
+            "is_read": false,
+            "created_at": "2026-01-07T10:17:35.552571+00:00"
+          },
+          {
+            "id": "6debb9a2-8648-482c-b58d-3a25efcf097f",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'Academy A 1dd970d5' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "acaf4aed-3f84-4143-b579-381d27674349",
+            "is_read": false,
+            "created_at": "2026-01-07T10:17:35.471914+00:00"
+          },
+          {
+            "id": "a1951740-25b1-496a-92a7-ead8c308495f",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'First Academy ec0f3419' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "551d6d0e-4e94-48fe-9a2a-9cd5fd217bcb",
+            "is_read": false,
+            "created_at": "2026-01-07T10:17:35.130235+00:00"
+          },
+          {
+            "id": "f23bfb4a-b5c1-4ffe-a391-afb821e70a32",
+            "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "type": "institution_registration",
+            "subject": "New Institution Registration",
+            "message": "New institution 'Test Academy ef43fe59' has registered and is pending approval.",
+            "reference_type": "institution",
+            "reference_id": "13a9ffd6-1dd0-4e1e-b06c-54356b72e52a",
+            "is_read": false,
+            "created_at": "2026-01-07T10:17:35.088486+00:00"
+          }
+        ],
+        "total": 34,
+        "unread_count": 30
+      }
+    },
+    {
+      "test_name": "List Candidate Applications",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Candidate profile not found\"}",
+      "timestamp": "2026-01-08T05:51:22.612147",
+      "response_data": {
+        "detail": "Candidate profile not found"
+      }
+    },
+    {
+      "test_name": "List Candidate Bookings",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Candidate profile not found\"}",
+      "timestamp": "2026-01-08T05:51:22.652126",
+      "response_data": {
+        "detail": "Candidate profile not found"
+      }
+    },
+    {
+      "test_name": "List Candidate Certificates",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Candidate profile not found\"}",
+      "timestamp": "2026-01-08T05:51:22.692474",
+      "response_data": {
+        "detail": "Candidate profile not found"
+      }
+    },
+    {
+      "test_name": "List Candidate Results",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Candidate profile not found\"}",
+      "timestamp": "2026-01-08T05:51:22.729270",
+      "response_data": {
+        "detail": "Candidate profile not found"
+      }
+    },
+    {
+      "test_name": "Get Profile with System IDs",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.767462",
+      "response_data": {
+        "id": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+        "email": "admin@st-energy.gov.my",
+        "first_name": "John Updated",
+        "last_name": "Doe Updated",
+        "mfa_enabled": false,
+        "is_active": true,
+        "is_verified": true,
+        "failed_attempts": 0,
+        "role_ids": [
+          "8518f5e3-6dd6-419f-8c54-25b3f9858fa2"
+        ],
+        "created_at": "2026-01-05T04:15:36.355923+00:00",
+        "updated_at": "2026-01-08T05:20:49.185158+00:00",
+        "last_login": "2026-01-08T05:51:22.443576+00:00",
+        "locked_until": null,
+        "address": "123 Test Street, Kuala Lumpur",
+        "phone": "+60123456789",
+        "date_of_birth": "",
+        "nationality": "",
+        "roles": [
+          {
+            "id": "8518f5e3-6dd6-419f-8c54-25b3f9858fa2",
+            "role_name": "Super Admin",
+            "role_type": "super_admin",
+            "description": "Full system access",
+            "permissions": [
+              {
+                "module_name": "all",
+                "resource_type": "all",
+                "can_create": true,
+                "can_read": true,
+                "can_update": true,
+                "can_delete": true,
+                "can_approve": true,
+                "can_export": true
+              }
+            ],
+            "requires_mfa": true,
+            "session_timeout_minutes": 15,
+            "is_system_role": true,
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.644447+00:00",
+            "updated_at": "2026-01-05T04:15:35.644463+00:00"
+          }
+        ],
+        "permissions": [
+          {
+            "module_name": "all",
+            "resource_type": "all",
+            "can_create": true,
+            "can_read": true,
+            "can_update": true,
+            "can_delete": true,
+            "can_approve": true,
+            "can_export": true
+          }
+        ],
+        "requires_mfa": true,
+        "session_timeout": 15,
+        "active_role": "super_admin",
+        "system_ids": {
+          "user_id": "43029cb1-35ad-41e7-8374-23ee0d039a9f"
+        }
+      }
+    },
+    {
+      "test_name": "System IDs Present",
+      "success": true,
+      "details": "Found system_ids: ['user_id']",
+      "timestamp": "2026-01-08T05:51:22.768099",
+      "response_data": null
+    },
+    {
+      "test_name": "Update Profile",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.805895",
+      "response_data": {
+        "message": "Profile updated successfully"
+      }
+    },
+    {
+      "test_name": "Profile Update Success",
+      "success": true,
+      "details": "Profile updated successfully",
+      "timestamp": "2026-01-08T05:51:22.806569",
+      "response_data": null
+    },
+    {
+      "test_name": "List Institutions",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.844582",
+      "response_data": {
+        "institutions": [
+          {
+            "id": "c43e8dec-8160-4714-a276-012c1d66f231",
+            "user_id": "31349735-81ec-427b-ae60-7dca074da0ac",
+            "name": "Test Training Academy",
+            "registration_number": "TTA-2024-001",
+            "address": "123 Training Street",
+            "phone": "0312345678",
+            "email": "info@testacademy.edu.my",
+            "website": null,
+            "contact_person": "Ahmad Manager",
+            "accreditation_status": "accredited",
+            "is_active": true,
+            "created_at": "2026-01-06T06:34:39.882218+00:00",
+            "updated_at": "2026-01-08T05:16:24.286850+00:00",
+            "approved_at": "2026-01-06T06:34:40.259561+00:00",
+            "approved_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "accreditation_certificate_id": "3fc3ae83-c837-4726-8846-fc319a6e3a30",
+            "accreditation_certificate_number": "ACC-20260108-3FC3AE83",
+            "accreditation_expiry": "2029-01-07T05:16:24.286850+00:00"
+          },
+          {
+            "id": "1c56c049-8e0b-49e8-8062-993d4893e63b",
+            "user_id": "70b92759-b640-44bd-b911-4b3a25c08ebf",
+            "name": "Test Academy Two",
+            "registration_number": "SSM-99999999",
+            "address": "123 Test St",
+            "phone": "0123456789",
+            "email": "test2@academy.com",
+            "website": null,
+            "contact_person": "John Test",
+            "accreditation_status": "rejected",
+            "is_active": false,
+            "created_at": "2026-01-07T10:15:39.364736+00:00",
+            "updated_at": "2026-01-08T03:43:26.932313+00:00",
+            "accreditation_notes": "",
+            "status_updated_at": "2026-01-08T03:43:26.932304+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "13a9ffd6-1dd0-4e1e-b06c-54356b72e52a",
+            "user_id": "7ed0418f-cf91-4d47-906d-3cd848348f1d",
+            "name": "Test Academy ef43fe59",
+            "registration_number": "SSM-ef43fe59",
+            "address": "123 Test Street, Kuala Lumpur",
+            "phone": "+60-3-1234-5678",
+            "email": "infoef43fe59@testacademy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.087134+00:00",
+            "updated_at": "2026-01-07T10:17:35.087138+00:00"
+          },
+          {
+            "id": "551d6d0e-4e94-48fe-9a2a-9cd5fd217bcb",
+            "user_id": null,
+            "name": "First Academy ec0f3419",
+            "registration_number": "DUP-ec0f3419",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "firstec0f3419@test.com",
+            "website": null,
+            "contact_person": "First Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.129229+00:00",
+            "updated_at": "2026-01-07T10:17:35.129240+00:00"
+          },
+          {
+            "id": "acaf4aed-3f84-4143-b579-381d27674349",
+            "user_id": "aa42f558-e866-486f-8e3c-7f970c4fde51",
+            "name": "Academy A 1dd970d5",
+            "registration_number": "REG-A-1dd970d5",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "academya1dd970d5@test.com",
+            "website": null,
+            "contact_person": "Person A",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.470820+00:00",
+            "updated_at": "2026-01-07T10:17:35.470823+00:00"
+          },
+          {
+            "id": "1c1d603d-5248-488c-8c2c-ac79769a2696",
+            "user_id": null,
+            "name": "No Admin Academy db479819",
+            "registration_number": "NOADMIN-db479819",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "noadmindb479819@test.com",
+            "website": null,
+            "contact_person": "Contact Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.551579+00:00",
+            "updated_at": "2026-01-07T10:17:35.551590+00:00"
+          },
+          {
+            "id": "8ed89fd1-8c12-441a-b2fe-7581a06f0adf",
+            "user_id": null,
+            "name": "ID Test Academy 5970f325",
+            "registration_number": "IDTEST-5970f325",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "idtest5970f325@test.com",
+            "website": null,
+            "contact_person": "ID Tester",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:36.244284+00:00",
+            "updated_at": "2026-01-08T03:23:55.606596+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T03:23:55.606601+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T03:23:55.606585+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "acdd1473-aa55-4bb0-b9e1-1eaabaeaf83c",
+            "user_id": null,
+            "name": "Approval Test Academy f1b65f98",
+            "registration_number": "APPROVE-f1b65f98",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "approvef1b65f98@test.com",
+            "website": null,
+            "contact_person": "Approval Tester",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:36.989585+00:00",
+            "updated_at": "2026-01-08T03:25:54.640446+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T03:25:54.640449+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T03:25:54.640436+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "b5ed0eb9-7e4e-4a34-85e1-3673b619d4ee",
+            "user_id": "e70c6eb9-92b8-4046-b502-e12167cdd928",
+            "name": "Test Academy a52fb6",
+            "registration_number": "SSM-TEST-a52fb6",
+            "address": "123 Test Street, Kuala Lumpur, 50000",
+            "phone": "+60-3-1234-5678",
+            "email": "testa52fb6@academy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:18:14.514915+00:00",
+            "updated_at": "2026-01-07T10:18:14.514922+00:00"
+          },
+          {
+            "id": "cab0b497-66db-4140-8620-6eea88da609a",
+            "user_id": "f006af40-4581-4832-b43f-1862e35a0e83",
+            "name": "Test Academy 07d23d36",
+            "registration_number": "SSM-07d23d36",
+            "address": "123 Test Street, Kuala Lumpur",
+            "phone": "+60-3-1234-5678",
+            "email": "info07d23d36@testacademy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.511202+00:00",
+            "updated_at": "2026-01-07T10:23:14.511211+00:00"
+          },
+          {
+            "id": "242581f8-2452-41a1-a416-4cc5d3ce366f",
+            "user_id": null,
+            "name": "First Academy f7c434fa",
+            "registration_number": "DUP-f7c434fa",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "firstf7c434fa@test.com",
+            "website": null,
+            "contact_person": "First Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.559879+00:00",
+            "updated_at": "2026-01-07T10:23:14.559891+00:00"
+          },
+          {
+            "id": "8d04ef0e-d5cd-4ba7-ad00-e6a6f850bfe0",
+            "user_id": "343d8208-296f-40ad-81a4-ac353f60aa15",
+            "name": "Academy A 2bcb4d2e",
+            "registration_number": "REG-A-2bcb4d2e",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "academya2bcb4d2e@test.com",
+            "website": null,
+            "contact_person": "Person A",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.863724+00:00",
+            "updated_at": "2026-01-07T10:23:14.863732+00:00"
+          },
+          {
+            "id": "af3de267-1d37-4510-a715-c3c2e1ed7682",
+            "user_id": null,
+            "name": "No Admin Academy 87be38f6",
+            "registration_number": "NOADMIN-87be38f6",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "noadmin87be38f6@test.com",
+            "website": null,
+            "contact_person": "Contact Person",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:23:14.941822+00:00",
+            "updated_at": "2026-01-08T05:26:35.651420+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T05:26:35.651424+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T05:26:35.651404+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "b95604b2-c3e7-47fa-b50a-f93c22a20723",
+            "user_id": null,
+            "name": "ID Test Academy 0d28596c",
+            "registration_number": "IDTEST-0d28596c",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "idtest0d28596c@test.com",
+            "website": null,
+            "contact_person": "ID Tester",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:15.582568+00:00",
+            "updated_at": "2026-01-07T10:23:15.582580+00:00"
+          },
+          {
+            "id": "ad932e77-e06b-4207-8b35-5da929ae73b4",
+            "user_id": null,
+            "name": "Approval Test Academy 3c413bfb",
+            "registration_number": "APPROVE-3c413bfb",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "approve3c413bfb@test.com",
+            "website": null,
+            "contact_person": "Approval Tester",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:16.378742+00:00",
+            "updated_at": "2026-01-07T10:23:16.378753+00:00"
+          },
+          {
+            "id": "73eadf54-42f1-4871-9481-7cc527c2fa28",
+            "user_id": "525b6a60-99de-4f5e-b3f1-5d477197c732",
+            "name": "JFK Training Academy",
+            "registration_number": "PPL-9876543",
+            "address": "2/492 St Kilda Rd, Melbourne VIC 3004, Malaysia",
+            "phone": "1234567899",
+            "email": "jfk@edu.com",
+            "website": null,
+            "contact_person": "Edward Chen",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-08T03:24:24.022950+00:00",
+            "updated_at": "2026-01-08T03:24:24.022959+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Found Approved Institution",
+      "success": false,
+      "details": "No approved institutions found",
+      "timestamp": "2026-01-08T05:51:22.845206",
+      "response_data": null
+    },
+    {
+      "test_name": "Certificate Issue Test",
+      "success": false,
+      "details": "No approved institution available for testing",
+      "timestamp": "2026-01-08T05:51:22.845223",
+      "response_data": null
+    },
+    {
+      "test_name": "Get Institution Certificate",
+      "success": false,
+      "details": "Status: 403 (expected 401) | Response: {\"detail\":\"Access denied. Required role: institution_admin\"}",
+      "timestamp": "2026-01-08T05:51:22.880885",
+      "response_data": {
+        "detail": "Access denied. Required role: institution_admin"
+      }
+    },
+    {
+      "test_name": "Download Institution Certificate PDF",
+      "success": false,
+      "details": "Status: 403 (expected 401) | Response: {\"detail\":\"Access denied. Required role: institution_admin\"}",
+      "timestamp": "2026-01-08T05:51:22.922393",
+      "response_data": {
+        "detail": "Access denied. Required role: institution_admin"
+      }
+    },
+    {
+      "test_name": "List Question Banks",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:22.972187",
+      "response_data": {
+        "question_banks": [
+          {
+            "id": "480c8986-dede-455d-a8ec-67da269be394",
+            "exam_type_id": "d0b63478-feb8-46c7-bde6-60b5c0a2580c",
+            "name": "Gas Fitter class II",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 7,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-07T07:20:01.256491+00:00",
+            "updated_at": "2026-01-08T05:16:45.783813+00:00",
+            "exam_type_name": "Gas Fitter Class II Examination"
+          },
+          {
+            "id": "487adc7a-d204-4f86-8d63-bf1d1095ece6",
+            "exam_type_id": "e9da2ca7-dc2e-461a-8763-8a36368e0007",
+            "name": "Gas Fitter Class 1",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 2,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-07T06:52:10.440132+00:00",
+            "updated_at": "2026-01-07T06:55:40.755959+00:00",
+            "exam_type_name": "Gas Fitter Class I Examination"
+          },
+          {
+            "id": "04e64b36-9911-4314-8641-19f94cbde591",
+            "exam_type_id": "e68716af-98b2-43c0-870e-114282c6ed1f",
+            "name": "Gas Fitter Class III Bank",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 2,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-06T10:35:47.157362+00:00",
+            "updated_at": "2026-01-06T10:39:07.295854+00:00",
+            "exam_type_name": "Gas Fitter Class III Examination"
+          },
+          {
+            "id": "27b0697a-3c43-4fd0-bd2b-1203b84de264",
+            "exam_type_id": "e150a64d-0c17-4b98-8b72-7164df01c0e3",
+            "name": "Gas Engineer 2024",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 2,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-06T08:49:37.168734+00:00",
+            "updated_at": "2026-01-06T09:34:53.323397+00:00",
+            "exam_type_name": "Gas Engineer Supervisor Examination"
+          },
+          {
+            "id": "7561cbae-fd5b-4529-b347-1a57e923a31e",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_732e1ee4",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:43.468529+00:00",
+            "updated_at": "2026-01-06T07:43:43.567640+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "0671e26c-e210-4d89-ad30-c3c1cd9126bb",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_5d885603",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:43.040470+00:00",
+            "updated_at": "2026-01-06T07:43:43.098267+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "9970ed6d-da20-4fd4-b631-c22af3c9df2f",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_86049adc",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:42.630818+00:00",
+            "updated_at": "2026-01-06T07:43:42.681717+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "287862e0-7961-476c-aca2-0377f5d84c14",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_bfebf6bd",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:42.220243+00:00",
+            "updated_at": "2026-01-06T07:43:42.230888+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "4edb92ba-8b55-4ba3-a535-53c27f005abd",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_b20508df",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:41.881515+00:00",
+            "updated_at": "2026-01-06T07:43:41.890800+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "3da97bad-efce-4e7a-bee4-430e47920e20",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_d8a394ee",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:41.541127+00:00",
+            "updated_at": "2026-01-06T07:43:41.541134+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "46b079f4-1a7f-4e13-9595-1f30f82965d7",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_0823e43e",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 2,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:41.099878+00:00",
+            "updated_at": "2026-01-06T09:40:15.158766+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "a1b32cb9-4b4e-41fc-b8cd-0836dd813639",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_990ace57",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:40.753107+00:00",
+            "updated_at": "2026-01-06T07:43:40.753113+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "55bbcb22-ee91-43ee-9c22-e98e481a7156",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_3573e25e",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:40.415879+00:00",
+            "updated_at": "2026-01-06T07:43:40.415886+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "13ec23cc-1832-454e-b1aa-40484d656c98",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "UI Test Bank",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:39:08.811663+00:00",
+            "updated_at": "2026-01-06T07:39:08.811671+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "5ac92735-926f-47ff-9060-2606d709b8f8",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_9a50821f",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:47.529009+00:00",
+            "updated_at": "2026-01-06T07:37:47.607593+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "16145621-fdf2-421b-9023-5d946927eee3",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_1974f5e2",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:47.135768+00:00",
+            "updated_at": "2026-01-06T07:37:47.194733+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "fd1ee8e0-07bd-4046-9a71-cef3952fd14c",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_578ec4b8",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 2,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:46.732665+00:00",
+            "updated_at": "2026-01-06T07:41:13.139703+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "ec1c10c0-b029-4a83-8df3-0265d38f1ae1",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_91ecb405",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:46.336262+00:00",
+            "updated_at": "2026-01-06T07:37:46.387056+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "5436c696-2feb-4e6c-8b92-6706147d8686",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_ad415e2b",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:45.996718+00:00",
+            "updated_at": "2026-01-06T07:37:46.007878+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "8eacf661-4aa4-4bf6-bd5a-6e6f7dc49579",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_31a0d946",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:45.656298+00:00",
+            "updated_at": "2026-01-06T07:37:45.656305+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "cde9c0b1-2c3a-4c62-a574-6d550ba4b898",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_4db568d2",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:45.243645+00:00",
+            "updated_at": "2026-01-06T07:37:45.301552+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "a0369f3d-58e4-4106-8c14-79d64f4846f1",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_f1e719ca",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:44.897463+00:00",
+            "updated_at": "2026-01-06T07:37:44.897469+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "25b81dfe-8e7f-4d95-affe-12e1b01103f3",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_eea85167",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:44.598319+00:00",
+            "updated_at": "2026-01-06T07:37:44.598324+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "ee2e95d0-5359-4404-873a-4612a3c4945a",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "Gas Engineer Test Bank 2024",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:31:42.982740+00:00",
+            "updated_at": "2026-01-06T07:32:59.859563+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Found Question Bank",
+      "success": true,
+      "details": "Bank ID: 480c8986-dede-455d-a8ec-67da269be394",
+      "timestamp": "2026-01-08T05:51:22.972847",
+      "response_data": null
+    },
+    {
+      "test_name": "Bulk Import Endpoint Check",
+      "success": true,
+      "details": "Status: 422 (expected 422)",
+      "timestamp": "2026-01-08T05:51:23.016043",
+      "response_data": {
+        "detail": [
+          {
+            "type": "missing",
+            "loc": [
+              "body",
+              "file"
+            ],
+            "msg": "Field required",
+            "input": null,
+            "url": "https://errors.pydantic.dev/2.12/v/missing"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Bulk Import Endpoint Available",
+      "success": true,
+      "details": "Endpoint responds to requests",
+      "timestamp": "2026-01-08T05:51:23.016752",
+      "response_data": null
+    },
+    {
+      "test_name": "List Question Banks",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.060592",
+      "response_data": {
+        "question_banks": [
+          {
+            "id": "480c8986-dede-455d-a8ec-67da269be394",
+            "exam_type_id": "d0b63478-feb8-46c7-bde6-60b5c0a2580c",
+            "name": "Gas Fitter class II",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 7,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-07T07:20:01.256491+00:00",
+            "updated_at": "2026-01-08T05:16:45.783813+00:00",
+            "exam_type_name": "Gas Fitter Class II Examination"
+          },
+          {
+            "id": "487adc7a-d204-4f86-8d63-bf1d1095ece6",
+            "exam_type_id": "e9da2ca7-dc2e-461a-8763-8a36368e0007",
+            "name": "Gas Fitter Class 1",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 2,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-07T06:52:10.440132+00:00",
+            "updated_at": "2026-01-07T06:55:40.755959+00:00",
+            "exam_type_name": "Gas Fitter Class I Examination"
+          },
+          {
+            "id": "04e64b36-9911-4314-8641-19f94cbde591",
+            "exam_type_id": "e68716af-98b2-43c0-870e-114282c6ed1f",
+            "name": "Gas Fitter Class III Bank",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 2,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-06T10:35:47.157362+00:00",
+            "updated_at": "2026-01-06T10:39:07.295854+00:00",
+            "exam_type_name": "Gas Fitter Class III Examination"
+          },
+          {
+            "id": "27b0697a-3c43-4fd0-bd2b-1203b84de264",
+            "exam_type_id": "e150a64d-0c17-4b98-8b72-7164df01c0e3",
+            "name": "Gas Engineer 2024",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 2,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-06T08:49:37.168734+00:00",
+            "updated_at": "2026-01-06T09:34:53.323397+00:00",
+            "exam_type_name": "Gas Engineer Supervisor Examination"
+          },
+          {
+            "id": "7561cbae-fd5b-4529-b347-1a57e923a31e",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_732e1ee4",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:43.468529+00:00",
+            "updated_at": "2026-01-06T07:43:43.567640+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "0671e26c-e210-4d89-ad30-c3c1cd9126bb",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_5d885603",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:43.040470+00:00",
+            "updated_at": "2026-01-06T07:43:43.098267+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "9970ed6d-da20-4fd4-b631-c22af3c9df2f",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_86049adc",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:42.630818+00:00",
+            "updated_at": "2026-01-06T07:43:42.681717+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "287862e0-7961-476c-aca2-0377f5d84c14",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_bfebf6bd",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:42.220243+00:00",
+            "updated_at": "2026-01-06T07:43:42.230888+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "4edb92ba-8b55-4ba3-a535-53c27f005abd",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_b20508df",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:41.881515+00:00",
+            "updated_at": "2026-01-06T07:43:41.890800+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "3da97bad-efce-4e7a-bee4-430e47920e20",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_d8a394ee",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:41.541127+00:00",
+            "updated_at": "2026-01-06T07:43:41.541134+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "46b079f4-1a7f-4e13-9595-1f30f82965d7",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_0823e43e",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 2,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:41.099878+00:00",
+            "updated_at": "2026-01-06T09:40:15.158766+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "a1b32cb9-4b4e-41fc-b8cd-0836dd813639",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_990ace57",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:40.753107+00:00",
+            "updated_at": "2026-01-06T07:43:40.753113+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "55bbcb22-ee91-43ee-9c22-e98e481a7156",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_3573e25e",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:43:40.415879+00:00",
+            "updated_at": "2026-01-06T07:43:40.415886+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "13ec23cc-1832-454e-b1aa-40484d656c98",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "UI Test Bank",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:39:08.811663+00:00",
+            "updated_at": "2026-01-06T07:39:08.811671+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "5ac92735-926f-47ff-9060-2606d709b8f8",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_9a50821f",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:47.529009+00:00",
+            "updated_at": "2026-01-06T07:37:47.607593+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "16145621-fdf2-421b-9023-5d946927eee3",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_1974f5e2",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:47.135768+00:00",
+            "updated_at": "2026-01-06T07:37:47.194733+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "fd1ee8e0-07bd-4046-9a71-cef3952fd14c",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_578ec4b8",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 2,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:46.732665+00:00",
+            "updated_at": "2026-01-06T07:41:13.139703+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "ec1c10c0-b029-4a83-8df3-0265d38f1ae1",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_91ecb405",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:46.336262+00:00",
+            "updated_at": "2026-01-06T07:37:46.387056+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "5436c696-2feb-4e6c-8b92-6706147d8686",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_QuestionBank_ad415e2b",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:45.996718+00:00",
+            "updated_at": "2026-01-06T07:37:46.007878+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "8eacf661-4aa4-4bf6-bd5a-6e6f7dc49579",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_31a0d946",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:45.656298+00:00",
+            "updated_at": "2026-01-06T07:37:45.656305+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "cde9c0b1-2c3a-4c62-a574-6d550ba4b898",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_4db568d2",
+            "version": "1.0",
+            "is_active": true,
+            "status": "active",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:45.243645+00:00",
+            "updated_at": "2026-01-06T07:37:45.301552+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "a0369f3d-58e4-4106-8c14-79d64f4846f1",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_f1e719ca",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:44.897463+00:00",
+            "updated_at": "2026-01-06T07:37:44.897469+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "25b81dfe-8e7f-4d95-affe-12e1b01103f3",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "TEST_Bank_eea85167",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 0,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:37:44.598319+00:00",
+            "updated_at": "2026-01-06T07:37:44.598324+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          },
+          {
+            "id": "ee2e95d0-5359-4404-873a-4612a3c4945a",
+            "exam_type_id": "9d0b9ad6-505b-440b-af93-471293fbd60d",
+            "name": "Gas Engineer Test Bank 2024",
+            "version": "1.0",
+            "is_active": true,
+            "status": "draft",
+            "question_count": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-06T07:31:42.982740+00:00",
+            "updated_at": "2026-01-06T07:32:59.859563+00:00",
+            "exam_type_name": "Gas Engineer Examination"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Get Bank 480c8986-dede-455d-a8ec-67da269be394 Details",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.098151",
+      "response_data": {
+        "bank": {
+          "id": "480c8986-dede-455d-a8ec-67da269be394",
+          "exam_type_id": "d0b63478-feb8-46c7-bde6-60b5c0a2580c",
+          "name": "Gas Fitter class II",
+          "version": "1.0",
+          "is_active": true,
+          "status": "active",
+          "question_count": 7,
+          "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+          "created_at": "2026-01-07T07:20:01.256491+00:00",
+          "updated_at": "2026-01-08T05:16:45.783813+00:00",
+          "exam_type": {
+            "name": "Gas Fitter Class II Examination",
+            "competency_class": "gas_fitter_ii",
+            "description": "For candidates with 2 years as Class III",
+            "exam_fee": 50.0,
+            "registration_fee": 50.0,
+            "duration_minutes": 120,
+            "passing_score": 60,
+            "eligibility_requirements": "Minimum 2 years experience as Gas Fitter Class III",
+            "id": "d0b63478-feb8-46c7-bde6-60b5c0a2580c",
+            "is_active": true,
+            "created_at": "2026-01-05T04:15:35.689090+00:00",
+            "updated_at": "2026-01-05T04:15:35.689098+00:00"
+          }
+        },
+        "questions": [
+          {
+            "id": "1d757fcc-500a-469f-96ee-78950ff6f505",
+            "bank_id": "480c8986-dede-455d-a8ec-67da269be394",
+            "question_text": "Updated question text for versioning test",
+            "question_type": "mcq",
+            "options": [
+              {
+                "id": "A",
+                "text": "Option A",
+                "is_correct": true
+              },
+              {
+                "id": "B",
+                "text": "Option B",
+                "is_correct": false
+              }
+            ],
+            "correct_answer": "A",
+            "difficulty": "medium",
+            "category": null,
+            "marks": 1,
+            "is_active": true,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-07T07:22:09.418825+00:00",
+            "updated_at": "2026-01-08T05:15:11.809272+00:00",
+            "updated_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "version": 2,
+            "version_history": [
+              {
+                "version": 1,
+                "question_text": "Gas appliances should be installed according to:",
+                "options": [
+                  {
+                    "id": "A",
+                    "text": "Customer preference",
+                    "is_correct": false
+                  },
+                  {
+                    "id": "B",
+                    "text": "Manufacturer\u2019s instructions and standards",
+                    "is_correct": true
+                  },
+                  {
+                    "id": "C",
+                    "text": "Site convenience",
+                    "is_correct": false
+                  },
+                  {
+                    "id": "D",
+                    "text": "Gas pressure only",
+                    "is_correct": false
+                  }
+                ],
+                "correct_answer": "B",
+                "difficulty": "medium",
+                "updated_at": "2026-01-07T07:22:09.418836+00:00",
+                "updated_by": null
+              }
+            ]
+          },
+          {
+            "id": "0b461a11-c50c-45b8-aa5c-4af2ff728ec4",
+            "bank_id": "480c8986-dede-455d-a8ec-67da269be394",
+            "question_text": "Poor ventilation in gas installations can cause:",
+            "question_type": "mcq",
+            "options": [
+              {
+                "id": "A",
+                "text": "Higher efficiency",
+                "is_correct": false
+              },
+              {
+                "id": "B",
+                "text": "Gas cooling",
+                "is_correct": false
+              },
+              {
+                "id": "C",
+                "text": "Carbon monoxide buildup",
+                "is_correct": true
+              },
+              {
+                "id": "D",
+                "text": "Gas odor removal",
+                "is_correct": false
+              }
+            ],
+            "correct_answer": "C",
+            "difficulty": "medium",
+            "category": "",
+            "marks": 1,
+            "is_active": true,
+            "created_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "created_at": "2026-01-07T07:23:16.403307+00:00",
+            "updated_at": "2026-01-07T07:23:16.403319+00:00"
+          },
+          {
+            "id": "473e3cdc-7f3e-4229-b59d-424b87f45446",
+            "bank_id": "480c8986-dede-455d-a8ec-67da269be394",
+            "question_text": "What is the primary safety concern when working with natural gas?",
+            "question_type": "mcq",
+            "options": [
+              {
+                "id": "A",
+                "text": "Gas leakage and explosion risk",
+                "is_correct": true
+              },
+              {
+                "id": "B",
+                "text": "High pressure only",
+                "is_correct": false
+              },
+              {
+                "id": "C",
+                "text": "Temperature variations",
+                "is_correct": false
+              },
+              {
+                "id": "D",
+                "text": "Equipment malfunction",
+                "is_correct": false
+              }
+            ],
+            "correct_answer": "A",
+            "difficulty": "medium",
+            "category": "Safety",
+            "marks": 2,
+            "is_active": true,
+            "version": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-08T05:16:45.783813+00:00",
+            "updated_at": "2026-01-08T05:16:45.783813+00:00"
+          },
+          {
+            "id": "c174e87f-8c9a-4cea-a9e0-8bf1df2ddafe",
+            "bank_id": "480c8986-dede-455d-a8ec-67da269be394",
+            "question_text": "Which gas competency class covers industrial installations?",
+            "question_type": "mcq",
+            "options": [
+              {
+                "id": "A",
+                "text": "Class A",
+                "is_correct": false
+              },
+              {
+                "id": "B",
+                "text": "Class B",
+                "is_correct": true
+              },
+              {
+                "id": "C",
+                "text": "Class C",
+                "is_correct": false
+              },
+              {
+                "id": "D",
+                "text": "Class D",
+                "is_correct": false
+              }
+            ],
+            "correct_answer": "B",
+            "difficulty": "easy",
+            "category": "Regulations",
+            "marks": 1,
+            "is_active": true,
+            "version": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-08T05:16:45.783813+00:00",
+            "updated_at": "2026-01-08T05:16:45.783813+00:00"
+          },
+          {
+            "id": "d3cb96ed-3c74-4823-92fd-d3d03d25c84d",
+            "bank_id": "480c8986-dede-455d-a8ec-67da269be394",
+            "question_text": "What is the minimum pipe pressure for Class B installations?",
+            "question_type": "mcq",
+            "options": [
+              {
+                "id": "A",
+                "text": "1 bar",
+                "is_correct": false
+              },
+              {
+                "id": "B",
+                "text": "5 bar",
+                "is_correct": false
+              },
+              {
+                "id": "C",
+                "text": "10 bar",
+                "is_correct": true
+              },
+              {
+                "id": "D",
+                "text": "20 bar",
+                "is_correct": false
+              }
+            ],
+            "correct_answer": "C",
+            "difficulty": "hard",
+            "category": "Technical",
+            "marks": 3,
+            "is_active": true,
+            "version": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-08T05:16:45.783813+00:00",
+            "updated_at": "2026-01-08T05:16:45.783813+00:00"
+          },
+          {
+            "id": "f7224e6a-0ab4-4e0b-9c67-036a5b61832a",
+            "bank_id": "480c8986-dede-455d-a8ec-67da269be394",
+            "question_text": "Gas appliances must be tested every how many years?",
+            "question_type": "mcq",
+            "options": [
+              {
+                "id": "A",
+                "text": "1 year",
+                "is_correct": true
+              },
+              {
+                "id": "B",
+                "text": "2 years",
+                "is_correct": false
+              },
+              {
+                "id": "C",
+                "text": "3 years",
+                "is_correct": false
+              },
+              {
+                "id": "D",
+                "text": "5 years",
+                "is_correct": false
+              }
+            ],
+            "correct_answer": "A",
+            "difficulty": "medium",
+            "category": "Maintenance",
+            "marks": 1,
+            "is_active": true,
+            "version": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-08T05:16:45.783813+00:00",
+            "updated_at": "2026-01-08T05:16:45.783813+00:00"
+          },
+          {
+            "id": "216a86e0-b91e-4dcd-839f-3dc9069e1040",
+            "bank_id": "480c8986-dede-455d-a8ec-67da269be394",
+            "question_text": "What color coding is used for natural gas pipes?",
+            "question_type": "mcq",
+            "options": [
+              {
+                "id": "A",
+                "text": "Red",
+                "is_correct": false
+              },
+              {
+                "id": "B",
+                "text": "Blue",
+                "is_correct": false
+              },
+              {
+                "id": "C",
+                "text": "Green",
+                "is_correct": false
+              },
+              {
+                "id": "D",
+                "text": "Yellow",
+                "is_correct": true
+              }
+            ],
+            "correct_answer": "D",
+            "difficulty": "easy",
+            "category": "Standards",
+            "marks": 1,
+            "is_active": true,
+            "version": 1,
+            "created_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "created_at": "2026-01-08T05:16:45.783813+00:00",
+            "updated_at": "2026-01-08T05:16:45.783813+00:00"
+          }
+        ],
+        "stats": {
+          "total": 7,
+          "easy": 2,
+          "medium": 4,
+          "hard": 1,
+          "active": 7
+        }
+      }
+    },
+    {
+      "test_name": "Found Question for Testing",
+      "success": true,
+      "details": "Question ID: 1d757fcc-500a-469f-96ee-78950ff6f505",
+      "timestamp": "2026-01-08T05:51:23.098818",
+      "response_data": null
+    },
+    {
+      "test_name": "Update Question (Versioning)",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.135834",
+      "response_data": {
+        "message": "Question updated",
+        "version": 3
+      }
+    },
+    {
+      "test_name": "Question Version Increment",
+      "success": true,
+      "details": "New version: 3",
+      "timestamp": "2026-01-08T05:51:23.136572",
+      "response_data": null
+    },
+    {
+      "test_name": "Get Question History",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.176509",
+      "response_data": {
+        "question_id": "1d757fcc-500a-469f-96ee-78950ff6f505",
+        "current_version": 3,
+        "history": [
+          {
+            "version": 1,
+            "question_text": "Gas appliances should be installed according to:",
+            "options": [
+              {
+                "id": "A",
+                "text": "Customer preference",
+                "is_correct": false
+              },
+              {
+                "id": "B",
+                "text": "Manufacturer\u2019s instructions and standards",
+                "is_correct": true
+              },
+              {
+                "id": "C",
+                "text": "Site convenience",
+                "is_correct": false
+              },
+              {
+                "id": "D",
+                "text": "Gas pressure only",
+                "is_correct": false
+              }
+            ],
+            "correct_answer": "B",
+            "difficulty": "medium",
+            "updated_at": "2026-01-07T07:22:09.418836+00:00",
+            "updated_by": null
+          },
+          {
+            "version": 2,
+            "question_text": "Updated question text for versioning test",
+            "options": [
+              {
+                "id": "A",
+                "text": "Option A",
+                "is_correct": true
+              },
+              {
+                "id": "B",
+                "text": "Option B",
+                "is_correct": false
+              }
+            ],
+            "correct_answer": "A",
+            "difficulty": "medium",
+            "updated_at": "2026-01-08T05:15:11.809272+00:00",
+            "updated_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Question History Available",
+      "success": true,
+      "details": "History entries: 2",
+      "timestamp": "2026-01-08T05:51:23.177172",
+      "response_data": null
+    },
+    {
+      "test_name": "List Institutions",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.214637",
+      "response_data": {
+        "institutions": [
+          {
+            "id": "c43e8dec-8160-4714-a276-012c1d66f231",
+            "user_id": "31349735-81ec-427b-ae60-7dca074da0ac",
+            "name": "Test Training Academy",
+            "registration_number": "TTA-2024-001",
+            "address": "123 Training Street",
+            "phone": "0312345678",
+            "email": "info@testacademy.edu.my",
+            "website": null,
+            "contact_person": "Ahmad Manager",
+            "accreditation_status": "accredited",
+            "is_active": true,
+            "created_at": "2026-01-06T06:34:39.882218+00:00",
+            "updated_at": "2026-01-08T05:16:24.286850+00:00",
+            "approved_at": "2026-01-06T06:34:40.259561+00:00",
+            "approved_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "accreditation_certificate_id": "3fc3ae83-c837-4726-8846-fc319a6e3a30",
+            "accreditation_certificate_number": "ACC-20260108-3FC3AE83",
+            "accreditation_expiry": "2029-01-07T05:16:24.286850+00:00"
+          },
+          {
+            "id": "1c56c049-8e0b-49e8-8062-993d4893e63b",
+            "user_id": "70b92759-b640-44bd-b911-4b3a25c08ebf",
+            "name": "Test Academy Two",
+            "registration_number": "SSM-99999999",
+            "address": "123 Test St",
+            "phone": "0123456789",
+            "email": "test2@academy.com",
+            "website": null,
+            "contact_person": "John Test",
+            "accreditation_status": "rejected",
+            "is_active": false,
+            "created_at": "2026-01-07T10:15:39.364736+00:00",
+            "updated_at": "2026-01-08T03:43:26.932313+00:00",
+            "accreditation_notes": "",
+            "status_updated_at": "2026-01-08T03:43:26.932304+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "13a9ffd6-1dd0-4e1e-b06c-54356b72e52a",
+            "user_id": "7ed0418f-cf91-4d47-906d-3cd848348f1d",
+            "name": "Test Academy ef43fe59",
+            "registration_number": "SSM-ef43fe59",
+            "address": "123 Test Street, Kuala Lumpur",
+            "phone": "+60-3-1234-5678",
+            "email": "infoef43fe59@testacademy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.087134+00:00",
+            "updated_at": "2026-01-07T10:17:35.087138+00:00"
+          },
+          {
+            "id": "551d6d0e-4e94-48fe-9a2a-9cd5fd217bcb",
+            "user_id": null,
+            "name": "First Academy ec0f3419",
+            "registration_number": "DUP-ec0f3419",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "firstec0f3419@test.com",
+            "website": null,
+            "contact_person": "First Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.129229+00:00",
+            "updated_at": "2026-01-07T10:17:35.129240+00:00"
+          },
+          {
+            "id": "acaf4aed-3f84-4143-b579-381d27674349",
+            "user_id": "aa42f558-e866-486f-8e3c-7f970c4fde51",
+            "name": "Academy A 1dd970d5",
+            "registration_number": "REG-A-1dd970d5",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "academya1dd970d5@test.com",
+            "website": null,
+            "contact_person": "Person A",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.470820+00:00",
+            "updated_at": "2026-01-07T10:17:35.470823+00:00"
+          },
+          {
+            "id": "1c1d603d-5248-488c-8c2c-ac79769a2696",
+            "user_id": null,
+            "name": "No Admin Academy db479819",
+            "registration_number": "NOADMIN-db479819",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "noadmindb479819@test.com",
+            "website": null,
+            "contact_person": "Contact Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.551579+00:00",
+            "updated_at": "2026-01-07T10:17:35.551590+00:00"
+          },
+          {
+            "id": "8ed89fd1-8c12-441a-b2fe-7581a06f0adf",
+            "user_id": null,
+            "name": "ID Test Academy 5970f325",
+            "registration_number": "IDTEST-5970f325",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "idtest5970f325@test.com",
+            "website": null,
+            "contact_person": "ID Tester",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:36.244284+00:00",
+            "updated_at": "2026-01-08T03:23:55.606596+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T03:23:55.606601+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T03:23:55.606585+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "acdd1473-aa55-4bb0-b9e1-1eaabaeaf83c",
+            "user_id": null,
+            "name": "Approval Test Academy f1b65f98",
+            "registration_number": "APPROVE-f1b65f98",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "approvef1b65f98@test.com",
+            "website": null,
+            "contact_person": "Approval Tester",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:36.989585+00:00",
+            "updated_at": "2026-01-08T03:25:54.640446+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T03:25:54.640449+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T03:25:54.640436+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "b5ed0eb9-7e4e-4a34-85e1-3673b619d4ee",
+            "user_id": "e70c6eb9-92b8-4046-b502-e12167cdd928",
+            "name": "Test Academy a52fb6",
+            "registration_number": "SSM-TEST-a52fb6",
+            "address": "123 Test Street, Kuala Lumpur, 50000",
+            "phone": "+60-3-1234-5678",
+            "email": "testa52fb6@academy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:18:14.514915+00:00",
+            "updated_at": "2026-01-07T10:18:14.514922+00:00"
+          },
+          {
+            "id": "cab0b497-66db-4140-8620-6eea88da609a",
+            "user_id": "f006af40-4581-4832-b43f-1862e35a0e83",
+            "name": "Test Academy 07d23d36",
+            "registration_number": "SSM-07d23d36",
+            "address": "123 Test Street, Kuala Lumpur",
+            "phone": "+60-3-1234-5678",
+            "email": "info07d23d36@testacademy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.511202+00:00",
+            "updated_at": "2026-01-07T10:23:14.511211+00:00"
+          },
+          {
+            "id": "242581f8-2452-41a1-a416-4cc5d3ce366f",
+            "user_id": null,
+            "name": "First Academy f7c434fa",
+            "registration_number": "DUP-f7c434fa",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "firstf7c434fa@test.com",
+            "website": null,
+            "contact_person": "First Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.559879+00:00",
+            "updated_at": "2026-01-07T10:23:14.559891+00:00"
+          },
+          {
+            "id": "8d04ef0e-d5cd-4ba7-ad00-e6a6f850bfe0",
+            "user_id": "343d8208-296f-40ad-81a4-ac353f60aa15",
+            "name": "Academy A 2bcb4d2e",
+            "registration_number": "REG-A-2bcb4d2e",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "academya2bcb4d2e@test.com",
+            "website": null,
+            "contact_person": "Person A",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.863724+00:00",
+            "updated_at": "2026-01-07T10:23:14.863732+00:00"
+          },
+          {
+            "id": "af3de267-1d37-4510-a715-c3c2e1ed7682",
+            "user_id": null,
+            "name": "No Admin Academy 87be38f6",
+            "registration_number": "NOADMIN-87be38f6",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "noadmin87be38f6@test.com",
+            "website": null,
+            "contact_person": "Contact Person",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:23:14.941822+00:00",
+            "updated_at": "2026-01-08T05:26:35.651420+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T05:26:35.651424+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T05:26:35.651404+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "b95604b2-c3e7-47fa-b50a-f93c22a20723",
+            "user_id": null,
+            "name": "ID Test Academy 0d28596c",
+            "registration_number": "IDTEST-0d28596c",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "idtest0d28596c@test.com",
+            "website": null,
+            "contact_person": "ID Tester",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:15.582568+00:00",
+            "updated_at": "2026-01-07T10:23:15.582580+00:00"
+          },
+          {
+            "id": "ad932e77-e06b-4207-8b35-5da929ae73b4",
+            "user_id": null,
+            "name": "Approval Test Academy 3c413bfb",
+            "registration_number": "APPROVE-3c413bfb",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "approve3c413bfb@test.com",
+            "website": null,
+            "contact_person": "Approval Tester",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:16.378742+00:00",
+            "updated_at": "2026-01-07T10:23:16.378753+00:00"
+          },
+          {
+            "id": "73eadf54-42f1-4871-9481-7cc527c2fa28",
+            "user_id": "525b6a60-99de-4f5e-b3f1-5d477197c732",
+            "name": "JFK Training Academy",
+            "registration_number": "PPL-9876543",
+            "address": "2/492 St Kilda Rd, Melbourne VIC 3004, Malaysia",
+            "phone": "1234567899",
+            "email": "jfk@edu.com",
+            "website": null,
+            "contact_person": "Edward Chen",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-08T03:24:24.022950+00:00",
+            "updated_at": "2026-01-08T03:24:24.022959+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Found Pending Institution",
+      "success": true,
+      "details": "Institution ID: 13a9ffd6-1dd0-4e1e-b06c-54356b72e52a",
+      "timestamp": "2026-01-08T05:51:23.215340",
+      "response_data": null
+    },
+    {
+      "test_name": "Transition pending \u2192 active",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.255012",
+      "response_data": {
+        "message": "Institution status updated to active"
+      }
+    },
+    {
+      "test_name": "Status Transition Success",
+      "success": true,
+      "details": "pending \u2192 active transition successful",
+      "timestamp": "2026-01-08T05:51:23.255761",
+      "response_data": null
+    },
+    {
+      "test_name": "Schedule Audit",
+      "success": false,
+      "details": "Status: 422 (expected 200) | Response: {\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"auditor_id\"],\"msg\":\"Field required\",\"input\":{\"institution_id\":\"13a9ffd6-1dd0-4e1e-b06c-54356b72e52a\",\"audit_type\":\"initial\",\"scheduled_date\":\"2025-02-15T10:",
+      "timestamp": "2026-01-08T05:51:23.292150",
+      "response_data": {
+        "detail": [
+          {
+            "type": "missing",
+            "loc": [
+              "body",
+              "auditor_id"
+            ],
+            "msg": "Field required",
+            "input": {
+              "institution_id": "13a9ffd6-1dd0-4e1e-b06c-54356b72e52a",
+              "audit_type": "initial",
+              "scheduled_date": "2025-02-15T10:00:00Z",
+              "auditor_ids": [],
+              "scope": "Full accreditation audit"
+            },
+            "url": "https://errors.pydantic.dev/2.12/v/missing"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Audit Scheduling Success",
+      "success": false,
+      "details": "Failed to schedule audit",
+      "timestamp": "2026-01-08T05:51:23.292872",
+      "response_data": null
+    },
+    {
+      "test_name": "Transition under_review \u2192 approved",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.332250",
+      "response_data": {
+        "message": "Institution status updated to approved"
+      }
+    },
+    {
+      "test_name": "Approval Transition Success",
+      "success": true,
+      "details": "under_review \u2192 approved transition successful",
+      "timestamp": "2026-01-08T05:51:23.333035",
+      "response_data": null
+    },
+    {
+      "test_name": "Issue Accreditation Certificate",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.374737",
+      "response_data": {
+        "certificate_id": "a5bd2959-2630-4914-9e1e-26e76263d1f5",
+        "certificate_number": "ACC-20260108-A5BD2959",
+        "expiry_date": "2029-01-07T05:51:23.368556+00:00",
+        "message": "Accreditation certificate issued successfully"
+      }
+    },
+    {
+      "test_name": "Certificate Issuance Success",
+      "success": true,
+      "details": "Certificate issued: ACC-20260108-A5BD2959",
+      "timestamp": "2026-01-08T05:51:23.375478",
+      "response_data": null
+    },
+    {
+      "test_name": "Verify Status Change to accredited",
+      "success": false,
+      "details": "Status: 404 (expected 200) | Response: {\"detail\":\"Not Found\"}",
+      "timestamp": "2026-01-08T05:51:23.410429",
+      "response_data": {
+        "detail": "Not Found"
+      }
+    },
+    {
+      "test_name": "Final Status Update",
+      "success": false,
+      "details": "Status not updated to accredited",
+      "timestamp": "2026-01-08T05:51:23.411112",
+      "response_data": null
+    },
+    {
+      "test_name": "Suspend Institution",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.449344",
+      "response_data": {
+        "message": "Institution status updated to suspended"
+      }
+    },
+    {
+      "test_name": "Suspend Institution",
+      "success": true,
+      "details": "Institution suspended successfully",
+      "timestamp": "2026-01-08T05:51:23.449991",
+      "response_data": null
+    },
+    {
+      "test_name": "Reinstate Institution",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.489774",
+      "response_data": {
+        "message": "Institution status updated to approved"
+      }
+    },
+    {
+      "test_name": "Reinstate Institution",
+      "success": true,
+      "details": "Institution reinstated successfully",
+      "timestamp": "2026-01-08T05:51:23.490464",
+      "response_data": null
+    },
+    {
+      "test_name": "Test Invalid Status",
+      "success": true,
+      "details": "Status: 400 (expected 400)",
+      "timestamp": "2026-01-08T05:51:23.528907",
+      "response_data": {
+        "detail": "Invalid status. Must be one of: ['pending', 'active', 'under_review', 'approved', 'rejected', 'suspended', 'revoked']"
+      }
+    },
+    {
+      "test_name": "Invalid Status Validation",
+      "success": true,
+      "details": "Invalid status correctly rejected",
+      "timestamp": "2026-01-08T05:51:23.529619",
+      "response_data": null
+    },
+    {
+      "test_name": "List All Institutions",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.563218",
+      "response_data": {
+        "institutions": [
+          {
+            "id": "c43e8dec-8160-4714-a276-012c1d66f231",
+            "user_id": "31349735-81ec-427b-ae60-7dca074da0ac",
+            "name": "Test Training Academy",
+            "registration_number": "TTA-2024-001",
+            "address": "123 Training Street",
+            "phone": "0312345678",
+            "email": "info@testacademy.edu.my",
+            "website": null,
+            "contact_person": "Ahmad Manager",
+            "accreditation_status": "accredited",
+            "is_active": true,
+            "created_at": "2026-01-06T06:34:39.882218+00:00",
+            "updated_at": "2026-01-08T05:16:24.286850+00:00",
+            "approved_at": "2026-01-06T06:34:40.259561+00:00",
+            "approved_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "accreditation_certificate_id": "3fc3ae83-c837-4726-8846-fc319a6e3a30",
+            "accreditation_certificate_number": "ACC-20260108-3FC3AE83",
+            "accreditation_expiry": "2029-01-07T05:16:24.286850+00:00"
+          },
+          {
+            "id": "1c56c049-8e0b-49e8-8062-993d4893e63b",
+            "user_id": "70b92759-b640-44bd-b911-4b3a25c08ebf",
+            "name": "Test Academy Two",
+            "registration_number": "SSM-99999999",
+            "address": "123 Test St",
+            "phone": "0123456789",
+            "email": "test2@academy.com",
+            "website": null,
+            "contact_person": "John Test",
+            "accreditation_status": "rejected",
+            "is_active": false,
+            "created_at": "2026-01-07T10:15:39.364736+00:00",
+            "updated_at": "2026-01-08T03:43:26.932313+00:00",
+            "accreditation_notes": "",
+            "status_updated_at": "2026-01-08T03:43:26.932304+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "13a9ffd6-1dd0-4e1e-b06c-54356b72e52a",
+            "user_id": "7ed0418f-cf91-4d47-906d-3cd848348f1d",
+            "name": "Test Academy ef43fe59",
+            "registration_number": "SSM-ef43fe59",
+            "address": "123 Test Street, Kuala Lumpur",
+            "phone": "+60-3-1234-5678",
+            "email": "infoef43fe59@testacademy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:35.087134+00:00",
+            "updated_at": "2026-01-08T05:51:23.484786+00:00",
+            "accreditation_notes": null,
+            "activated_at": "2026-01-08T05:51:23.249151+00:00",
+            "activated_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "status_updated_at": "2026-01-08T05:51:23.484775+00:00",
+            "status_updated_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "approved_at": "2026-01-08T05:51:23.484790+00:00",
+            "approved_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "accreditation_certificate_id": "a5bd2959-2630-4914-9e1e-26e76263d1f5",
+            "accreditation_certificate_number": "ACC-20260108-A5BD2959",
+            "accreditation_expiry": "2029-01-07T05:51:23.368556+00:00"
+          },
+          {
+            "id": "551d6d0e-4e94-48fe-9a2a-9cd5fd217bcb",
+            "user_id": null,
+            "name": "First Academy ec0f3419",
+            "registration_number": "DUP-ec0f3419",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "firstec0f3419@test.com",
+            "website": null,
+            "contact_person": "First Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.129229+00:00",
+            "updated_at": "2026-01-07T10:17:35.129240+00:00"
+          },
+          {
+            "id": "acaf4aed-3f84-4143-b579-381d27674349",
+            "user_id": "aa42f558-e866-486f-8e3c-7f970c4fde51",
+            "name": "Academy A 1dd970d5",
+            "registration_number": "REG-A-1dd970d5",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "academya1dd970d5@test.com",
+            "website": null,
+            "contact_person": "Person A",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.470820+00:00",
+            "updated_at": "2026-01-07T10:17:35.470823+00:00"
+          },
+          {
+            "id": "1c1d603d-5248-488c-8c2c-ac79769a2696",
+            "user_id": null,
+            "name": "No Admin Academy db479819",
+            "registration_number": "NOADMIN-db479819",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "noadmindb479819@test.com",
+            "website": null,
+            "contact_person": "Contact Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.551579+00:00",
+            "updated_at": "2026-01-07T10:17:35.551590+00:00"
+          },
+          {
+            "id": "8ed89fd1-8c12-441a-b2fe-7581a06f0adf",
+            "user_id": null,
+            "name": "ID Test Academy 5970f325",
+            "registration_number": "IDTEST-5970f325",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "idtest5970f325@test.com",
+            "website": null,
+            "contact_person": "ID Tester",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:36.244284+00:00",
+            "updated_at": "2026-01-08T03:23:55.606596+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T03:23:55.606601+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T03:23:55.606585+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "acdd1473-aa55-4bb0-b9e1-1eaabaeaf83c",
+            "user_id": null,
+            "name": "Approval Test Academy f1b65f98",
+            "registration_number": "APPROVE-f1b65f98",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "approvef1b65f98@test.com",
+            "website": null,
+            "contact_person": "Approval Tester",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:36.989585+00:00",
+            "updated_at": "2026-01-08T03:25:54.640446+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T03:25:54.640449+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T03:25:54.640436+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "b5ed0eb9-7e4e-4a34-85e1-3673b619d4ee",
+            "user_id": "e70c6eb9-92b8-4046-b502-e12167cdd928",
+            "name": "Test Academy a52fb6",
+            "registration_number": "SSM-TEST-a52fb6",
+            "address": "123 Test Street, Kuala Lumpur, 50000",
+            "phone": "+60-3-1234-5678",
+            "email": "testa52fb6@academy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:18:14.514915+00:00",
+            "updated_at": "2026-01-07T10:18:14.514922+00:00"
+          },
+          {
+            "id": "cab0b497-66db-4140-8620-6eea88da609a",
+            "user_id": "f006af40-4581-4832-b43f-1862e35a0e83",
+            "name": "Test Academy 07d23d36",
+            "registration_number": "SSM-07d23d36",
+            "address": "123 Test Street, Kuala Lumpur",
+            "phone": "+60-3-1234-5678",
+            "email": "info07d23d36@testacademy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.511202+00:00",
+            "updated_at": "2026-01-07T10:23:14.511211+00:00"
+          },
+          {
+            "id": "242581f8-2452-41a1-a416-4cc5d3ce366f",
+            "user_id": null,
+            "name": "First Academy f7c434fa",
+            "registration_number": "DUP-f7c434fa",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "firstf7c434fa@test.com",
+            "website": null,
+            "contact_person": "First Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.559879+00:00",
+            "updated_at": "2026-01-07T10:23:14.559891+00:00"
+          },
+          {
+            "id": "8d04ef0e-d5cd-4ba7-ad00-e6a6f850bfe0",
+            "user_id": "343d8208-296f-40ad-81a4-ac353f60aa15",
+            "name": "Academy A 2bcb4d2e",
+            "registration_number": "REG-A-2bcb4d2e",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "academya2bcb4d2e@test.com",
+            "website": null,
+            "contact_person": "Person A",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.863724+00:00",
+            "updated_at": "2026-01-07T10:23:14.863732+00:00"
+          },
+          {
+            "id": "af3de267-1d37-4510-a715-c3c2e1ed7682",
+            "user_id": null,
+            "name": "No Admin Academy 87be38f6",
+            "registration_number": "NOADMIN-87be38f6",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "noadmin87be38f6@test.com",
+            "website": null,
+            "contact_person": "Contact Person",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:23:14.941822+00:00",
+            "updated_at": "2026-01-08T05:26:35.651420+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T05:26:35.651424+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T05:26:35.651404+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "b95604b2-c3e7-47fa-b50a-f93c22a20723",
+            "user_id": null,
+            "name": "ID Test Academy 0d28596c",
+            "registration_number": "IDTEST-0d28596c",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "idtest0d28596c@test.com",
+            "website": null,
+            "contact_person": "ID Tester",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:15.582568+00:00",
+            "updated_at": "2026-01-07T10:23:15.582580+00:00"
+          },
+          {
+            "id": "ad932e77-e06b-4207-8b35-5da929ae73b4",
+            "user_id": null,
+            "name": "Approval Test Academy 3c413bfb",
+            "registration_number": "APPROVE-3c413bfb",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "approve3c413bfb@test.com",
+            "website": null,
+            "contact_person": "Approval Tester",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:16.378742+00:00",
+            "updated_at": "2026-01-07T10:23:16.378753+00:00"
+          },
+          {
+            "id": "73eadf54-42f1-4871-9481-7cc527c2fa28",
+            "user_id": "525b6a60-99de-4f5e-b3f1-5d477197c732",
+            "name": "JFK Training Academy",
+            "registration_number": "PPL-9876543",
+            "address": "2/492 St Kilda Rd, Melbourne VIC 3004, Malaysia",
+            "phone": "1234567899",
+            "email": "jfk@edu.com",
+            "website": null,
+            "contact_person": "Edward Chen",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-08T03:24:24.022950+00:00",
+            "updated_at": "2026-01-08T03:24:24.022959+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Schedule Audit for Pending Institution",
+      "success": false,
+      "details": "Status: 422 (expected 400) | Response: {\"detail\":[{\"type\":\"missing\",\"loc\":[\"body\",\"auditor_id\"],\"msg\":\"Field required\",\"input\":{\"institution_id\":\"551d6d0e-4e94-48fe-9a2a-9cd5fd217bcb\",\"audit_type\":\"initial\",\"scheduled_date\":\"2025-02-15T10:",
+      "timestamp": "2026-01-08T05:51:23.598250",
+      "response_data": {
+        "detail": [
+          {
+            "type": "missing",
+            "loc": [
+              "body",
+              "auditor_id"
+            ],
+            "msg": "Field required",
+            "input": {
+              "institution_id": "551d6d0e-4e94-48fe-9a2a-9cd5fd217bcb",
+              "audit_type": "initial",
+              "scheduled_date": "2025-02-15T10:00:00Z",
+              "auditor_ids": [],
+              "scope": "Test audit for pending institution"
+            },
+            "url": "https://errors.pydantic.dev/2.12/v/missing"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Pending Institution Audit Restriction",
+      "success": false,
+      "details": "Should reject audit for pending institution",
+      "timestamp": "2026-01-08T05:51:23.599034",
+      "response_data": null
+    },
+    {
+      "test_name": "List All Institutions",
+      "success": true,
+      "details": "Status: 200 (expected 200)",
+      "timestamp": "2026-01-08T05:51:23.637373",
+      "response_data": {
+        "institutions": [
+          {
+            "id": "c43e8dec-8160-4714-a276-012c1d66f231",
+            "user_id": "31349735-81ec-427b-ae60-7dca074da0ac",
+            "name": "Test Training Academy",
+            "registration_number": "TTA-2024-001",
+            "address": "123 Training Street",
+            "phone": "0312345678",
+            "email": "info@testacademy.edu.my",
+            "website": null,
+            "contact_person": "Ahmad Manager",
+            "accreditation_status": "accredited",
+            "is_active": true,
+            "created_at": "2026-01-06T06:34:39.882218+00:00",
+            "updated_at": "2026-01-08T05:16:24.286850+00:00",
+            "approved_at": "2026-01-06T06:34:40.259561+00:00",
+            "approved_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "accreditation_certificate_id": "3fc3ae83-c837-4726-8846-fc319a6e3a30",
+            "accreditation_certificate_number": "ACC-20260108-3FC3AE83",
+            "accreditation_expiry": "2029-01-07T05:16:24.286850+00:00"
+          },
+          {
+            "id": "1c56c049-8e0b-49e8-8062-993d4893e63b",
+            "user_id": "70b92759-b640-44bd-b911-4b3a25c08ebf",
+            "name": "Test Academy Two",
+            "registration_number": "SSM-99999999",
+            "address": "123 Test St",
+            "phone": "0123456789",
+            "email": "test2@academy.com",
+            "website": null,
+            "contact_person": "John Test",
+            "accreditation_status": "rejected",
+            "is_active": false,
+            "created_at": "2026-01-07T10:15:39.364736+00:00",
+            "updated_at": "2026-01-08T03:43:26.932313+00:00",
+            "accreditation_notes": "",
+            "status_updated_at": "2026-01-08T03:43:26.932304+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "13a9ffd6-1dd0-4e1e-b06c-54356b72e52a",
+            "user_id": "7ed0418f-cf91-4d47-906d-3cd848348f1d",
+            "name": "Test Academy ef43fe59",
+            "registration_number": "SSM-ef43fe59",
+            "address": "123 Test Street, Kuala Lumpur",
+            "phone": "+60-3-1234-5678",
+            "email": "infoef43fe59@testacademy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:35.087134+00:00",
+            "updated_at": "2026-01-08T05:51:23.484786+00:00",
+            "accreditation_notes": null,
+            "activated_at": "2026-01-08T05:51:23.249151+00:00",
+            "activated_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "status_updated_at": "2026-01-08T05:51:23.484775+00:00",
+            "status_updated_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "approved_at": "2026-01-08T05:51:23.484790+00:00",
+            "approved_by": "43029cb1-35ad-41e7-8374-23ee0d039a9f",
+            "accreditation_certificate_id": "a5bd2959-2630-4914-9e1e-26e76263d1f5",
+            "accreditation_certificate_number": "ACC-20260108-A5BD2959",
+            "accreditation_expiry": "2029-01-07T05:51:23.368556+00:00"
+          },
+          {
+            "id": "551d6d0e-4e94-48fe-9a2a-9cd5fd217bcb",
+            "user_id": null,
+            "name": "First Academy ec0f3419",
+            "registration_number": "DUP-ec0f3419",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "firstec0f3419@test.com",
+            "website": null,
+            "contact_person": "First Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.129229+00:00",
+            "updated_at": "2026-01-07T10:17:35.129240+00:00"
+          },
+          {
+            "id": "acaf4aed-3f84-4143-b579-381d27674349",
+            "user_id": "aa42f558-e866-486f-8e3c-7f970c4fde51",
+            "name": "Academy A 1dd970d5",
+            "registration_number": "REG-A-1dd970d5",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "academya1dd970d5@test.com",
+            "website": null,
+            "contact_person": "Person A",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.470820+00:00",
+            "updated_at": "2026-01-07T10:17:35.470823+00:00"
+          },
+          {
+            "id": "1c1d603d-5248-488c-8c2c-ac79769a2696",
+            "user_id": null,
+            "name": "No Admin Academy db479819",
+            "registration_number": "NOADMIN-db479819",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "noadmindb479819@test.com",
+            "website": null,
+            "contact_person": "Contact Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:17:35.551579+00:00",
+            "updated_at": "2026-01-07T10:17:35.551590+00:00"
+          },
+          {
+            "id": "8ed89fd1-8c12-441a-b2fe-7581a06f0adf",
+            "user_id": null,
+            "name": "ID Test Academy 5970f325",
+            "registration_number": "IDTEST-5970f325",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "idtest5970f325@test.com",
+            "website": null,
+            "contact_person": "ID Tester",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:36.244284+00:00",
+            "updated_at": "2026-01-08T03:23:55.606596+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T03:23:55.606601+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T03:23:55.606585+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "acdd1473-aa55-4bb0-b9e1-1eaabaeaf83c",
+            "user_id": null,
+            "name": "Approval Test Academy f1b65f98",
+            "registration_number": "APPROVE-f1b65f98",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "approvef1b65f98@test.com",
+            "website": null,
+            "contact_person": "Approval Tester",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:17:36.989585+00:00",
+            "updated_at": "2026-01-08T03:25:54.640446+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T03:25:54.640449+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T03:25:54.640436+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "b5ed0eb9-7e4e-4a34-85e1-3673b619d4ee",
+            "user_id": "e70c6eb9-92b8-4046-b502-e12167cdd928",
+            "name": "Test Academy a52fb6",
+            "registration_number": "SSM-TEST-a52fb6",
+            "address": "123 Test Street, Kuala Lumpur, 50000",
+            "phone": "+60-3-1234-5678",
+            "email": "testa52fb6@academy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:18:14.514915+00:00",
+            "updated_at": "2026-01-07T10:18:14.514922+00:00"
+          },
+          {
+            "id": "cab0b497-66db-4140-8620-6eea88da609a",
+            "user_id": "f006af40-4581-4832-b43f-1862e35a0e83",
+            "name": "Test Academy 07d23d36",
+            "registration_number": "SSM-07d23d36",
+            "address": "123 Test Street, Kuala Lumpur",
+            "phone": "+60-3-1234-5678",
+            "email": "info07d23d36@testacademy.com",
+            "website": "https://testacademy.com",
+            "contact_person": "John Test",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.511202+00:00",
+            "updated_at": "2026-01-07T10:23:14.511211+00:00"
+          },
+          {
+            "id": "242581f8-2452-41a1-a416-4cc5d3ce366f",
+            "user_id": null,
+            "name": "First Academy f7c434fa",
+            "registration_number": "DUP-f7c434fa",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "firstf7c434fa@test.com",
+            "website": null,
+            "contact_person": "First Person",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.559879+00:00",
+            "updated_at": "2026-01-07T10:23:14.559891+00:00"
+          },
+          {
+            "id": "8d04ef0e-d5cd-4ba7-ad00-e6a6f850bfe0",
+            "user_id": "343d8208-296f-40ad-81a4-ac353f60aa15",
+            "name": "Academy A 2bcb4d2e",
+            "registration_number": "REG-A-2bcb4d2e",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "academya2bcb4d2e@test.com",
+            "website": null,
+            "contact_person": "Person A",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:14.863724+00:00",
+            "updated_at": "2026-01-07T10:23:14.863732+00:00"
+          },
+          {
+            "id": "af3de267-1d37-4510-a715-c3c2e1ed7682",
+            "user_id": null,
+            "name": "No Admin Academy 87be38f6",
+            "registration_number": "NOADMIN-87be38f6",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "noadmin87be38f6@test.com",
+            "website": null,
+            "contact_person": "Contact Person",
+            "accreditation_status": "approved",
+            "is_active": true,
+            "created_at": "2026-01-07T10:23:14.941822+00:00",
+            "updated_at": "2026-01-08T05:26:35.651420+00:00",
+            "accreditation_notes": "",
+            "approved_at": "2026-01-08T05:26:35.651424+00:00",
+            "approved_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39",
+            "status_updated_at": "2026-01-08T05:26:35.651404+00:00",
+            "status_updated_by": "b4d870f8-a6ca-47dc-97b2-65d34b9e2a39"
+          },
+          {
+            "id": "b95604b2-c3e7-47fa-b50a-f93c22a20723",
+            "user_id": null,
+            "name": "ID Test Academy 0d28596c",
+            "registration_number": "IDTEST-0d28596c",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "idtest0d28596c@test.com",
+            "website": null,
+            "contact_person": "ID Tester",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:15.582568+00:00",
+            "updated_at": "2026-01-07T10:23:15.582580+00:00"
+          },
+          {
+            "id": "ad932e77-e06b-4207-8b35-5da929ae73b4",
+            "user_id": null,
+            "name": "Approval Test Academy 3c413bfb",
+            "registration_number": "APPROVE-3c413bfb",
+            "address": "123 Test Street",
+            "phone": "+60-3-1234-5678",
+            "email": "approve3c413bfb@test.com",
+            "website": null,
+            "contact_person": "Approval Tester",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-07T10:23:16.378742+00:00",
+            "updated_at": "2026-01-07T10:23:16.378753+00:00"
+          },
+          {
+            "id": "73eadf54-42f1-4871-9481-7cc527c2fa28",
+            "user_id": "525b6a60-99de-4f5e-b3f1-5d477197c732",
+            "name": "JFK Training Academy",
+            "registration_number": "PPL-9876543",
+            "address": "2/492 St Kilda Rd, Melbourne VIC 3004, Malaysia",
+            "phone": "1234567899",
+            "email": "jfk@edu.com",
+            "website": null,
+            "contact_person": "Edward Chen",
+            "accreditation_status": "pending",
+            "is_active": false,
+            "created_at": "2026-01-08T03:24:24.022950+00:00",
+            "updated_at": "2026-01-08T03:24:24.022959+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "test_name": "Issue Certificate for Non-Approved Institution",
+      "success": true,
+      "details": "Status: 400 (expected 400)",
+      "timestamp": "2026-01-08T05:51:23.678344",
+      "response_data": {
+        "detail": "Institution must be approved first"
+      }
+    },
+    {
+      "test_name": "Non-Approved Certificate Restriction",
+      "success": true,
+      "details": "Correctly rejected certificate for non-approved institution",
+      "timestamp": "2026-01-08T05:51:23.678982",
+      "response_data": null
+    },
+    {
+      "test_name": "Issue Certificate for Approved Institution",
+      "success": false,
+      "details": "Status: 400 (expected 200) | Response: {\"detail\":\"Active accreditation certificate already exists\"}",
+      "timestamp": "2026-01-08T05:51:23.716061",
+      "response_data": {
+        "detail": "Active accreditation certificate already exists"
+      }
+    },
+    {
+      "test_name": "Approved Certificate Issuance",
+      "success": false,
+      "details": "Failed to issue certificate for approved institution",
+      "timestamp": "2026-01-08T05:51:23.716794",
+      "response_data": null
+    }
+  ]
+}
