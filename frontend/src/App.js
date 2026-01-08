@@ -191,6 +191,11 @@ function App() {
                 <RescheduleManagement />
               </ProtectedRoute>
             } />
+            <Route path="/staff/batches" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <StaffBatchManagement />
+              </ProtectedRoute>
+            } />
             <Route path="/staff/results" element={
               <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
                 <StaffResults />
