@@ -30,7 +30,16 @@ const VerifyCertificate = () => {
     setResult(null);
 
     try {
-      const response = await axios.get(`${BACKEND_URL}/api/verify/${certificateNumber.trim()}`);
+      // Determine the verification endpoint based on certificate prefix
+      const certNum = certificateNumber.trim();
+      let endpoint = `/api/verify/${certNum}`;
+      
+      // If it starts with ACC-, it's an institution accreditation certificate
+      if (certNum.toUpperCase().startsWith('ACC-')) {
+        endpoint = `/api/verify/institution/${certNum}`;
+      }
+      
+      const response = await axios.get(`${BACKEND_URL}${endpoint}`);
       setResult(response.data);
     } catch (err) {
       if (err.response?.status === 404) {
