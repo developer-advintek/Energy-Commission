@@ -23,12 +23,14 @@ const InstitutionAccreditation = () => {
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const [dashRes, appsRes] = await Promise.all([
+      const [dashRes, appsRes, certRes] = await Promise.all([
         api.get('/institution/dashboard'),
-        api.get('/institution/accreditation-applications').catch(() => ({ data: { applications: [] } }))
+        api.get('/institution/accreditation-applications').catch(() => ({ data: { applications: [] } })),
+        api.get('/institution/accreditation-certificate').catch(() => ({ data: { certificate: null } }))
       ]);
       setInstitution(dashRes.data.institution);
       setApplications(appsRes.data.applications || []);
+      setCertificate(certRes.data.certificate);
     } catch (error) {
       console.error('Failed to fetch data:', error);
       toast.error('Failed to load accreditation data');
