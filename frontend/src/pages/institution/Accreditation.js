@@ -17,6 +17,8 @@ const InstitutionAccreditation = () => {
   const [loading, setLoading] = useState(true);
   const [institution, setInstitution] = useState(null);
   const [applications, setApplications] = useState([]);
+  const [certificate, setCertificate] = useState(null);
+  const [downloading, setDownloading] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
