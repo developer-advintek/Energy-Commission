@@ -213,7 +213,7 @@ const InstitutionAccreditation = () => {
         </Card>
 
         {/* Accreditation Certificate Download (if accredited) */}
-        {isAccredited && (
+        {isAccredited && certificate && (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -230,14 +230,47 @@ const InstitutionAccreditation = () => {
                   </div>
                   <div>
                     <p className="font-medium">Accreditation Certificate</p>
-                    <p className="text-sm text-neutral-500">Valid from {formatDate(institution.updated_at)}</p>
+                    <p className="text-sm text-neutral-500">
+                      Certificate No: {certificate.certificate_number}
+                    </p>
+                    <p className="text-sm text-neutral-500">
+                      Valid until: {formatDate(certificate.expiry_date)}
+                    </p>
                   </div>
                 </div>
-                <Button className="bg-green-600 hover:bg-green-700">
-                  <Download className="h-4 w-4 mr-2" />
+                <Button 
+                  className="bg-green-600 hover:bg-green-700"
+                  onClick={handleDownloadCertificate}
+                  disabled={downloading}
+                >
+                  {downloading ? (
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4 mr-2" />
+                  )}
                   Download PDF
                 </Button>
               </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Certificate pending (accredited but no certificate yet) */}
+        {isAccredited && !certificate && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Award className="h-5 w-5 text-yellow-600" />
+                Accreditation Certificate
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Alert className="border-yellow-200 bg-yellow-50">
+                <Clock className="h-4 w-4 text-yellow-600" />
+                <AlertDescription className="text-yellow-700">
+                  Your institution has been approved. The accreditation certificate will be issued by ST Energy Commission shortly.
+                </AlertDescription>
+              </Alert>
             </CardContent>
           </Card>
         )}
