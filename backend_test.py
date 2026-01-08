@@ -586,17 +586,23 @@ class STEnergyAPITester:
             cert_number = response.get('certificate_number')
             self.log_test("Certificate Issuance Success", True, f"Certificate issued: {cert_number}")
             
-            # Verify status changed to accredited
-            success, inst_response = self.run_test(
-                "Verify Status Change to accredited", 
+            # Check if status changed to accredited by listing institutions again
+            success, inst_list_response = self.run_test(
+                "Check Institution Status After Certificate", 
                 "GET", 
-                f"staff/institutions/{test_institution_id}", 
+                "staff/institutions", 
                 200
             )
-            if success and inst_response.get('accreditation_status') == 'accredited':
-                self.log_test("Final Status Update", True, "Status updated to accredited")
+            if success and 'institutions' in inst_list_response:
+                institutions = inst_list_response['institutions']
+                test_inst = next((inst for inst in institutions if inst['id'] == test_institution_id), None)
+                if test_inst and test_inst.get('accreditation_status') == 'accredited':
+                    self.log_test("Final Status Update", True, "Status updated to accredited")
+                else:
+                    current_status = test_inst.get('accreditation_status') if test_inst else 'not found'
+                    self.log_test("Final Status Update", False, f"Status not updated to accredited (current: {current_status})")
             else:
-                self.log_test("Final Status Update", False, "Status not updated to accredited")
+                self.log_test("Final Status Update", False, "Could not verify status change")
         else:
             self.log_test("Certificate Issuance Success", False, "Failed to issue certificate")
         
