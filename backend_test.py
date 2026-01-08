@@ -504,13 +504,28 @@ class STEnergyAPITester:
         
         # Test 2: Test audit scheduling (should update status to under_review)
         print("\n  Testing Audit Scheduling")
-        audit_data = {
-            "institution_id": test_institution_id,
-            "audit_type": "initial",
-            "scheduled_date": "2025-02-15T10:00:00Z",
-            "auditor_ids": [],
-            "scope": "Full accreditation audit"
-        }
+        
+        # First get available auditors
+        auditor_id = None
+        success, auditor_response = self.run_test("Get Available Auditors", "GET", "staff/auditors", 200)
+        if success and 'auditors' in auditor_response and auditor_response['auditors']:
+            auditor_id = auditor_response['auditors'][0]['id']
+            self.log_test("Found Auditor", True, f"Auditor ID: {auditor_id}")
+        else:
+            self.log_test("Found Auditor", False, "No auditors available")
+        
+        if auditor_id:
+            audit_data = {
+                "institution_id": test_institution_id,
+                "auditor_id": auditor_id,
+                "audit_type": "initial",
+                "scheduled_date": "2025-02-15T10:00:00Z",
+                "notes": "Full accreditation audit"
+            }
+        else:
+            # Skip audit test if no auditor available
+            self.log_test("Audit Scheduling Test", False, "No auditor available for testing")
+            audit_data = None
         
         success, response = self.run_test(
             "Schedule Audit", 
