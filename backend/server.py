@@ -1478,6 +1478,163 @@ async def toggle_question(
     return {"message": f"Question {'enabled' if new_status else 'disabled'}", "is_active": new_status}
 
 
+@api_router.post("/staff/question-banks/{bank_id}/bulk-import")
+async def bulk_import_questions(
+    bank_id: str,
+    file: UploadFile = File(...),
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Bulk import questions from CSV/Excel file"""
+    import csv
+    import io
+    from openpyxl import load_workbook
+    
+    bank = await db.question_banks.find_one({"id": bank_id}, {"_id": 0})
+    if not bank:
+        raise HTTPException(status_code=404, detail="Question bank not found")
+    
+    # Check file type
+    filename = file.filename.lower()
+    if not (filename.endswith('.csv') or filename.endswith('.xlsx')):
+        raise HTTPException(status_code=400, detail="Only CSV and XLSX files are supported")
+    
+    content = await file.read()
+    rows = []
+    errors = []
+    
+    try:
+        if filename.endswith('.csv'):
+            # Parse CSV
+            decoded = content.decode('utf-8-sig')
+            reader = csv.DictReader(io.StringIO(decoded))
+            for row in reader:
+                rows.append(row)
+        else:
+            # Parse XLSX
+            wb = load_workbook(filename=io.BytesIO(content), read_only=True)
+            ws = wb.active
+            headers = [cell.value for cell in next(ws.iter_rows(min_row=1, max_row=1))]
+            for row in ws.iter_rows(min_row=2, values_only=True):
+                row_dict = dict(zip(headers, row))
+                rows.append(row_dict)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to parse file: {str(e)}")
+    
+    # Required columns
+    required_cols = ['question_text', 'correct_answer']
+    if rows:
+        first_row_keys = [k.lower().strip() for k in rows[0].keys() if k]
+        for col in required_cols:
+            if col not in first_row_keys:
+                raise HTTPException(status_code=400, detail=f"Missing required column: {col}")
+    
+    # Process rows
+    imported = 0
+    user_id = current_user.get("sub")
+    now = datetime.now(timezone.utc).isoformat()
+    
+    for idx, row in enumerate(rows, start=2):
+        # Normalize keys
+        row = {k.lower().strip(): v for k, v in row.items() if k}
+        
+        question_text = str(row.get('question_text', '')).strip()
+        if not question_text:
+            errors.append({"row": idx, "error": "Missing question_text"})
+            continue
+        
+        correct_answer = str(row.get('correct_answer', '')).strip().upper()
+        if not correct_answer:
+            errors.append({"row": idx, "error": "Missing correct_answer"})
+            continue
+        
+        # Parse options (support various formats)
+        options = []
+        for opt_key in ['a', 'b', 'c', 'd', 'e', 'option_a', 'option_b', 'option_c', 'option_d', 'option_e']:
+            opt_text = row.get(opt_key, '')
+            if opt_text:
+                opt_id = opt_key[-1].upper() if 'option_' in opt_key else opt_key.upper()
+                options.append({
+                    "id": opt_id,
+                    "text": str(opt_text).strip(),
+                    "is_correct": opt_id == correct_answer
+                })
+        
+        if len(options) < 2:
+            errors.append({"row": idx, "error": "At least 2 options required"})
+            continue
+        
+        # Validate correct answer exists in options
+        option_ids = [o["id"] for o in options]
+        if correct_answer not in option_ids:
+            errors.append({"row": idx, "error": f"Correct answer '{correct_answer}' not in options {option_ids}"})
+            continue
+        
+        # Get optional fields
+        difficulty = str(row.get('difficulty', 'medium')).strip().lower()
+        if difficulty not in ['easy', 'medium', 'hard']:
+            difficulty = 'medium'
+        
+        category = str(row.get('category', '')).strip() or None
+        marks = 1
+        try:
+            marks = int(row.get('marks', 1))
+        except:
+            pass
+        
+        question_type = str(row.get('question_type', 'mcq')).strip().lower()
+        if question_type not in ['mcq', 'true_false']:
+            question_type = 'mcq'
+        
+        # Create question
+        question_id = generate_uuid()
+        question = {
+            "id": question_id,
+            "bank_id": bank_id,
+            "question_text": question_text,
+            "question_type": question_type,
+            "options": options,
+            "correct_answer": correct_answer,
+            "difficulty": difficulty,
+            "category": category,
+            "marks": marks,
+            "is_active": True,
+            "version": 1,
+            "created_by": user_id,
+            "created_at": now,
+            "updated_at": now
+        }
+        await db.questions.insert_one(question)
+        imported += 1
+    
+    # Update question count
+    count = await db.questions.count_documents({"bank_id": bank_id})
+    await db.question_banks.update_one(
+        {"id": bank_id},
+        {"$set": {"question_count": count, "updated_at": now}}
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="BULK_IMPORT",
+        module="question_bank",
+        entity_type="questions",
+        entity_id=bank_id,
+        ip_address=get_client_ip(request) if request else None,
+        user_agent=get_user_agent(request) if request else None,
+        description=f"Bulk imported {imported} questions to bank {bank['name']}"
+    )
+    
+    return {
+        "message": f"Successfully imported {imported} questions",
+        "imported": imported,
+        "errors": errors,
+        "total_rows": len(rows)
+    }
+
+
 @api_router.delete("/staff/questions/{question_id}")
 async def delete_question(
     question_id: str,
