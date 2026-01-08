@@ -9623,12 +9623,17 @@ async def list_institution_audits(
     
     audits = await db.audit_schedules.find(query, {"_id": 0}).sort("scheduled_date", -1).to_list(100)
     
-    # Enrich with auditor names and reports
+    # Enrich with auditor names, contact info, and reports
     for audit in audits:
         auditor = await db.auditors.find_one({"id": audit["auditor_id"]}, {"_id": 0})
         if auditor:
-            user = await db.users.find_one({"id": auditor["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1})
-            audit["auditor_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+            user = await db.users.find_one({"id": auditor["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1, "phone": 1})
+            if user:
+                audit["auditor_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+                audit["auditor_email"] = user.get("email")
+                audit["auditor_phone"] = user.get("phone")
+            else:
+                audit["auditor_name"] = "N/A"
         
         report = await db.audit_reports.find_one({"audit_schedule_id": audit["id"]}, {"_id": 0, "overall_score": 1, "compliance_status": 1})
         audit["report"] = report
