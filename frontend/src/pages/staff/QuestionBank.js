@@ -14,9 +14,11 @@ import {
 } from '../../components/ui/dialog';
 import { 
   BookOpen, Plus, Edit2, Trash2, Loader2, Search, Filter, ChevronLeft,
-  CheckCircle, Circle, ToggleLeft, ToggleRight, AlertTriangle, Database
+  CheckCircle, Circle, ToggleLeft, ToggleRight, AlertTriangle, Database,
+  Upload, Download, History, FileSpreadsheet
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Alert, AlertDescription } from '../../components/ui/alert';
 
 const DIFFICULTY_OPTIONS = [
   { value: 'easy', label: 'Easy', color: 'bg-green-100 text-green-700' },
