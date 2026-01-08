@@ -455,6 +455,298 @@ class STEnergyAPITester:
         
         return True
 
+    def test_institution_accreditation_workflow(self):
+        """Test Institution Accreditation Workflow - Status Transitions"""
+        print("\n🏢 Testing Institution Accreditation Workflow...")
+        
+        if not self.token:
+            self.log_test("Institution Workflow Tests", False, "No authentication token")
+            return False
+        
+        # Get institutions to test with
+        success, response = self.run_test("List Institutions", "GET", "staff/institutions", 200)
+        
+        test_institution_id = None
+        if success and 'institutions' in response:
+            institutions = response['institutions']
+            # Look for a pending institution to test workflow
+            pending_institutions = [inst for inst in institutions if inst.get('accreditation_status') == 'pending']
+            if pending_institutions:
+                test_institution_id = pending_institutions[0]['id']
+                self.log_test("Found Pending Institution", True, f"Institution ID: {test_institution_id}")
+            else:
+                # Use any institution for testing
+                if institutions:
+                    test_institution_id = institutions[0]['id']
+                    self.log_test("Using Available Institution", True, f"Institution ID: {test_institution_id}")
+                else:
+                    self.log_test("No Institutions Available", False, "Cannot test workflow")
+                    return False
+        
+        if not test_institution_id:
+            self.log_test("Institution Workflow Test", False, "No institution available for testing")
+            return False
+        
+        # Test 1: pending → active (account activation)
+        print("\n  Testing Status Transition: pending → active")
+        success, response = self.run_test(
+            "Transition pending → active", 
+            "PUT", 
+            f"staff/institutions/{test_institution_id}/accreditation", 
+            200,
+            {"status": "active"}
+        )
+        
+        if success:
+            self.log_test("Status Transition Success", True, "pending → active transition successful")
+        else:
+            self.log_test("Status Transition Success", False, "Failed to transition pending → active")
+        
+        # Test 2: Test audit scheduling (should update status to under_review)
+        print("\n  Testing Audit Scheduling")
+        audit_data = {
+            "institution_id": test_institution_id,
+            "audit_type": "initial",
+            "scheduled_date": "2025-02-15T10:00:00Z",
+            "auditor_ids": [],
+            "scope": "Full accreditation audit"
+        }
+        
+        success, response = self.run_test(
+            "Schedule Audit", 
+            "POST", 
+            "staff/audits", 
+            200,
+            audit_data
+        )
+        
+        if success:
+            self.log_test("Audit Scheduling Success", True, "Audit scheduled successfully")
+            # Verify institution status changed to under_review
+            success, inst_response = self.run_test(
+                "Verify Status Change to under_review", 
+                "GET", 
+                f"staff/institutions/{test_institution_id}", 
+                200
+            )
+            if success and inst_response.get('accreditation_status') == 'under_review':
+                self.log_test("Auto Status Update", True, "Status automatically updated to under_review")
+            else:
+                self.log_test("Auto Status Update", False, "Status not updated to under_review")
+        else:
+            self.log_test("Audit Scheduling Success", False, "Failed to schedule audit")
+        
+        # Test 3: under_review → approved (accreditation approval after audit)
+        print("\n  Testing Status Transition: under_review → approved")
+        success, response = self.run_test(
+            "Transition under_review → approved", 
+            "PUT", 
+            f"staff/institutions/{test_institution_id}/accreditation", 
+            200,
+            {"status": "approved"}
+        )
+        
+        if success:
+            self.log_test("Approval Transition Success", True, "under_review → approved transition successful")
+        else:
+            self.log_test("Approval Transition Success", False, "Failed to transition under_review → approved")
+        
+        # Test 4: Certificate Issuance (approved → accredited)
+        print("\n  Testing Certificate Issuance")
+        success, response = self.run_test(
+            "Issue Accreditation Certificate", 
+            "POST", 
+            f"staff/institutions/{test_institution_id}/issue-accreditation-certificate", 
+            200
+        )
+        
+        if success and 'certificate_number' in response:
+            cert_number = response.get('certificate_number')
+            self.log_test("Certificate Issuance Success", True, f"Certificate issued: {cert_number}")
+            
+            # Verify status changed to accredited
+            success, inst_response = self.run_test(
+                "Verify Status Change to accredited", 
+                "GET", 
+                f"staff/institutions/{test_institution_id}", 
+                200
+            )
+            if success and inst_response.get('accreditation_status') == 'accredited':
+                self.log_test("Final Status Update", True, "Status updated to accredited")
+            else:
+                self.log_test("Final Status Update", False, "Status not updated to accredited")
+        else:
+            self.log_test("Certificate Issuance Success", False, "Failed to issue certificate")
+        
+        # Test 5: Test suspend/reinstate functionality
+        print("\n  Testing Suspend/Reinstate Functionality")
+        success, response = self.run_test(
+            "Suspend Institution", 
+            "PUT", 
+            f"staff/institutions/{test_institution_id}/accreditation", 
+            200,
+            {"status": "suspended"}
+        )
+        
+        if success:
+            self.log_test("Suspend Institution", True, "Institution suspended successfully")
+            
+            # Test reinstate
+            success, response = self.run_test(
+                "Reinstate Institution", 
+                "PUT", 
+                f"staff/institutions/{test_institution_id}/accreditation", 
+                200,
+                {"status": "approved"}
+            )
+            
+            if success:
+                self.log_test("Reinstate Institution", True, "Institution reinstated successfully")
+            else:
+                self.log_test("Reinstate Institution", False, "Failed to reinstate institution")
+        else:
+            self.log_test("Suspend Institution", False, "Failed to suspend institution")
+        
+        # Test 6: Test invalid status transitions
+        print("\n  Testing Invalid Status Validation")
+        success, response = self.run_test(
+            "Test Invalid Status", 
+            "PUT", 
+            f"staff/institutions/{test_institution_id}/accreditation", 
+            400,
+            {"status": "invalid_status"}
+        )
+        
+        if success:  # 400 is expected for invalid status
+            self.log_test("Invalid Status Validation", True, "Invalid status correctly rejected")
+        else:
+            self.log_test("Invalid Status Validation", False, "Invalid status not properly validated")
+        
+        return True
+
+    def test_audit_scheduling_restrictions(self):
+        """Test Audit Scheduling Restrictions"""
+        print("\n📅 Testing Audit Scheduling Restrictions...")
+        
+        if not self.token:
+            self.log_test("Audit Scheduling Tests", False, "No authentication token")
+            return False
+        
+        # Get institutions with different statuses
+        success, response = self.run_test("List All Institutions", "GET", "staff/institutions", 200)
+        
+        pending_institution = None
+        active_institution = None
+        
+        if success and 'institutions' in response:
+            institutions = response['institutions']
+            for inst in institutions:
+                if inst.get('accreditation_status') == 'pending' and not pending_institution:
+                    pending_institution = inst['id']
+                elif inst.get('accreditation_status') in ['active', 'under_review'] and not active_institution:
+                    active_institution = inst['id']
+        
+        # Test 1: Try to schedule audit for pending institution (should fail)
+        if pending_institution:
+            audit_data = {
+                "institution_id": pending_institution,
+                "audit_type": "initial",
+                "scheduled_date": "2025-02-15T10:00:00Z",
+                "auditor_ids": [],
+                "scope": "Test audit for pending institution"
+            }
+            
+            success, response = self.run_test(
+                "Schedule Audit for Pending Institution", 
+                "POST", 
+                "staff/audits", 
+                400,  # Should fail
+                audit_data
+            )
+            
+            if success:  # 400 is expected
+                self.log_test("Pending Institution Audit Restriction", True, "Correctly rejected audit for pending institution")
+            else:
+                self.log_test("Pending Institution Audit Restriction", False, "Should reject audit for pending institution")
+        
+        # Test 2: Schedule audit for active institution (should succeed)
+        if active_institution:
+            audit_data = {
+                "institution_id": active_institution,
+                "audit_type": "initial",
+                "scheduled_date": "2025-02-15T10:00:00Z",
+                "auditor_ids": [],
+                "scope": "Test audit for active institution"
+            }
+            
+            success, response = self.run_test(
+                "Schedule Audit for Active Institution", 
+                "POST", 
+                "staff/audits", 
+                200,
+                audit_data
+            )
+            
+            if success:
+                self.log_test("Active Institution Audit Success", True, "Successfully scheduled audit for active institution")
+            else:
+                self.log_test("Active Institution Audit Success", False, "Failed to schedule audit for active institution")
+        
+        return True
+
+    def test_certificate_issuance_restrictions(self):
+        """Test Certificate Issuance Restrictions"""
+        print("\n🏆 Testing Certificate Issuance Restrictions...")
+        
+        if not self.token:
+            self.log_test("Certificate Issuance Tests", False, "No authentication token")
+            return False
+        
+        # Get institutions with different statuses
+        success, response = self.run_test("List All Institutions", "GET", "staff/institutions", 200)
+        
+        non_approved_institution = None
+        approved_institution = None
+        
+        if success and 'institutions' in response:
+            institutions = response['institutions']
+            for inst in institutions:
+                status = inst.get('accreditation_status')
+                if status not in ['approved', 'accredited'] and not non_approved_institution:
+                    non_approved_institution = inst['id']
+                elif status == 'approved' and not approved_institution:
+                    approved_institution = inst['id']
+        
+        # Test 1: Try to issue certificate for non-approved institution (should fail)
+        if non_approved_institution:
+            success, response = self.run_test(
+                "Issue Certificate for Non-Approved Institution", 
+                "POST", 
+                f"staff/institutions/{non_approved_institution}/issue-accreditation-certificate", 
+                400  # Should fail
+            )
+            
+            if success:  # 400 is expected
+                self.log_test("Non-Approved Certificate Restriction", True, "Correctly rejected certificate for non-approved institution")
+            else:
+                self.log_test("Non-Approved Certificate Restriction", False, "Should reject certificate for non-approved institution")
+        
+        # Test 2: Issue certificate for approved institution (should succeed)
+        if approved_institution:
+            success, response = self.run_test(
+                "Issue Certificate for Approved Institution", 
+                "POST", 
+                f"staff/institutions/{approved_institution}/issue-accreditation-certificate", 
+                200
+            )
+            
+            if success and 'certificate_number' in response:
+                self.log_test("Approved Certificate Issuance", True, f"Certificate issued: {response.get('certificate_number')}")
+            else:
+                self.log_test("Approved Certificate Issuance", False, "Failed to issue certificate for approved institution")
+        
+        return True
+
     def test_p1_p2_features(self):
         """Test all P1 and P2 features"""
         print("\n🎯 Testing P1 & P2 Features...")
@@ -466,6 +758,11 @@ class STEnergyAPITester:
         # Test P2 features  
         self.test_p2_bulk_question_import()
         self.test_p2_question_versioning()
+        
+        # Test Institution Accreditation Workflow
+        self.test_institution_accreditation_workflow()
+        self.test_audit_scheduling_restrictions()
+        self.test_certificate_issuance_restrictions()
         
         return True
 
