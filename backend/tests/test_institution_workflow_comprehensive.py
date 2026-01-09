@@ -391,20 +391,25 @@ class InstitutionWorkflowTester:
             cert_number = response.get('certificate_number')
             self.log_test("Certificate Issuance", True, f"Certificate issued: {cert_number}")
             
-            # Check if status changed to accredited
-            success, inst_response = self.run_test(
+            # Check if status changed to accredited by getting institutions list
+            success, inst_list_response = self.run_test(
                 "Check Final Status", 
                 "GET", 
-                f"staff/institutions/{institution_id}", 
+                "staff/institutions", 
                 200,
                 token=self.admin_token
             )
             
-            if success and inst_response.get('accreditation_status') == 'accredited':
-                self.log_test("Final Status Update", True, "Status updated to accredited")
+            if success and 'institutions' in inst_list_response:
+                institutions = inst_list_response['institutions']
+                test_inst = next((inst for inst in institutions if inst['id'] == institution_id), None)
+                if test_inst and test_inst.get('accreditation_status') == 'accredited':
+                    self.log_test("Final Status Update", True, "Status updated to accredited")
+                else:
+                    current_status = test_inst.get('accreditation_status') if test_inst else 'institution not found'
+                    self.log_test("Final Status Update", False, f"Status not updated to accredited: {current_status}")
             else:
-                current_status = inst_response.get('accreditation_status', 'unknown')
-                self.log_test("Final Status Update", False, f"Status not updated to accredited: {current_status}")
+                self.log_test("Final Status Update", False, "Could not retrieve institutions list")
         else:
             self.log_test("Certificate Issuance", False, "Failed to issue certificate")
         
