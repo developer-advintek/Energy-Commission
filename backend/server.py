@@ -4776,13 +4776,32 @@ async def get_dashboard_stats(current_user: Dict = Depends(get_current_user)):
     role_type = primary_role.get("role_type")
     
     if role_type in ["super_admin", "st_staff"]:
-        # Admin/Staff stats
+        # Admin/Staff stats - comprehensive system overview
         stats["pending_applications"] = await db.written_exam_applications.count_documents({"status": {"$in": ["submitted", "under_review"]}})
         stats["total_candidates"] = await db.candidates.count_documents({})
+        stats["total_users"] = await db.users.count_documents({})
+        
+        # Institution stats
         stats["total_institutions"] = await db.institutions.count_documents({})
+        stats["pending_institutions"] = await db.institutions.count_documents({"accreditation_status": "pending"})
+        stats["active_institutions"] = await db.institutions.count_documents({"accreditation_status": "active"})
+        stats["under_review_institutions"] = await db.institutions.count_documents({"accreditation_status": "under_review"})
+        stats["accredited_institutions"] = await db.institutions.count_documents({"accreditation_status": {"$in": ["approved", "accredited"]}})
+        
+        # Certificate stats
         stats["active_certificates"] = await db.certificates.count_documents({"status": "valid"})
+        stats["institution_certificates"] = await db.institution_certificates.count_documents({"status": "active"})
+        stats["total_certificates"] = stats["active_certificates"] + stats["institution_certificates"]
+        
+        # Audit stats
         stats["upcoming_sessions"] = await db.exam_sessions.count_documents({"status": "open"})
-        stats["pending_audits"] = await db.audit_schedules.count_documents({"status": "scheduled"})
+        stats["scheduled_audits"] = await db.audit_schedules.count_documents({"status": "scheduled"})
+        stats["completed_audits"] = await db.audit_schedules.count_documents({"status": "completed"})
+        stats["pending_audits"] = stats["scheduled_audits"]
+        
+        # Enforcement & Appeals
+        stats["active_enforcements"] = await db.enforcements.count_documents({"status": "active"})
+        stats["pending_appeals"] = await db.appeals.count_documents({"status": "pending"})
         
     elif role_type == "candidate":
         candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
