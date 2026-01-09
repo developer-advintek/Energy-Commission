@@ -153,13 +153,18 @@ class InstitutionWorkflowTester:
         )
         
         if success:
-            # Check required fields in response
-            required_fields = ['valid', 'institution_name', 'registration_number', 'issue_date', 'expiry_date', 'address']
+            # Check required fields in response (note: address is returned as institution_address)
+            required_fields = ['valid', 'institution_name', 'registration_number', 'issue_date', 'expiry_date']
+            address_field = 'institution_address'  # API returns address as institution_address
             missing_fields = []
             
             for field in required_fields:
                 if field not in response:
                     missing_fields.append(field)
+            
+            # Check for address field (returned as institution_address)
+            if address_field not in response:
+                missing_fields.append('address (institution_address)')
             
             if not missing_fields:
                 if response.get('valid') == True:
