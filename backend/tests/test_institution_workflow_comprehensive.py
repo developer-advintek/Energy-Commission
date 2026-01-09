@@ -290,20 +290,25 @@ class InstitutionWorkflowTester:
         if success:
             self.log_test("Status Transition Success", True, "pending → active transition successful")
             
-            # Verify status change
-            success, inst_response = self.run_test(
+            # Verify status change by getting institutions list and finding our institution
+            success, inst_list_response = self.run_test(
                 "Verify Status Change", 
                 "GET", 
-                f"staff/institutions/{institution_id}", 
+                "staff/institutions", 
                 200,
                 token=self.admin_token
             )
             
-            if success and inst_response.get('accreditation_status') == 'active':
-                self.log_test("Status Verification", True, "Status correctly updated to active")
+            if success and 'institutions' in inst_list_response:
+                institutions = inst_list_response['institutions']
+                test_inst = next((inst for inst in institutions if inst['id'] == institution_id), None)
+                if test_inst and test_inst.get('accreditation_status') == 'active':
+                    self.log_test("Status Verification", True, "Status correctly updated to active")
+                else:
+                    current_status = test_inst.get('accreditation_status') if test_inst else 'institution not found'
+                    self.log_test("Status Verification", False, f"Status not updated correctly: {current_status}")
             else:
-                current_status = inst_response.get('accreditation_status', 'unknown')
-                self.log_test("Status Verification", False, f"Status not updated correctly: {current_status}")
+                self.log_test("Status Verification", False, "Could not retrieve institutions list")
         
         # Test 2: active -> under_review (via audit scheduling)
         # First check if we can schedule an audit
