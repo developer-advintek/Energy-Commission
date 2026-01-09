@@ -53,8 +53,10 @@ const VerifyCertificate = () => {
   };
 
   const getStatusBadge = (status) => {
-    switch (status?.toLowerCase()) {
+    const statusLower = status?.toLowerCase();
+    switch (statusLower) {
       case 'valid':
+      case 'active':
         return (
           <span className="badge-success flex items-center gap-1">
             <CheckCircle className="h-3 w-3" />
@@ -76,15 +78,16 @@ const VerifyCertificate = () => {
           </span>
         );
       case 'cancelled':
+      case 'revoked':
         return (
           <span className="badge-error flex items-center gap-1">
             <XCircle className="h-3 w-3" />
-            Cancelled
+            {status}
           </span>
         );
       default:
         return (
-          <span className="badge-neutral">Unknown</span>
+          <span className="badge-neutral">{status || 'Unknown'}</span>
         );
     }
   };
