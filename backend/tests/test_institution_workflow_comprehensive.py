@@ -343,20 +343,25 @@ class InstitutionWorkflowTester:
             if success:
                 self.log_test("Audit Scheduling Success", True, "Audit scheduled successfully")
                 
-                # Check if status automatically changed to under_review
-                success, inst_response = self.run_test(
+                # Check if status automatically changed to under_review by getting institutions list
+                success, inst_list_response = self.run_test(
                     "Check Auto Status Update", 
                     "GET", 
-                    f"staff/institutions/{institution_id}", 
+                    "staff/institutions", 
                     200,
                     token=self.admin_token
                 )
                 
-                if success and inst_response.get('accreditation_status') == 'under_review':
-                    self.log_test("Auto Status Update", True, "Status automatically updated to under_review")
+                if success and 'institutions' in inst_list_response:
+                    institutions = inst_list_response['institutions']
+                    test_inst = next((inst for inst in institutions if inst['id'] == institution_id), None)
+                    if test_inst and test_inst.get('accreditation_status') == 'under_review':
+                        self.log_test("Auto Status Update", True, "Status automatically updated to under_review")
+                    else:
+                        current_status = test_inst.get('accreditation_status') if test_inst else 'institution not found'
+                        self.log_test("Auto Status Update", False, f"Status not auto-updated: {current_status}")
                 else:
-                    current_status = inst_response.get('accreditation_status', 'unknown')
-                    self.log_test("Auto Status Update", False, f"Status not auto-updated: {current_status}")
+                    self.log_test("Auto Status Update", False, "Could not retrieve institutions list")
         else:
             self.log_test("Audit Scheduling Test", False, "No auditors available for testing")
         
