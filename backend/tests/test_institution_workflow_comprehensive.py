@@ -417,41 +417,45 @@ class InstitutionWorkflowTester:
         )
         
         if success:
-            # Check for required fields
-            required_fields = ['accreditation_status']
-            optional_fields = ['accreditation_certificate_number']
-            
-            missing_required = []
-            for field in required_fields:
-                if field not in response:
-                    missing_required.append(field)
-            
-            if not missing_required:
-                self.log_test("Dashboard Required Fields", True, f"Required fields present: {required_fields}")
+            # Check for required fields - institution data is nested under 'institution' key
+            if 'institution' in response:
+                institution_data = response['institution']
+                required_fields = ['accreditation_status']
+                optional_fields = ['accreditation_certificate_number']
                 
-                # Check accreditation status value
-                status = response.get('accreditation_status')
-                valid_statuses = ['pending', 'active', 'under_review', 'approved', 'accredited', 'suspended']
-                if status in valid_statuses:
-                    self.log_test("Accreditation Status Valid", True, f"Status: {status}")
-                else:
-                    self.log_test("Accreditation Status Valid", False, f"Invalid status: {status}")
+                missing_required = []
+                for field in required_fields:
+                    if field not in institution_data:
+                        missing_required.append(field)
                 
-                # Check certificate number if accredited
-                if status == 'accredited':
-                    cert_number = response.get('accreditation_certificate_number')
-                    if cert_number:
-                        self.log_test("Certificate Number Present", True, f"Certificate: {cert_number}")
+                if not missing_required:
+                    self.log_test("Dashboard Required Fields", True, f"Required fields present: {required_fields}")
+                    
+                    # Check accreditation status value
+                    status = institution_data.get('accreditation_status')
+                    valid_statuses = ['pending', 'active', 'under_review', 'approved', 'accredited', 'suspended']
+                    if status in valid_statuses:
+                        self.log_test("Accreditation Status Valid", True, f"Status: {status}")
                     else:
-                        self.log_test("Certificate Number Present", False, "Missing certificate number for accredited institution")
-                
-                # Check for other dashboard data
-                dashboard_fields = ['institution_name', 'registration_number', 'contact_email']
-                present_fields = [field for field in dashboard_fields if field in response]
-                self.log_test("Dashboard Data Fields", True, f"Present fields: {present_fields}")
-                
+                        self.log_test("Accreditation Status Valid", False, f"Invalid status: {status}")
+                    
+                    # Check certificate number if accredited
+                    if status == 'accredited':
+                        cert_number = institution_data.get('accreditation_certificate_number')
+                        if cert_number:
+                            self.log_test("Certificate Number Present", True, f"Certificate: {cert_number}")
+                        else:
+                            self.log_test("Certificate Number Present", False, "Missing certificate number for accredited institution")
+                    
+                    # Check for other dashboard data
+                    dashboard_fields = ['name', 'registration_number', 'contact_email']
+                    present_fields = [field for field in dashboard_fields if field in institution_data]
+                    self.log_test("Dashboard Data Fields", True, f"Present fields: {present_fields}")
+                    
+                else:
+                    self.log_test("Dashboard Required Fields", False, f"Missing required fields: {missing_required}")
             else:
-                self.log_test("Dashboard Required Fields", False, f"Missing required fields: {missing_required}")
+                self.log_test("Dashboard Required Fields", False, "Institution data not found in response")
         
         return success
 
