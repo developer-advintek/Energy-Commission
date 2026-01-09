@@ -199,8 +199,8 @@ frontend:
 metadata:
   created_by: "main_agent"
   version: "1.0"
-  test_sequence: 25
-  run_ui: true
+  test_sequence: 26
+  run_ui: false
 
 test_plan:
   current_focus: []
