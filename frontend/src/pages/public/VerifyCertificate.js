@@ -206,12 +206,26 @@ const VerifyCertificate = () => {
                     <div className="flex items-start gap-3">
                       <User className="h-5 w-5 text-primary-900 mt-0.5" />
                       <div>
-                        <p className="text-sm text-neutral-500">Certificate Holder</p>
+                        <p className="text-sm text-neutral-500">
+                          {result.institution_name ? 'Institution Name' : 'Certificate Holder'}
+                        </p>
                         <p className="font-semibold" data-testid="result-holder-name">
-                          {result.holder_name}
+                          {result.institution_name || result.holder_name}
                         </p>
                       </div>
                     </div>
+
+                    {result.registration_number && (
+                      <div className="flex items-start gap-3">
+                        <Shield className="h-5 w-5 text-primary-900 mt-0.5" />
+                        <div>
+                          <p className="text-sm text-neutral-500">Registration Number</p>
+                          <p className="font-semibold" data-testid="result-reg-number">
+                            {result.registration_number}
+                          </p>
+                        </div>
+                      </div>
+                    )}
 
                     {result.competency_class && (
                       <div className="flex items-start gap-3">
@@ -220,6 +234,18 @@ const VerifyCertificate = () => {
                           <p className="text-sm text-neutral-500">Competency Class</p>
                           <p className="font-semibold capitalize" data-testid="result-class">
                             {result.competency_class.replace(/_/g, ' ')}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {result.institution_address && (
+                      <div className="flex items-start gap-3">
+                        <Shield className="h-5 w-5 text-primary-900 mt-0.5" />
+                        <div>
+                          <p className="text-sm text-neutral-500">Institution Address</p>
+                          <p className="font-medium text-sm" data-testid="result-address">
+                            {result.institution_address}
                           </p>
                         </div>
                       </div>
