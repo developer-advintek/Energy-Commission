@@ -254,19 +254,78 @@ const AdminDashboard = () => {
               </CardContent>
             </Card>
 
-            {/* Quick Stats */}
+            {/* Quick Stats - Enhanced */}
             <Card className="dashboard-card mt-6">
               <CardHeader>
-                <CardTitle className="font-heading">Additional Metrics</CardTitle>
+                <CardTitle className="font-heading">System Overview</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-neutral-600">Upcoming Sessions</span>
-                  <span className="font-semibold">{stats.upcoming_sessions || 0}</span>
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-neutral-500 uppercase">Institutions</p>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Total Institutions</span>
+                    <span className="font-semibold">{stats.total_institutions || 0}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Pending Activation</span>
+                    <Badge className="bg-yellow-100 text-yellow-700">{stats.pending_institutions || 0}</Badge>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Under Audit</span>
+                    <Badge className="bg-purple-100 text-purple-700">{stats.under_review_institutions || 0}</Badge>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Accredited</span>
+                    <Badge className="bg-green-100 text-green-700">{stats.accredited_institutions || 0}</Badge>
+                  </div>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-neutral-600">Pending Audits</span>
-                  <span className="font-semibold">{stats.pending_audits || 0}</span>
+                
+                <div className="border-t pt-4 space-y-2">
+                  <p className="text-xs font-medium text-neutral-500 uppercase">Certificates</p>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Candidate Certificates</span>
+                    <span className="font-semibold">{stats.active_certificates || 0}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Institution Certificates</span>
+                    <span className="font-semibold">{stats.institution_certificates || 0}</span>
+                  </div>
+                </div>
+                
+                <div className="border-t pt-4 space-y-2">
+                  <p className="text-xs font-medium text-neutral-500 uppercase">Audits</p>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Scheduled</span>
+                    <Badge className="bg-blue-100 text-blue-700">{stats.scheduled_audits || 0}</Badge>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Completed</span>
+                    <span className="font-semibold">{stats.completed_audits || 0}</span>
+                  </div>
+                </div>
+                
+                <div className="border-t pt-4 space-y-2">
+                  <p className="text-xs font-medium text-neutral-500 uppercase">Actions</p>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Active Enforcements</span>
+                    <Badge className="bg-orange-100 text-orange-700">{stats.active_enforcements || 0}</Badge>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Pending Appeals</span>
+                    <Badge className="bg-red-100 text-red-700">{stats.pending_appeals || 0}</Badge>
+                  </div>
+                </div>
+                
+                <div className="border-t pt-4 space-y-2">
+                  <p className="text-xs font-medium text-neutral-500 uppercase">Users</p>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Total Users</span>
+                    <span className="font-semibold">{stats.total_users || 0}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-neutral-600">Total Candidates</span>
+                    <span className="font-semibold">{stats.total_candidates || 0}</span>
+                  </div>
                 </div>
               </CardContent>
             </Card>
