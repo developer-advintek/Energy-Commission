@@ -168,33 +168,53 @@ frontend:
     working: true
     file: "/app/frontend/src/pages/institution/Dashboard.js"
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Added status-specific alerts: pending activation, account activated, under review, approved, accredited with certificate"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Institution dashboard working perfectly. Logged in as admin@testacademy.edu.my and verified: 1) 'Accredited' badge visible next to institution name, 2) Green 'Accredited Institution!' alert displaying certificate number ACC-20260108-3FC3AE83, 3) 'View & download your certificate' link present. All status messages and UI elements functioning correctly."
 
   - task: "Public Certificate Verification - Institution Certs"
     implemented: true
     working: true
     file: "/app/frontend/src/pages/public/VerifyCertificate.js"
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Enhanced to handle ACC- prefix certificates, shows institution name, registration number, address"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Public certificate verification working perfectly. Test certificate ACC-20260108-3FC3AE83 verified successfully showing: Institution Name (Test Training Academy), Registration Number (TTA-2024-001), Institution Address (123 Training Street), Issue Date (8 January 2026), Expiry Date (7 January 2029). All required fields displayed correctly with proper formatting."
 
   - task: "Super Admin Dashboard - System Overview"
     implemented: true
     working: true
     file: "/app/frontend/src/pages/admin/Dashboard.js"
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Added comprehensive System Overview showing institutions by status, certificates, audits, enforcements, appeals"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Super Admin dashboard System Overview working perfectly. Logged in as admin@st-energy.gov.my and verified comprehensive stats display: Institutions (Total: 16, Pending Activation: 2, Under Audit: 0, Accredited: 12), Certificates (Candidate: 0, Institution: 9), Audits (Scheduled: 6, Completed counts), Actions (Active Enforcements, Pending Appeals), Users (Total Users, Total Candidates). All sections present and displaying correct data."
+
+  - task: "Staff Institution Management"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/pages/staff/InstitutionManagement.js"
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Staff institution management working correctly. Accessed /staff/institutions as admin and verified: 1) Different status badges displayed correctly (Pending Activation, Under Review, Accredited), 2) Appropriate action buttons for each status (Activate/Reject for Pending, Approve/Reject for Under Review, Suspend for Accredited), 3) Institution management table with proper data display, 4) Search and filter functionality present. All UI elements and workflows functioning as expected."
 
 metadata:
   created_by: "main_agent"
