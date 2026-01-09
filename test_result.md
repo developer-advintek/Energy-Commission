@@ -117,22 +117,50 @@ backend:
     working: true
     file: "/app/backend/server.py"
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "GET /api/verify/institution/{certificate_number} endpoint for public verification"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Certificate verification working correctly. Returns valid=true, institution_name, registration_number, issue_date, expiry_date, institution_address for valid certificates. Invalid certificates return valid=false. Test certificate ACC-20260108-3FC3AE83 verified successfully."
 
   - task: "Super Admin Dashboard Stats - Comprehensive"
     implemented: true
     working: true
     file: "/app/backend/server.py"
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: "NA"
         agent: "main"
         comment: "Enhanced GET /api/dashboard/stats to include all institution stats, certificates, audits, enforcements, appeals"
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Dashboard stats API working perfectly. Returns all required comprehensive stats under 'stats' key: total_institutions(16), pending_institutions(3), active_institutions(0), under_review_institutions(0), accredited_institutions(11), active_certificates(0), institution_certificates(8), total_certificates(8), scheduled_audits(7), completed_audits(4), active_enforcements(0), pending_appeals(0), total_users(86), total_candidates(69)."
+
+  - task: "Institution Status Transitions - Complete Workflow"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Complete institution workflow tested successfully. All status transitions working: pending→active (account activation), active→under_review (via audit scheduling), under_review→approved (accreditation approval), approved→accredited (certificate issuance). Certificate issued: ACC-20260109-10E76A8C. All API endpoints functional."
+
+  - task: "Institution Dashboard API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "testing"
+        comment: "✅ TESTED: Institution dashboard API working correctly. Returns institution data with accreditation_status, certificate numbers for accredited institutions. Tested with institution admin credentials admin@testacademy.edu.my. Status: accredited, Certificate: ACC-20260108-3FC3AE83."
 
 frontend:
   - task: "Institution Dashboard Status Messages"
