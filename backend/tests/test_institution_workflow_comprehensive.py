@@ -206,32 +206,37 @@ class InstitutionWorkflowTester:
         
         if success:
             # Check for comprehensive stats as specified in the request
-            required_stats = [
-                'total_institutions', 'pending_institutions', 'active_institutions', 
-                'under_review_institutions', 'accredited_institutions',
-                'active_certificates', 'institution_certificates', 'total_certificates',
-                'scheduled_audits', 'completed_audits',
-                'active_enforcements', 'pending_appeals',
-                'total_users', 'total_candidates'
-            ]
-            
-            missing_stats = []
-            for stat in required_stats:
-                if stat not in response:
-                    missing_stats.append(stat)
-            
-            if not missing_stats:
-                self.log_test("Dashboard Stats Complete", True, f"All required stats present: {len(required_stats)} fields")
+            # Stats are returned under 'stats' key
+            if 'stats' in response:
+                stats_data = response['stats']
+                required_stats = [
+                    'total_institutions', 'pending_institutions', 'active_institutions', 
+                    'under_review_institutions', 'accredited_institutions',
+                    'active_certificates', 'institution_certificates', 'total_certificates',
+                    'scheduled_audits', 'completed_audits',
+                    'active_enforcements', 'pending_appeals',
+                    'total_users', 'total_candidates'
+                ]
                 
-                # Validate some key stats are numbers
-                numeric_stats = ['total_institutions', 'total_users', 'total_certificates']
-                for stat in numeric_stats:
-                    if isinstance(response.get(stat), (int, float)):
-                        self.log_test(f"Stat {stat} Valid", True, f"{stat}: {response.get(stat)}")
-                    else:
-                        self.log_test(f"Stat {stat} Valid", False, f"{stat} is not numeric: {response.get(stat)}")
+                missing_stats = []
+                for stat in required_stats:
+                    if stat not in stats_data:
+                        missing_stats.append(stat)
+                
+                if not missing_stats:
+                    self.log_test("Dashboard Stats Complete", True, f"All required stats present: {len(required_stats)} fields")
+                    
+                    # Validate some key stats are numbers
+                    numeric_stats = ['total_institutions', 'total_users', 'total_certificates']
+                    for stat in numeric_stats:
+                        if isinstance(stats_data.get(stat), (int, float)):
+                            self.log_test(f"Stat {stat} Valid", True, f"{stat}: {stats_data.get(stat)}")
+                        else:
+                            self.log_test(f"Stat {stat} Valid", False, f"{stat} is not numeric: {stats_data.get(stat)}")
+                else:
+                    self.log_test("Dashboard Stats Complete", False, f"Missing stats: {missing_stats}")
             else:
-                self.log_test("Dashboard Stats Complete", False, f"Missing stats: {missing_stats}")
+                self.log_test("Dashboard Stats Complete", False, "Stats data not found under 'stats' key")
         
         return success
 
