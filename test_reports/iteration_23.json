@@ -1,0 +1,97 @@
+{
+  "summary": "Iteration 23 Testing Complete - P0 FCC Registration and P2 Reschedule Error Messages verified. Backend: 11/11 tests passed. Frontend: All UI flows working correctly.",
+
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+
+  "passed_tests": [
+    "FCC public registration endpoint (/api/fcc/register) - creates user, candidate, fcc_application atomically",
+    "FCC registration - duplicate email correctly rejected with clear message",
+    "FCC registration - invalid competency class correctly rejected",
+    "FCC registered user can login successfully",
+    "FCC user has candidate role and candidate_id in system_ids",
+    "Normal registration via /api/auth/register still works",
+    "Normal registered user can login successfully",
+    "Reschedule request - clear error message when no exam booking exists (P2 fix)",
+    "Reschedule request - clear error message when no interview booking exists (P2 fix)",
+    "Admin login works correctly",
+    "FCC application verification - application exists with correct status",
+    "Frontend: Home page shows FCC button (Foreign Competency Conversion)",
+    "Frontend: FCC registration page loads with 2-step wizard",
+    "Frontend: FCC registration Step 1 (Account Details) works correctly",
+    "Frontend: FCC registration Step 2 (Foreign Qualification) works correctly",
+    "Frontend: FCC registration submission successful with success message",
+    "Frontend: Normal registration page loads correctly",
+    "Frontend: Normal registration flow works - redirects to candidate dashboard",
+    "Frontend: Login page works for admin user"
+  ],
+
+  "test_report_links": [
+    "/app/tests/test_fcc_reschedule_p0p2.py",
+    "/app/test_reports/pytest/pytest_fcc_reschedule_p0p2.xml"
+  ],
+
+  "action_items": [],
+
+  "critical_code_review_comments": [],
+
+  "updated_files": [
+    "/app/tests/test_fcc_reschedule_p0p2.py"
+  ],
+
+  "success_rate": {
+    "backend": "100% (11/11 tests passed)",
+    "frontend": "100% (all UI verifications passed)"
+  },
+
+  "test_credentials": {
+    "admin": "admin@st-energy.gov.my / Admin@123"
+  },
+
+  "seed_data_creation": "Created test FCC and normal users during testing",
+
+  "mocked_apis": {
+    "Payment Gateway": "MOCKED - stores payment reference only",
+    "Email/SMS Notifications": "MOCKED - stored in database but not sent"
+  },
+
+  "features_verified": {
+    "P0_FCC_Public_Registration": {
+      "status": "WORKING",
+      "details": "FCC public registration at /api/fcc/register creates user, candidate profile, and FCC application atomically. Endpoint validates email uniqueness, competency class validity. Returns user_id, application_id, and application_number on success."
+    },
+    "P0_FCC_Registration_Form": {
+      "status": "WORKING",
+      "details": "FCC registration form at /fcc/register has 2-step wizard: Step 1 (Account Details) collects user info, Step 2 (Foreign Qualification) collects qualification details. Form validates required fields and submits to /api/fcc/register endpoint."
+    },
+    "P0_FCC_Button_Home_Page": {
+      "status": "WORKING",
+      "details": "Home page shows 'Foreign Competency Conversion' button in hero section with data-testid='hero-fcc-btn'. Button links to /fcc/register page."
+    },
+    "P0_Normal_Registration": {
+      "status": "WORKING",
+      "details": "Normal registration via /register page still works correctly. Creates user and candidate profile, redirects to candidate dashboard on success."
+    },
+    "P2_Reschedule_Error_Messages": {
+      "status": "WORKING",
+      "details": "Reschedule request endpoint returns clear error message when no booking exists: 'No confirmed {booking_type} booking found. You can only reschedule an active booking that you have previously made.'"
+    },
+    "Login_Flow": {
+      "status": "WORKING",
+      "details": "Login works for both normal candidates and FCC candidates. Admin login redirects to /admin dashboard."
+    }
+  },
+
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+
+  "context_for_next_testing_agent": "Iteration 23 verified P0 FCC registration (atomic user+candidate+fcc_application creation) and P2 reschedule error messages. FCC registration uses /api/fcc/register endpoint directly with 2-step wizard form at /fcc/register. Normal registration via /register still works. Reschedule endpoint returns clear error when no booking exists. Test credentials: admin@st-energy.gov.my/Admin@123. Payment Gateway and Email/SMS Notifications are MOCKED."
+}
