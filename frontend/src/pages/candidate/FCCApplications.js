@@ -81,6 +81,8 @@ const FCCApplications = () => {
       draft: { class: 'bg-neutral-100 text-neutral-700', label: 'Draft', icon: FileText },
       submitted: { class: 'bg-blue-100 text-blue-700', label: 'Submitted', icon: Clock },
       document_review: { class: 'bg-yellow-100 text-yellow-700', label: 'Document Review', icon: FileText },
+      eligibility_approved: { class: 'bg-teal-100 text-teal-700', label: 'Eligibility Approved', icon: CheckCircle },
+      payment_pending: { class: 'bg-orange-100 text-orange-700', label: 'Payment Pending', icon: Clock },
       exam_scheduled: { class: 'bg-purple-100 text-purple-700', label: 'Exam Scheduled', icon: Calendar },
       exam_completed: { class: 'bg-purple-100 text-purple-700', label: 'Exam Completed', icon: CheckCircle },
       interview_scheduled: { class: 'bg-indigo-100 text-indigo-700', label: 'Interview Scheduled', icon: Calendar },
@@ -98,6 +100,67 @@ const FCCApplications = () => {
         {c.label}
       </Badge>
     );
+  };
+
+  // Exam booking state
+  const [examModalOpen, setExamModalOpen] = useState(false);
+  const [availableSessions, setAvailableSessions] = useState([]);
+  const [selectedSession, setSelectedSession] = useState(null);
+  const [examFee, setExamFee] = useState(0);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [bookingExam, setBookingExam] = useState(false);
+  const [payingForExam, setPayingForExam] = useState(false);
+  const [examAppId, setExamAppId] = useState(null);
+
+  const openExamModal = async (app) => {
+    setExamAppId(app.id);
+    setSelectedSession(null);
+    setExamModalOpen(true);
+    setLoadingSessions(true);
+    
+    try {
+      const response = await api.get(`/candidate/fcc/applications/${app.id}/available-sessions`);
+      setAvailableSessions(response.data.sessions || []);
+      setExamFee(response.data.exam_fee || 300);
+    } catch (error) {
+      toast.error('Failed to load available sessions');
+    } finally {
+      setLoadingSessions(false);
+    }
+  };
+
+  const handleApplyForExam = async () => {
+    if (!selectedSession) {
+      toast.error('Please select an exam session');
+      return;
+    }
+    
+    setBookingExam(true);
+    try {
+      await api.post(`/candidate/fcc/applications/${examAppId}/apply-exam`, {
+        session_id: selectedSession
+      });
+      toast.success('Exam session selected. Please proceed to payment.');
+      fetchApplications();
+      setExamModalOpen(false);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to apply for exam');
+    } finally {
+      setBookingExam(false);
+    }
+  };
+
+  const handlePayForExam = async (appId) => {
+    setPayingForExam(true);
+    try {
+      const response = await api.post(`/candidate/fcc/applications/${appId}/pay`);
+      toast.success(`Payment successful! Docket: ${response.data.docket_number}`);
+      fetchApplications();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to process payment');
+    } finally {
+      setPayingForExam(false);
+    }
   };
 
   const handleCreateApplication = async () => {
