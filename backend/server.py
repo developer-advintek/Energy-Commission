@@ -122,24 +122,117 @@ async def create_notification(
     subject: str,
     message: str,
     notification_type: str = "in_app",
-    metadata: Dict = None
+    metadata: Dict = None,
+    event_type: str = None,
+    reference_type: str = None,
+    reference_id: str = None
 ):
-    """Create a notification for a specific user"""
+    """Create a notification for a specific user with delivery logging"""
+    now = datetime.now(timezone.utc).isoformat()
+    notification_id = generate_uuid()
+    
     notification = {
-        "id": generate_uuid(),
+        "id": notification_id,
         "user_id": user_id,
         "notification_type": notification_type,
         "subject": subject,
         "message": message,
-        "sent_at": datetime.now(timezone.utc).isoformat(),
+        "event_type": event_type,
+        "reference_type": reference_type,
+        "reference_id": reference_id,
+        "sent_at": now,
         "is_read": False,
         "delivery_method": notification_type,
         "delivery_status": "sent",
         "metadata": metadata or {},
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat()
+        "created_at": now,
+        "updated_at": now
     }
     await db.notifications.insert_one(notification)
+    
+    # Log notification delivery
+    delivery_log = {
+        "id": generate_uuid(),
+        "notification_id": notification_id,
+        "user_id": user_id,
+        "subject": subject,
+        "event_type": event_type,
+        "delivery_method": notification_type,
+        "delivery_status": "delivered",
+        "attempted_at": now,
+        "delivered_at": now,
+        "failure_reason": None,
+        "metadata": {
+            "reference_type": reference_type,
+            "reference_id": reference_id
+        },
+        "created_at": now
+    }
+    await db.notification_logs.insert_one(delivery_log)
+    
+    return notification_id
+
+
+async def send_institution_notification(
+    institution_id: str,
+    subject: str,
+    message: str,
+    event_type: str,
+    reference_type: str = None,
+    reference_id: str = None,
+    send_email: bool = True
+):
+    """Send notification to institution admin with logging"""
+    institution = await db.institutions.find_one({"id": institution_id}, {"_id": 0})
+    if not institution or not institution.get("user_id"):
+        # Log failed delivery
+        await db.notification_logs.insert_one({
+            "id": generate_uuid(),
+            "notification_id": None,
+            "user_id": None,
+            "institution_id": institution_id,
+            "subject": subject,
+            "event_type": event_type,
+            "delivery_method": "portal",
+            "delivery_status": "failed",
+            "attempted_at": datetime.now(timezone.utc).isoformat(),
+            "failure_reason": "Institution or admin user not found",
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+        return None
+    
+    # Send portal notification
+    notification_id = await create_notification(
+        user_id=institution["user_id"],
+        subject=subject,
+        message=message,
+        notification_type="in_app",
+        event_type=event_type,
+        reference_type=reference_type,
+        reference_id=reference_id,
+        metadata={"institution_id": institution_id, "institution_name": institution.get("name")}
+    )
+    
+    # Log email notification (mocked)
+    if send_email:
+        user = await db.users.find_one({"id": institution["user_id"]}, {"_id": 0, "email": 1})
+        await db.notification_logs.insert_one({
+            "id": generate_uuid(),
+            "notification_id": notification_id,
+            "user_id": institution["user_id"],
+            "institution_id": institution_id,
+            "subject": subject,
+            "event_type": event_type,
+            "delivery_method": "email",
+            "delivery_status": "sent",  # MOCKED - In production, track actual delivery
+            "recipient_email": user.get("email") if user else None,
+            "attempted_at": datetime.now(timezone.utc).isoformat(),
+            "delivered_at": datetime.now(timezone.utc).isoformat(),
+            "failure_reason": None,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        })
+    
+    return notification_id
 
 
 async def notify_users_by_role(
