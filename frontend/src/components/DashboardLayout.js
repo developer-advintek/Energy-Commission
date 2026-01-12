@@ -59,6 +59,7 @@ const navItems = {
     { label: 'My Interviews', icon: Users, path: '/candidate/interviews' },
     { label: 'My Results', icon: Award, path: '/candidate/results' },
     { label: 'My Certificates', icon: Award, path: '/candidate/certificates' },
+    { label: 'FCC Applications', icon: Globe, path: '/candidate/fcc' },
     { label: 'Appeals', icon: Shield, path: '/candidate/appeals' },
   ],
   institution_admin: [
