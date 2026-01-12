@@ -11031,6 +11031,452 @@ async def get_fcc_dashboard_stats(
     return {"stats": stats}
 
 
+# ============ FCC WORKFLOW MANAGEMENT ============
+
+class FCCDocumentReviewRequest(BaseModel):
+    """Request to approve/reject FCC document review"""
+    decision: str  # approved, rejected, needs_revision
+    review_notes: Optional[str] = None
+    missing_documents: Optional[List[str]] = None
+
+
+@api_router.put("/staff/fcc/applications/{app_id}/document-review")
+async def review_fcc_documents(
+    app_id: str,
+    data: FCCDocumentReviewRequest,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Staff reviews FCC applicant's foreign documents and approves eligibility"""
+    user_id = current_user.get("sub")
+    staff_user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("current_stage") != "document_review":
+        raise HTTPException(status_code=400, detail="Application is not in document review stage")
+    
+    if application.get("is_locked"):
+        raise HTTPException(status_code=400, detail="Application is locked")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    
+    if data.decision == "approved":
+        # Move to eligibility_approved stage - candidate can now apply for exam
+        await db.fcc_applications.update_one(
+            {"id": app_id},
+            {"$set": {
+                "current_stage": "eligibility_approved",
+                "status": "eligibility_approved",
+                "document_review_status": "approved",
+                "document_reviewed_by": user_id,
+                "document_reviewed_at": now,
+                "document_review_notes": data.review_notes,
+                "updated_at": now
+            }}
+        )
+        
+        # Notify candidate
+        if candidate:
+            await create_notification(
+                user_id=candidate["user_id"],
+                subject="FCC Documents Approved - Apply for Examination",
+                message=f"Your foreign qualification documents for FCC application ({application['application_number']}) have been verified and approved. You can now apply for the written examination through your FCC dashboard.",
+                notification_type="in_app"
+            )
+        
+        return {"message": "Documents approved. Candidate can now apply for examination.", "stage": "eligibility_approved"}
+    
+    elif data.decision == "rejected":
+        # Documents rejected - process as failure
+        await db.fcc_applications.update_one(
+            {"id": app_id},
+            {"$set": {
+                "status": "failed",
+                "is_locked": True,
+                "failure_stage": "document_verification",
+                "failure_reason": data.review_notes or "Foreign qualification documents could not be verified",
+                "failure_date": now,
+                "document_reviewed_by": user_id,
+                "document_reviewed_at": now,
+                "updated_at": now
+            }}
+        )
+        
+        if candidate:
+            await create_notification(
+                user_id=candidate["user_id"],
+                subject="FCC Application Rejected - Document Verification Failed",
+                message=f"Your FCC application ({application['application_number']}) has been rejected due to document verification issues. Reason: {data.review_notes or 'Documents could not be verified'}",
+                notification_type="in_app"
+            )
+        
+        return {"message": "Application rejected due to document verification failure.", "stage": "failed"}
+    
+    elif data.decision == "needs_revision":
+        # Request document revision
+        await db.fcc_applications.update_one(
+            {"id": app_id},
+            {"$set": {
+                "document_review_status": "needs_revision",
+                "document_review_notes": data.review_notes,
+                "missing_documents": data.missing_documents or [],
+                "document_reviewed_by": user_id,
+                "document_reviewed_at": now,
+                "updated_at": now
+            }}
+        )
+        
+        missing_docs_text = ", ".join(data.missing_documents) if data.missing_documents else "additional documents"
+        if candidate:
+            await create_notification(
+                user_id=candidate["user_id"],
+                subject="FCC Application - Document Revision Required",
+                message=f"Your FCC application ({application['application_number']}) requires document revision. Please upload: {missing_docs_text}. Notes: {data.review_notes or 'N/A'}",
+                notification_type="in_app"
+            )
+        
+        return {"message": "Document revision requested. Candidate notified.", "stage": "document_review"}
+    
+    raise HTTPException(status_code=400, detail="Invalid decision. Must be: approved, rejected, or needs_revision")
+
+
+@api_router.post("/candidate/fcc/applications/{app_id}/apply-exam")
+async def fcc_apply_for_exam(
+    app_id: str,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """FCC candidate applies for written examination after eligibility approval"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized to access this application")
+    
+    if application.get("status") != "eligibility_approved":
+        raise HTTPException(status_code=400, detail="You must have eligibility approved before applying for exam. Current status: " + application.get("status", "unknown"))
+    
+    data = await request.json()
+    session_id = data.get("session_id")
+    
+    if not session_id:
+        raise HTTPException(status_code=400, detail="Please select an exam session")
+    
+    # Verify session exists and has capacity
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Exam session not found")
+    
+    if session.get("booked_count", 0) >= session.get("capacity", 0):
+        raise HTTPException(status_code=400, detail="Selected exam session is full")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    # Get exam type for fee calculation
+    exam_type = await db.exam_types.find_one({"id": session.get("exam_type_id")}, {"_id": 0})
+    exam_fee = (exam_type.get("exam_fee", 0) + exam_type.get("registration_fee", 0)) if exam_type else 300
+    
+    # Update application to payment pending
+    await db.fcc_applications.update_one(
+        {"id": app_id},
+        {"$set": {
+            "status": "payment_pending",
+            "current_stage": "payment_pending",
+            "selected_session_id": session_id,
+            "exam_fee": exam_fee,
+            "updated_at": now
+        }}
+    )
+    
+    return {
+        "message": "Exam session selected. Please complete payment to confirm booking.",
+        "session_id": session_id,
+        "exam_fee": exam_fee,
+        "stage": "payment_pending"
+    }
+
+
+@api_router.post("/candidate/fcc/applications/{app_id}/pay")
+async def fcc_pay_for_exam(
+    app_id: str,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """FCC candidate pays for examination"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    if application.get("status") != "payment_pending":
+        raise HTTPException(status_code=400, detail="Application is not pending payment")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    session_id = application.get("selected_session_id")
+    
+    # Verify session still has capacity
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Exam session not found")
+    
+    if session.get("booked_count", 0) >= session.get("capacity", 0):
+        raise HTTPException(status_code=400, detail="Selected exam session is now full. Please select another session.")
+    
+    # Generate payment reference (MOCKED)
+    payment_ref = f"FCC-PAY-{datetime.now().strftime('%Y%m%d')}-{generate_uuid()[:8].upper()}"
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    
+    # Create exam booking
+    booking_id = generate_uuid()
+    docket_number = f"FCC-DOC-{datetime.now().strftime('%Y%m%d')}-{generate_uuid()[:6].upper()}"
+    
+    booking = {
+        "id": booking_id,
+        "application_id": app_id,
+        "candidate_id": candidate["id"] if candidate else None,
+        "session_id": session_id,
+        "docket_number": docket_number,
+        "status": "confirmed",
+        "booking_type": "fcc_exam",
+        "attendance_status": None,
+        "created_at": now,
+        "updated_at": now
+    }
+    await db.exam_bookings.insert_one(booking)
+    
+    # Update session booked count
+    await db.exam_sessions.update_one(
+        {"id": session_id},
+        {"$inc": {"booked_count": 1}}
+    )
+    
+    # Update FCC application
+    await db.fcc_applications.update_one(
+        {"id": app_id},
+        {"$set": {
+            "status": "exam_scheduled",
+            "current_stage": "exam_scheduled",
+            "payment_status": "completed",
+            "payment_reference": payment_ref,
+            "payment_amount": application.get("exam_fee", 300),
+            "payment_date": now,
+            "booking_id": booking_id,
+            "docket_number": docket_number,
+            "updated_at": now
+        }}
+    )
+    
+    # Notify candidate
+    if candidate:
+        await create_notification(
+            user_id=user_id,
+            subject="FCC Exam Booking Confirmed",
+            message=f"Your FCC examination booking is confirmed. Docket Number: {docket_number}. Session Date: {session.get('session_date')} at {session.get('session_time')}. Venue: {session.get('venue')}",
+            notification_type="in_app"
+        )
+    
+    # Notify staff
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="New FCC Exam Booking",
+        message=f"FCC candidate has booked examination for application {application['application_number']}. Docket: {docket_number}",
+        metadata={"fcc_application_id": app_id, "booking_id": booking_id}
+    )
+    
+    return {
+        "message": "Payment successful. Exam booking confirmed.",
+        "payment_reference": payment_ref,
+        "booking_id": booking_id,
+        "docket_number": docket_number,
+        "stage": "exam_scheduled"
+    }
+
+
+@api_router.get("/candidate/fcc/applications/{app_id}/available-sessions")
+async def get_fcc_available_sessions(
+    app_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get available exam sessions for FCC candidate"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    # Get target competency class exam type
+    target_class = application.get("target_competency_class", "gas_engineer")
+    exam_type = await db.exam_types.find_one({"competency_class": target_class, "is_active": True}, {"_id": 0})
+    
+    # Get available sessions (future dates with capacity)
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    sessions = await db.exam_sessions.find({
+        "status": "scheduled",
+        "session_date": {"$gte": today}
+    }, {"_id": 0}).sort("session_date", 1).to_list(50)
+    
+    # Add availability info
+    available_sessions = []
+    for session in sessions:
+        remaining = session.get("capacity", 0) - session.get("booked_count", 0)
+        if remaining > 0:
+            session_exam_type = await db.exam_types.find_one({"id": session.get("exam_type_id")}, {"_id": 0, "name": 1})
+            available_sessions.append({
+                **session,
+                "available_seats": remaining,
+                "exam_type_name": session_exam_type.get("name") if session_exam_type else "N/A"
+            })
+    
+    return {
+        "sessions": available_sessions,
+        "target_competency_class": target_class,
+        "exam_fee": (exam_type.get("exam_fee", 0) + exam_type.get("registration_fee", 0)) if exam_type else 300
+    }
+
+
+# ============ AUDIT PAYMENT ============
+
+@api_router.post("/institution/audits/{audit_id}/pay")
+async def pay_for_audit(
+    audit_id: str,
+    request: Request,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Institution pays for scheduled audit"""
+    user_id = current_user.get("sub")
+    
+    # Get institution
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=403, detail="Not authorized - Institution admin only")
+    
+    # Get audit
+    audit = await db.audit_schedules.find_one({"id": audit_id, "institution_id": institution["id"]}, {"_id": 0})
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found or not associated with your institution")
+    
+    if audit.get("payment_status") == "completed":
+        raise HTTPException(status_code=400, detail="Audit payment already completed")
+    
+    if audit.get("status") not in ["scheduled", "pending_payment"]:
+        raise HTTPException(status_code=400, detail="Audit is not pending payment")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Calculate audit fee based on audit type
+    audit_fees = {
+        "initial": 2000,
+        "annual": 1500,
+        "follow_up": 500,
+        "special": 1000
+    }
+    audit_fee = audit_fees.get(audit.get("audit_type", "annual"), 1500)
+    
+    # Generate payment reference (MOCKED)
+    payment_ref = f"AUD-PAY-{datetime.now().strftime('%Y%m%d')}-{generate_uuid()[:8].upper()}"
+    
+    # Update audit with payment
+    await db.audit_schedules.update_one(
+        {"id": audit_id},
+        {"$set": {
+            "payment_status": "completed",
+            "payment_reference": payment_ref,
+            "payment_amount": audit_fee,
+            "payment_date": now,
+            "status": "scheduled" if audit.get("status") == "pending_payment" else audit.get("status"),
+            "updated_at": now
+        }}
+    )
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=current_user.get("email"),
+        action_type="PAYMENT",
+        module="audits",
+        entity_type="audit_schedule",
+        entity_id=audit_id,
+        description=f"Paid for audit: {payment_ref}, Amount: RM {audit_fee}"
+    )
+    
+    # Notify institution
+    await create_notification(
+        user_id=user_id,
+        subject="Audit Payment Confirmed",
+        message=f"Your payment of RM {audit_fee} for the {audit.get('audit_type', 'annual')} audit has been received. Reference: {payment_ref}. Audit Date: {audit.get('scheduled_date')}",
+        notification_type="in_app"
+    )
+    
+    # Notify staff
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="Audit Payment Received",
+        message=f"Institution {institution.get('name')} has paid for their {audit.get('audit_type', 'annual')} audit. Reference: {payment_ref}",
+        metadata={"audit_id": audit_id, "institution_id": institution["id"]}
+    )
+    
+    return {
+        "message": "Audit payment successful",
+        "payment_reference": payment_ref,
+        "amount": audit_fee
+    }
+
+
+@api_router.get("/institution/audits/{audit_id}/payment-details")
+async def get_audit_payment_details(
+    audit_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get audit payment details for institution"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    audit = await db.audit_schedules.find_one({"id": audit_id, "institution_id": institution["id"]}, {"_id": 0})
+    if not audit:
+        raise HTTPException(status_code=404, detail="Audit not found")
+    
+    audit_fees = {
+        "initial": 2000,
+        "annual": 1500,
+        "follow_up": 500,
+        "special": 1000
+    }
+    
+    return {
+        "audit_id": audit_id,
+        "audit_type": audit.get("audit_type"),
+        "scheduled_date": audit.get("scheduled_date"),
+        "fee": audit_fees.get(audit.get("audit_type", "annual"), 1500),
+        "payment_status": audit.get("payment_status", "pending"),
+        "payment_reference": audit.get("payment_reference"),
+        "payment_date": audit.get("payment_date")
+    }
+
+
 # ============ SEED DATA ============
 
 @api_router.post("/seed")
