@@ -960,8 +960,9 @@ class STEnergyAPITester:
             200
         )
         
-        if success and 'id' in response:
-            self.log_test("Staff FCC Application Details", True, f"Status: {response.get('status', 'N/A')}")
+        if success and 'application' in response:
+            app_data = response['application']
+            self.log_test("Staff FCC Application Details", True, f"Status: {app_data.get('status', 'N/A')}")
         else:
             self.log_test("Staff FCC Application Details", False, "Failed to get staff application details")
         
