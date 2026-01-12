@@ -27,6 +27,9 @@ const InstitutionAudits = () => {
   const [evidenceDescription, setEvidenceDescription] = useState('');
   const [evidenceFile, setEvidenceFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  
+  // Payment state
+  const [payingAuditId, setPayingAuditId] = useState(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
