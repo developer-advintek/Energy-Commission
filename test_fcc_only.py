@@ -33,18 +33,21 @@ def test_fcc_debug():
     reg_data = response.json()
     candidate_token = reg_data['access_token']
     
-    # Check if role selection is needed
-    if reg_data.get('requires_role_selection', False):
-        print("Role selection required, setting candidate role...")
-        role_data = {"role_type": "candidate"}
-        headers = {'Authorization': f'Bearer {candidate_token}', 'Content-Type': 'application/json'}
-        
-        role_response = requests.post(f"{base_url}/api/auth/set-active-role", json=role_data, headers=headers)
-        print(f"Role selection response: {role_response.status_code}")
-        print(f"Role selection data: {role_response.json()}")
-        
-        if role_response.status_code == 200:
-            candidate_token = role_response.json()['access_token']
+    # Always set active role for candidate (required for FCC endpoints)
+    print("Setting active role to candidate...")
+    role_data = {"role_type": "candidate"}
+    headers = {'Authorization': f'Bearer {candidate_token}', 'Content-Type': 'application/json'}
+    
+    role_response = requests.post(f"{base_url}/api/auth/set-active-role", json=role_data, headers=headers)
+    print(f"Role selection response: {role_response.status_code}")
+    print(f"Role selection data: {role_response.json()}")
+    
+    if role_response.status_code == 200:
+        candidate_token = role_response.json()['access_token']
+        print("Active role set successfully!")
+    else:
+        print("Failed to set active role!")
+        return
     
     # Step 2: Check user profile
     print("\nStep 2: Checking user profile...")
