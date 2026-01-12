@@ -836,25 +836,25 @@ class STEnergyAPITester:
             candidate_token = response['access_token']
             candidate_user_id = response['user']['id']
             
-            # Check if role selection is required
-            if response.get('requires_role_selection', False):
-                # Set active role to candidate
-                self.token = candidate_token
-                role_data = {"role_type": "candidate"}
-                
-                role_success, role_response = self.run_test(
-                    "Set Candidate Role", 
-                    "POST", 
-                    "auth/set-active-role", 
-                    200, 
-                    role_data
-                )
-                
-                if role_success and 'access_token' in role_response:
-                    candidate_token = role_response['access_token']
-                    self.log_test("FCC Candidate Role Set", True, "Candidate role activated")
-                else:
-                    self.log_test("FCC Candidate Role Set", False, "Failed to set candidate role")
+            # Always set active role for candidate (required for FCC endpoints)
+            self.token = candidate_token
+            role_data = {"role_type": "candidate"}
+            
+            role_success, role_response = self.run_test(
+                "Set Candidate Active Role", 
+                "POST", 
+                "auth/set-active-role", 
+                200, 
+                role_data
+            )
+            
+            if role_success and 'access_token' in role_response:
+                candidate_token = role_response['access_token']
+                self.log_test("FCC Candidate Role Set", True, "Candidate active role set successfully")
+            else:
+                self.log_test("FCC Candidate Role Set", False, "Failed to set candidate active role")
+                self.token = temp_token
+                return False
             
             self.log_test("FCC Candidate Created", True, f"Candidate ID: {candidate_user_id}")
         else:
