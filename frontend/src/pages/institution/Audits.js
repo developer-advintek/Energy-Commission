@@ -359,6 +359,42 @@ const InstitutionAudits = () => {
                         </div>
                       </div>
 
+                      {/* Payment Section */}
+                      <div className="mt-4 p-4 bg-white rounded-lg border border-blue-200">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-sm text-neutral-500">Audit Fee</p>
+                            <p className="text-xl font-bold text-neutral-900 font-mono">
+                              RM {getAuditFee(audit.audit_type).toFixed(2)}
+                            </p>
+                            <p className="text-xs text-neutral-500 capitalize">{audit.audit_type} audit</p>
+                          </div>
+                          {audit.payment_status === 'completed' ? (
+                            <div className="text-right">
+                              <Badge className="bg-green-100 text-green-700">
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                Paid
+                              </Badge>
+                              <p className="text-xs text-neutral-500 mt-1">Ref: {audit.payment_reference}</p>
+                            </div>
+                          ) : (
+                            <Button 
+                              onClick={() => handlePayForAudit(audit)}
+                              disabled={payingAuditId === audit.id}
+                              className="bg-blue-600 hover:bg-blue-700"
+                              data-testid={`pay-audit-${audit.id}`}
+                            >
+                              {payingAuditId === audit.id ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <CheckCircle className="h-4 w-4 mr-2" />
+                              )}
+                              Pay Now
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
                       {/* Preparation Reminder */}
                       <Alert className="mt-4 border-yellow-200 bg-yellow-50">
                         <AlertTriangle className="h-4 w-4 text-yellow-600" />
