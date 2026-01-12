@@ -83,6 +83,12 @@ const Home = () => {
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>
                 </Link>
+                <Link to="/fcc/register">
+                  <Button size="lg" variant="outline" className="border-secondary-400 bg-secondary-500 text-white hover:bg-secondary-600" data-testid="hero-fcc-btn">
+                    <Globe className="mr-2 h-4 w-4" />
+                    Foreign Competency Conversion
+                  </Button>
+                </Link>
                 <Link to="/institution/register">
                   <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10" data-testid="hero-institution-btn">
                     <Building2 className="mr-2 h-4 w-4" />
