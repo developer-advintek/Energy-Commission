@@ -126,6 +126,11 @@ function App() {
                 <AdminDashboard />
               </ProtectedRoute>
             } />
+            <Route path="/admin/system-overview" element={
+              <ProtectedRoute allowedRoles={['super_admin']}>
+                <SystemOverview />
+              </ProtectedRoute>
+            } />
             <Route path="/admin/users" element={
               <ProtectedRoute allowedRoles={['super_admin']}>
                 <UserManagement />
