@@ -161,20 +161,42 @@ const AuditManagement = () => {
     }
   };
 
-  const createCAR = async (auditId) => {
-    const description = prompt('Enter non-compliance description:');
-    if (!description) return;
+  // CAR modal
+  const [carModal, setCarModal] = useState(false);
+  const [carAuditId, setCarAuditId] = useState(null);
+  const [creatingCar, setCreatingCar] = useState(false);
+  const [newCar, setNewCar] = useState({
+    non_compliance_description: '',
+    severity: 'medium',
+    due_days: 30
+  });
+
+  const openCarModal = (auditId) => {
+    setCarAuditId(auditId);
+    setNewCar({
+      non_compliance_description: '',
+      severity: 'medium',
+      due_days: 30
+    });
+    setCarModal(true);
+  };
+
+  const handleCreateCar = async () => {
+    if (!newCar.non_compliance_description.trim()) {
+      toast.error('Please enter non-compliance description');
+      return;
+    }
     
+    setCreatingCar(true);
     try {
-      await api.post(`/staff/audits/${auditId}/car`, {
-        non_compliance_description: description,
-        severity: 'medium',
-        due_days: 30
-      });
-      toast.success('CAR created');
+      await api.post(`/staff/audits/${carAuditId}/car`, newCar);
+      toast.success('CAR created successfully');
+      setCarModal(false);
       openDetail(selectedAudit);
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Failed to create CAR');
+    } finally {
+      setCreatingCar(false);
     }
   };
 
