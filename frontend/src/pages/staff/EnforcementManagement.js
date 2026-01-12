@@ -505,7 +505,7 @@ const EnforcementManagement = () => {
               <Label>Entity Type</Label>
               <Select 
                 value={newEnforcement.entity_type} 
-                onValueChange={(v) => setNewEnforcement({...newEnforcement, entity_type: v})}
+                onValueChange={(v) => setNewEnforcement({...newEnforcement, entity_type: v, entity_id: ''})}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -518,13 +518,20 @@ const EnforcementManagement = () => {
             </div>
             
             <div className="space-y-2">
-              <Label>Entity ID *</Label>
+              <Label>{newEnforcement.entity_type === 'candidate' ? 'Application ID *' : 'Institution ID *'}</Label>
               <Input
-                placeholder="Enter candidate or institution ID"
+                placeholder={newEnforcement.entity_type === 'candidate' 
+                  ? "Enter Application ID (from Applications list)" 
+                  : "Enter Institution ID (e.g., INST-001)"}
                 value={newEnforcement.entity_id}
                 onChange={(e) => setNewEnforcement({...newEnforcement, entity_id: e.target.value})}
+                data-testid="enforcement-entity-id-input"
               />
-              <p className="text-xs text-neutral-500">Copy the ID from the user or institution list</p>
+              <p className="text-xs text-neutral-500">
+                {newEnforcement.entity_type === 'candidate' 
+                  ? "Use the Application ID from the candidate's application record" 
+                  : "Use the Institution ID from the institutions list (e.g., INST-001)"}
+              </p>
             </div>
             
             <div className="space-y-2">
