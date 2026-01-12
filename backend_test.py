@@ -1009,17 +1009,21 @@ class STEnergyAPITester:
                 200
             )
             
-            if success and app_response.get('is_locked') == True:
-                self.log_test("Application Lock Status", True, "Application correctly locked after failure")
-                
-                # Check reapplication date
-                reapp_date = app_response.get('reapplication_eligible_date')
-                if reapp_date:
-                    self.log_test("Reapplication Date Set", True, f"Eligible date: {reapp_date}")
+            if success and 'application' in app_response:
+                app_data = app_response['application']
+                if app_data.get('is_locked') == True:
+                    self.log_test("Application Lock Status", True, "Application correctly locked after failure")
+                    
+                    # Check reapplication date
+                    reapp_date = app_data.get('reapplication_eligible_date')
+                    if reapp_date:
+                        self.log_test("Reapplication Date Set", True, f"Eligible date: {reapp_date}")
+                    else:
+                        self.log_test("Reapplication Date Set", False, "Reapplication date not set")
                 else:
-                    self.log_test("Reapplication Date Set", False, "Reapplication date not set")
+                    self.log_test("Application Lock Status", False, f"Application not properly locked. is_locked: {app_data.get('is_locked')}")
             else:
-                self.log_test("Application Lock Status", False, "Application not properly locked")
+                self.log_test("Application Lock Status", False, "Could not retrieve application data")
         else:
             self.log_test("FCC Failure Processing", False, "Failed to process FCC failure")
         
