@@ -49,6 +49,7 @@ const navItems = {
     { label: 'Interview Results', icon: CheckCheck, path: '/staff/interview-results' },
     { label: 'Reschedule', icon: RefreshCw, path: '/staff/reschedule-requests' },
     { label: 'Institutions', icon: Building2, path: '/staff/institutions' },
+    { label: 'FCC Management', icon: Globe, path: '/staff/fcc' },
     { label: 'Audits', icon: ClipboardCheck, path: '/staff/audits' },
     { label: 'Enforcement', icon: AlertTriangle, path: '/staff/enforcement' },
   ],
