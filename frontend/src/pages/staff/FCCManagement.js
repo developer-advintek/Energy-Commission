@@ -439,6 +439,18 @@ const FCCManagement = () => {
                           <Button variant="ghost" size="sm" onClick={() => openDetailModal(app)}>
                             <Eye className="h-4 w-4" />
                           </Button>
+                          {/* Document Review Button - shown for document_review stage */}
+                          {app.current_stage === 'document_review' && app.status === 'submitted' && (
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-blue-600 hover:text-blue-700"
+                              onClick={() => openReviewModal(app)}
+                              data-testid={`review-docs-${app.id}`}
+                            >
+                              <FileText className="h-4 w-4" />
+                            </Button>
+                          )}
                           {!app.is_locked && app.status !== 'failed' && app.status !== 'approved' && (
                             <Button 
                               variant="ghost" 
