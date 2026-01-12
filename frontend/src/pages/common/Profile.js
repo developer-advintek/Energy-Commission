@@ -182,9 +182,55 @@ const ProfilePage = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
+            {/* Always visible Candidate/Institution ID */}
+            {profile?.system_ids?.candidate_id && (
+              <div className="mb-4 p-4 bg-primary-50 border border-primary-200 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-primary-600 font-medium uppercase">Candidate ID</p>
+                    <p className="font-mono text-lg font-bold text-primary-900" data-testid="candidate-id-display">
+                      {profile.system_ids.candidate_id}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyToClipboard(profile.system_ids.candidate_id, 'Candidate ID')}
+                    className="border-primary-300"
+                  >
+                    <Copy className="h-4 w-4 mr-1" />
+                    Copy
+                  </Button>
+                </div>
+              </div>
+            )}
+            {profile?.system_ids?.institution_id && (
+              <div className="mb-4 p-4 bg-secondary-50 border border-secondary-200 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-secondary-600 font-medium uppercase">Institution ID</p>
+                    <p className="font-mono text-lg font-bold text-secondary-900" data-testid="institution-id-display">
+                      {profile.system_ids.institution_id}
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyToClipboard(profile.system_ids.institution_id, 'Institution ID')}
+                    className="border-secondary-300"
+                  >
+                    <Copy className="h-4 w-4 mr-1" />
+                    Copy
+                  </Button>
+                </div>
+              </div>
+            )}
+            
             {showSystemIds ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {profile?.system_ids && Object.entries(profile.system_ids).map(([key, value]) => (
+                {profile?.system_ids && Object.entries(profile.system_ids)
+                  .filter(([key]) => key !== 'candidate_id' && key !== 'institution_id')
+                  .map(([key, value]) => (
                   <div key={key} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg">
                     <div>
                       <p className="text-xs text-neutral-500 uppercase">{key.replace(/_/g, ' ')}</p>
@@ -206,7 +252,7 @@ const ProfilePage = () => {
               <Alert className="border-neutral-200 bg-neutral-50">
                 <Shield className="h-4 w-4" />
                 <AlertDescription>
-                  Click &quot;Show&quot; to reveal your system identifiers. These IDs are used for support and reference purposes.
+                  Click &quot;Show&quot; to reveal additional system identifiers. These IDs are used for support and reference purposes.
                 </AlertDescription>
               </Alert>
             )}
