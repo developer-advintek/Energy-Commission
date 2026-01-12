@@ -731,6 +731,92 @@ const FCCApplications = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Exam Session Selection Modal */}
+      <Dialog open={examModalOpen} onOpenChange={setExamModalOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Select Exam Session
+            </DialogTitle>
+            <DialogDescription>
+              Choose an available exam session for your FCC written examination
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-4">
+            {loadingSessions ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin text-primary-900" />
+              </div>
+            ) : availableSessions.length === 0 ? (
+              <Alert className="border-yellow-200 bg-yellow-50">
+                <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                <AlertDescription className="text-yellow-700">
+                  No exam sessions are currently available. Please check back later or contact ST staff.
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <div className="space-y-4">
+                <Alert className="border-blue-200 bg-blue-50">
+                  <Info className="h-4 w-4 text-blue-600" />
+                  <AlertDescription className="text-blue-700">
+                    Examination Fee: <strong>RM {examFee.toFixed(2)}</strong>. 
+                    Select a session and proceed to payment.
+                  </AlertDescription>
+                </Alert>
+                
+                <div className="space-y-2">
+                  {availableSessions.map((session) => (
+                    <div 
+                      key={session.id}
+                      onClick={() => setSelectedSession(session.id)}
+                      className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                        selectedSession === session.id 
+                          ? 'border-primary-600 bg-primary-50' 
+                          : 'border-neutral-200 hover:border-neutral-300'
+                      }`}
+                      data-testid={`session-${session.id}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">{session.exam_type_name}</p>
+                          <p className="text-sm text-neutral-600">
+                            <Calendar className="h-3 w-3 inline mr-1" />
+                            {session.session_date} at {session.session_time}
+                          </p>
+                          <p className="text-sm text-neutral-500">{session.venue}</p>
+                        </div>
+                        <div className="text-right">
+                          <Badge variant="outline" className="bg-green-50 text-green-700">
+                            {session.available_seats} seats left
+                          </Badge>
+                          {selectedSession === session.id && (
+                            <CheckCircle className="h-5 w-5 text-primary-600 mt-2" />
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setExamModalOpen(false)}>Cancel</Button>
+            <Button 
+              onClick={handleApplyForExam} 
+              disabled={bookingExam || !selectedSession}
+              data-testid="confirm-exam-session-btn"
+            >
+              {bookingExam ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+              Confirm & Proceed to Payment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
