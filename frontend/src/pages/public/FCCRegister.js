@@ -100,35 +100,23 @@ const FCCRegister = () => {
     setError('');
     
     try {
-      // Step 1: Register user account
-      const registerRes = await axios.post(`${BACKEND_URL}/api/auth/register`, {
+      // Use the atomic FCC registration endpoint
+      const response = await axios.post(`${BACKEND_URL}/api/fcc/register`, {
+        // Account info
         email: accountForm.email,
         password: accountForm.password,
         first_name: accountForm.first_name,
         last_name: accountForm.last_name,
-        phone: accountForm.phone,
-        ic_number: accountForm.ic_number,
-        role_type: 'candidate',
-        registration_type: 'fcc'  // Mark as FCC registration
+        phone: accountForm.phone || null,
+        ic_number: accountForm.ic_number || null,
+        // Qualification info
+        foreign_country: qualificationForm.foreign_country,
+        foreign_qualification: qualificationForm.foreign_qualification,
+        foreign_institution: qualificationForm.foreign_institution,
+        qualification_date: qualificationForm.qualification_date || null,
+        years_of_experience: parseInt(qualificationForm.years_of_experience) || 0,
+        target_competency_class: qualificationForm.target_competency_class
       });
-      
-      // Step 2: Login to get token
-      const loginRes = await axios.post(`${BACKEND_URL}/api/auth/login`, {
-        email: accountForm.email,
-        password: accountForm.password
-      });
-      
-      const token = loginRes.data.access_token;
-      
-      // Step 3: Create FCC application
-      await axios.post(
-        `${BACKEND_URL}/api/candidate/fcc/applications`,
-        {
-          ...qualificationForm,
-          years_of_experience: parseInt(qualificationForm.years_of_experience) || 0
-        },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
       
       setSuccess(true);
       toast.success('Registration and FCC application submitted successfully!');
