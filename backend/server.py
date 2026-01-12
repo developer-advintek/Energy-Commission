@@ -8445,20 +8445,37 @@ async def create_enforcement(
     
     # Verify entity exists
     if data.entity_type == "candidate":
-        entity = await db.candidates.find_one({"id": data.entity_id}, {"_id": 0})
-        if not entity:
-            raise HTTPException(status_code=404, detail="Candidate not found")
+        # First try to find by application_id (entity_id could be an application ID)
+        application = await db.written_exam_applications.find_one({"id": data.entity_id}, {"_id": 0})
+        if application:
+            # Found application, get the candidate
+            entity = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+            if not entity:
+                raise HTTPException(status_code=404, detail="Candidate associated with this application not found")
+            candidate_id = application["candidate_id"]
+        else:
+            # Try direct candidate ID lookup
+            entity = await db.candidates.find_one({"id": data.entity_id}, {"_id": 0})
+            if not entity:
+                # Try by user_id as fallback
+                entity = await db.candidates.find_one({"user_id": data.entity_id}, {"_id": 0})
+                if not entity:
+                    raise HTTPException(status_code=404, detail="No candidate or application found with this ID. Please provide a valid Application ID or Candidate ID.")
+            candidate_id = entity["id"]
+        
+        # Use the resolved candidate_id for enforcement
+        enforcement_entity_id = candidate_id
         
         # Suspend the candidate
         if data.action_type in ["suspension", "cancellation"]:
             await db.candidates.update_one(
-                {"id": data.entity_id},
+                {"id": candidate_id},
                 {"$set": {"is_suspended": True, "updated_at": datetime.now(timezone.utc).isoformat()}}
             )
             
             # Suspend any active certificates
             await db.certificates.update_many(
-                {"candidate_id": data.entity_id, "status": "active"},
+                {"candidate_id": candidate_id, "status": "active"},
                 {"$set": {"status": "suspended", "updated_at": datetime.now(timezone.utc).isoformat()}}
             )
         
@@ -8471,15 +8488,21 @@ async def create_enforcement(
         )
         
     elif data.entity_type == "institution":
-        entity = await db.institutions.find_one({"id": data.entity_id}, {"_id": 0})
+        # Try to find institution by institution_id (human-readable ID like INST-001)
+        entity = await db.institutions.find_one({"institution_id": data.entity_id}, {"_id": 0})
         if not entity:
-            raise HTTPException(status_code=404, detail="Institution not found")
+            # Try by internal id
+            entity = await db.institutions.find_one({"id": data.entity_id}, {"_id": 0})
+            if not entity:
+                raise HTTPException(status_code=404, detail="Institution not found. Please provide a valid Institution ID (e.g., INST-001).")
+        
+        enforcement_entity_id = entity["id"]
         
         # Update institution status
         if data.action_type in ["suspension", "cancellation"]:
             new_status = "suspended" if data.action_type == "suspension" else "revoked"
             await db.institutions.update_one(
-                {"id": data.entity_id},
+                {"id": entity["id"]},
                 {"$set": {
                     "is_active": False,
                     "accreditation_status": new_status,
@@ -8501,7 +8524,8 @@ async def create_enforcement(
     enforcement = {
         "id": enforcement_id,
         "entity_type": data.entity_type,
-        "entity_id": data.entity_id,
+        "entity_id": enforcement_entity_id,
+        "original_input_id": data.entity_id,  # Store original input for reference
         "action_type": data.action_type,
         "reason": data.reason,
         "evidence_docs": [],
