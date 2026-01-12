@@ -299,6 +299,9 @@ function App() {
             {/* Institution Public Route */}
             <Route path="/institution/register" element={<InstitutionRegister />} />
 
+            {/* FCC Public Registration Route */}
+            <Route path="/fcc/register" element={<FCCRegister />} />
+
             {/* Institution Routes */}
             <Route path="/institution" element={
               <ProtectedRoute allowedRoles={['institution_admin']}>
