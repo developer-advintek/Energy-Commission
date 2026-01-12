@@ -793,6 +793,378 @@ class STEnergyAPITester:
         
         return True
 
+    def test_fcc_failure_handling_workflow(self):
+        """Test Foreign Competency Conversion (FCC) failure handling workflow"""
+        print("\n🌍 Testing FCC Failure Handling Workflow...")
+        
+        if not self.token:
+            self.log_test("FCC Tests", False, "No authentication token")
+            return False
+        
+        # Store original token for admin operations
+        admin_token = self.token
+        candidate_token = None
+        candidate_user_id = None
+        fcc_app_id = None
+        
+        # Step 1: Create a candidate user for FCC application
+        print("\n  Step 1: Creating candidate user for FCC testing...")
+        timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+        candidate_email = f"fcc.candidate.{timestamp}@example.com"
+        
+        registration_data = {
+            "email": candidate_email,
+            "password": "FCCTest123!",
+            "first_name": "FCC",
+            "last_name": "TestCandidate",
+            "phone": "+60123456789"
+        }
+        
+        # Temporarily clear token for registration
+        temp_token = self.token
+        self.token = None
+        
+        success, response = self.run_test(
+            "Create FCC Test Candidate", 
+            "POST", 
+            "auth/register", 
+            200, 
+            registration_data
+        )
+        
+        if success and 'access_token' in response:
+            candidate_token = response['access_token']
+            candidate_user_id = response['user']['id']
+            self.log_test("FCC Candidate Created", True, f"Candidate ID: {candidate_user_id}")
+        else:
+            self.log_test("FCC Candidate Created", False, "Failed to create candidate")
+            self.token = temp_token
+            return False
+        
+        # Step 2: Create FCC Application as candidate
+        print("\n  Step 2: Creating FCC Application...")
+        self.token = candidate_token
+        
+        fcc_application_data = {
+            "foreign_country": "United Kingdom",
+            "foreign_qualification": "Chartered Engineer (CEng)",
+            "foreign_institution": "Institution of Mechanical Engineers",
+            "qualification_date": "2020-06-15",
+            "years_of_experience": 8,
+            "target_competency_class": "A1"
+        }
+        
+        success, response = self.run_test(
+            "Create FCC Application", 
+            "POST", 
+            "candidate/fcc/applications", 
+            200, 
+            fcc_application_data
+        )
+        
+        if success and 'id' in response:
+            fcc_app_id = response['id']
+            app_number = response.get('application_number', 'N/A')
+            self.log_test("FCC Application Created", True, f"App ID: {fcc_app_id}, Number: {app_number}")
+        else:
+            self.log_test("FCC Application Created", False, "Failed to create FCC application")
+            self.token = admin_token
+            return False
+        
+        # Step 3: Submit FCC Application
+        print("\n  Step 3: Submitting FCC Application...")
+        success, response = self.run_test(
+            "Submit FCC Application", 
+            "PUT", 
+            f"candidate/fcc/applications/{fcc_app_id}/submit", 
+            200
+        )
+        
+        if success:
+            self.log_test("FCC Application Submitted", True, "Application submitted for review")
+        else:
+            self.log_test("FCC Application Submitted", False, "Failed to submit application")
+        
+        # Step 4: Get FCC Applications (candidate view)
+        print("\n  Step 4: Testing candidate FCC application endpoints...")
+        success, response = self.run_test(
+            "Get Candidate FCC Applications", 
+            "GET", 
+            "candidate/fcc/applications", 
+            200
+        )
+        
+        if success and 'applications' in response:
+            apps = response['applications']
+            self.log_test("Candidate FCC List", True, f"Found {len(apps)} applications")
+        else:
+            self.log_test("Candidate FCC List", False, "Failed to get candidate applications")
+        
+        # Get single application details
+        success, response = self.run_test(
+            "Get FCC Application Details", 
+            "GET", 
+            f"candidate/fcc/applications/{fcc_app_id}", 
+            200
+        )
+        
+        if success and 'id' in response:
+            self.log_test("FCC Application Details", True, f"Status: {response.get('status', 'N/A')}")
+        else:
+            self.log_test("FCC Application Details", False, "Failed to get application details")
+        
+        # Step 5: Switch to admin/staff token for staff operations
+        print("\n  Step 5: Testing staff FCC management endpoints...")
+        self.token = admin_token
+        
+        # Test staff FCC applications list
+        success, response = self.run_test(
+            "Staff - List All FCC Applications", 
+            "GET", 
+            "staff/fcc/applications", 
+            200
+        )
+        
+        if success and 'applications' in response:
+            apps = response['applications']
+            self.log_test("Staff FCC Applications List", True, f"Found {len(apps)} total applications")
+        else:
+            self.log_test("Staff FCC Applications List", False, "Failed to get staff applications list")
+        
+        # Test staff FCC application details
+        success, response = self.run_test(
+            "Staff - Get FCC Application Details", 
+            "GET", 
+            f"staff/fcc/applications/{fcc_app_id}", 
+            200
+        )
+        
+        if success and 'id' in response:
+            self.log_test("Staff FCC Application Details", True, f"Status: {response.get('status', 'N/A')}")
+        else:
+            self.log_test("Staff FCC Application Details", False, "Failed to get staff application details")
+        
+        # Test FCC dashboard stats
+        success, response = self.run_test(
+            "FCC Dashboard Stats", 
+            "GET", 
+            "staff/fcc/dashboard-stats", 
+            200
+        )
+        
+        if success and 'total_applications' in response:
+            stats = response
+            self.log_test("FCC Dashboard Stats", True, f"Total: {stats.get('total_applications', 0)}, Failed: {stats.get('failed', 0)}")
+        else:
+            self.log_test("FCC Dashboard Stats", False, "Failed to get FCC dashboard stats")
+        
+        # Step 6: Test FCC Failure Processing (Critical Test)
+        print("\n  Step 6: Testing FCC Failure Processing (CRITICAL)...")
+        
+        # Test failure at written exam stage
+        failure_data = {
+            "failure_stage": "written_exam",
+            "failure_reason": "Score below passing threshold (45/100)",
+            "failure_details": "Candidate scored 45% in the written examination. Minimum passing score is 60%."
+        }
+        
+        success, response = self.run_test(
+            "Process FCC Failure - Written Exam", 
+            "POST", 
+            f"staff/fcc/applications/{fcc_app_id}/process-failure", 
+            200,
+            failure_data
+        )
+        
+        if success:
+            self.log_test("FCC Failure Processing", True, "Application marked as failed successfully")
+            
+            # Verify application is locked and status updated
+            success, app_response = self.run_test(
+                "Verify Application Locked", 
+                "GET", 
+                f"staff/fcc/applications/{fcc_app_id}", 
+                200
+            )
+            
+            if success and app_response.get('is_locked') == True:
+                self.log_test("Application Lock Status", True, "Application correctly locked after failure")
+                
+                # Check reapplication date
+                reapp_date = app_response.get('reapplication_eligible_date')
+                if reapp_date:
+                    self.log_test("Reapplication Date Set", True, f"Eligible date: {reapp_date}")
+                else:
+                    self.log_test("Reapplication Date Set", False, "Reapplication date not set")
+            else:
+                self.log_test("Application Lock Status", False, "Application not properly locked")
+        else:
+            self.log_test("FCC Failure Processing", False, "Failed to process FCC failure")
+        
+        # Step 7: Test Auto-Detect Failures
+        print("\n  Step 7: Testing Auto-Detect Failures...")
+        success, response = self.run_test(
+            "Auto-Detect FCC Failures", 
+            "POST", 
+            "staff/fcc/auto-detect-failures", 
+            200
+        )
+        
+        if success and 'processed' in response:
+            processed = response.get('processed', 0)
+            self.log_test("Auto-Detect Failures", True, f"Processed {processed} applications")
+        else:
+            self.log_test("Auto-Detect Failures", False, "Auto-detect failures endpoint failed")
+        
+        # Step 8: Test Failure Logs (Audit Compliance)
+        print("\n  Step 8: Testing Failure Logs for Audit Compliance...")
+        success, response = self.run_test(
+            "Get FCC Failure Logs", 
+            "GET", 
+            "staff/fcc/failure-logs", 
+            200
+        )
+        
+        if success and 'logs' in response:
+            logs = response['logs']
+            self.log_test("FCC Failure Logs", True, f"Found {len(logs)} failure log entries")
+            
+            # Check if our failure is logged
+            our_failure = next((log for log in logs if log.get('fcc_application_id') == fcc_app_id), None)
+            if our_failure:
+                self.log_test("Failure Log Entry Created", True, f"Stage: {our_failure.get('failure_stage')}")
+            else:
+                self.log_test("Failure Log Entry Created", False, "Our failure not found in logs")
+        else:
+            self.log_test("FCC Failure Logs", False, "Failed to get failure logs")
+        
+        # Test export functionality
+        success, response = self.run_test(
+            "Export FCC Failure Logs", 
+            "GET", 
+            "staff/fcc/failure-logs?export=true", 
+            200
+        )
+        
+        if success:
+            self.log_test("Export Failure Logs", True, "Export functionality working")
+        else:
+            self.log_test("Export Failure Logs", False, "Export functionality failed")
+        
+        # Step 9: Test Reapplication Control (Cooling-off Period)
+        print("\n  Step 9: Testing Reapplication Control...")
+        
+        # Switch back to candidate token and try to create another application (should fail due to cooling-off)
+        self.token = candidate_token
+        
+        new_fcc_data = {
+            "foreign_country": "Australia",
+            "foreign_qualification": "Professional Engineer",
+            "foreign_institution": "Engineers Australia",
+            "qualification_date": "2021-03-20",
+            "years_of_experience": 6,
+            "target_competency_class": "A2"
+        }
+        
+        success, response = self.run_test(
+            "Test Cooling-off Period Enforcement", 
+            "POST", 
+            "candidate/fcc/applications", 
+            400,  # Should fail due to cooling-off period
+            new_fcc_data
+        )
+        
+        if success:  # 400 is expected
+            self.log_test("Cooling-off Period Enforced", True, "Correctly blocked new application during cooling-off")
+        else:
+            self.log_test("Cooling-off Period Enforced", False, "Cooling-off period not properly enforced")
+        
+        # Step 10: Test different failure stages
+        print("\n  Step 10: Testing different failure stages...")
+        
+        # Switch back to admin for creating another test application
+        self.token = admin_token
+        
+        # Create another candidate for interview failure test
+        timestamp2 = datetime.now().strftime("%Y%m%d%H%M%S") + "2"
+        candidate_email2 = f"fcc.candidate.{timestamp2}@example.com"
+        
+        registration_data2 = {
+            "email": candidate_email2,
+            "password": "FCCTest123!",
+            "first_name": "FCC2",
+            "last_name": "TestCandidate2",
+            "phone": "+60123456790"
+        }
+        
+        # Create second candidate
+        temp_token = self.token
+        self.token = None
+        
+        success, response = self.run_test(
+            "Create Second FCC Candidate", 
+            "POST", 
+            "auth/register", 
+            200, 
+            registration_data2
+        )
+        
+        if success and 'access_token' in response:
+            candidate2_token = response['access_token']
+            self.token = candidate2_token
+            
+            # Create and submit second FCC application
+            success, response = self.run_test(
+                "Create Second FCC Application", 
+                "POST", 
+                "candidate/fcc/applications", 
+                200, 
+                fcc_application_data
+            )
+            
+            if success and 'id' in response:
+                fcc_app_id2 = response['id']
+                
+                # Submit it
+                self.run_test(
+                    "Submit Second FCC Application", 
+                    "PUT", 
+                    f"candidate/fcc/applications/{fcc_app_id2}/submit", 
+                    200
+                )
+                
+                # Switch to admin and test interview failure
+                self.token = admin_token
+                
+                interview_failure_data = {
+                    "failure_stage": "interview",
+                    "failure_reason": "Inadequate technical knowledge demonstration",
+                    "failure_details": "Candidate could not adequately demonstrate practical application of engineering principles during the technical interview."
+                }
+                
+                success, response = self.run_test(
+                    "Process FCC Failure - Interview Stage", 
+                    "POST", 
+                    f"staff/fcc/applications/{fcc_app_id2}/process-failure", 
+                    200,
+                    interview_failure_data
+                )
+                
+                if success:
+                    self.log_test("Interview Stage Failure", True, "Interview failure processed successfully")
+                else:
+                    self.log_test("Interview Stage Failure", False, "Failed to process interview failure")
+            else:
+                self.log_test("Second FCC Application", False, "Failed to create second application")
+        else:
+            self.log_test("Second FCC Candidate", False, "Failed to create second candidate")
+        
+        # Restore admin token
+        self.token = admin_token
+        
+        print("\n  ✅ FCC Failure Handling Workflow Testing Complete")
+        return True
+
     def test_p1_p2_features(self):
         """Test all P1 and P2 features"""
         print("\n🎯 Testing P1 & P2 Features...")
