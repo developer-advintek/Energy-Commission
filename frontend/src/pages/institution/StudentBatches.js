@@ -180,6 +180,11 @@ const StudentBatches = () => {
     setUploadMode('csv');
   };
 
+  // Payment state
+  const [payingBatchId, setPayingBatchId] = useState(null);
+  const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [submittingBatch, setSubmittingBatch] = useState(false);
+
   const viewBatchDetails = async (batch) => {
     setSelectedBatch(batch);
     setViewModal(true);
@@ -193,6 +198,42 @@ const StudentBatches = () => {
     } finally {
       setLoadingStudents(false);
     }
+  };
+
+  const submitBatchForReview = async (batchId) => {
+    setSubmittingBatch(true);
+    try {
+      await api.post(`/institution/batches/${batchId}/submit`);
+      toast.success('Batch submitted for review');
+      fetchData();
+      setViewModal(false);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to submit batch');
+    } finally {
+      setSubmittingBatch(false);
+    }
+  };
+
+  const payForBatch = async (batch) => {
+    setPayingBatchId(batch.id);
+    try {
+      await api.post(`/institution/batches/${batch.id}/pay`);
+      toast.success('Payment processed successfully');
+      fetchData();
+      setViewModal(false);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to process payment');
+    } finally {
+      setPayingBatchId(null);
+    }
+  };
+
+  const calculateBatchFees = (batch) => {
+    const examType = examTypes.find(t => t.id === batch.exam_type_id);
+    if (!examType) return { perStudent: 0, total: 0 };
+    const perStudent = (examType.exam_fee || 0) + (examType.registration_fee || 0);
+    const total = perStudent * (batch.student_count || 0);
+    return { perStudent, total, examFee: examType.exam_fee, regFee: examType.registration_fee };
   };
 
   const downloadTemplate = () => {
