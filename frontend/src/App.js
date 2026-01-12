@@ -202,6 +202,11 @@ function App() {
                 <StaffBatchManagement />
               </ProtectedRoute>
             } />
+            <Route path="/staff/fcc" element={
+              <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
+                <FCCManagement />
+              </ProtectedRoute>
+            } />
             <Route path="/staff/results" element={
               <ProtectedRoute allowedRoles={['st_staff', 'super_admin']}>
                 <StaffResults />
