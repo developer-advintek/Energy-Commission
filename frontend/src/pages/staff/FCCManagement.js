@@ -1,0 +1,688 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { DashboardLayout } from '../../components/DashboardLayout';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
+import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
+import { Badge } from '../../components/ui/badge';
+import { Alert, AlertDescription } from '../../components/ui/alert';
+import { Separator } from '../../components/ui/separator';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import { Textarea } from '../../components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table';
+import { 
+  Globe, FileText, Clock, CheckCircle, XCircle, AlertTriangle,
+  Loader2, Eye, Calendar, Award, Lock, Search, Download, RefreshCw,
+  User, BarChart3, Filter, Play, FileWarning
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { format, parseISO } from 'date-fns';
+
+const FAILURE_STAGES = [
+  { value: 'written_exam', label: 'Written Examination' },
+  { value: 'interview', label: 'Interview' },
+  { value: 'final_evaluation', label: 'Final Evaluation' },
+  { value: 'document_verification', label: 'Document Verification' }
+];
+
+const FAILURE_REASONS = {
+  written_exam: [
+    { value: 'below_passing', label: 'Score below passing threshold' },
+    { value: 'incomplete', label: 'Examination not completed' },
+    { value: 'misconduct', label: 'Examination misconduct detected' }
+  ],
+  interview: [
+    { value: 'below_passing', label: 'Interview score below passing threshold' },
+    { value: 'no_show', label: 'Candidate did not attend the interview' },
+    { value: 'insufficient_experience', label: 'Demonstrated insufficient practical experience' },
+    { value: 'communication_issues', label: 'Unable to demonstrate competency in technical communication' }
+  ],
+  final_evaluation: [
+    { value: 'below_threshold', label: 'Overall score below threshold for competency conversion' },
+    { value: 'document_issues', label: 'Foreign qualification documents could not be verified' },
+    { value: 'experience_gap', label: 'Experience does not meet minimum requirements' },
+    { value: 'regulatory_concerns', label: 'Does not meet regulatory requirements for competency class' }
+  ],
+  document_verification: [
+    { value: 'invalid_documents', label: 'Submitted documents are invalid or falsified' },
+    { value: 'unverifiable', label: 'Documents could not be verified with issuing authority' },
+    { value: 'expired', label: 'Foreign qualification has expired' }
+  ]
+};
+
+const FCCManagement = () => {
+  const { api } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [applications, setApplications] = useState([]);
+  const [stats, setStats] = useState({});
+  const [failureLogs, setFailureLogs] = useState([]);
+  const [selectedApp, setSelectedApp] = useState(null);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [failureModalOpen, setFailureModalOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState('applications');
+
+  const [failureForm, setFailureForm] = useState({
+    failure_stage: '',
+    failure_reason: '',
+    failure_details: ''
+  });
+
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [appsRes, statsRes, logsRes] = await Promise.all([
+        api.get('/staff/fcc/applications'),
+        api.get('/staff/fcc/dashboard-stats'),
+        api.get('/staff/fcc/failure-logs')
+      ]);
+      setApplications(appsRes.data.applications || []);
+      setStats(statsRes.data.stats || {});
+      setFailureLogs(logsRes.data.logs || []);
+    } catch (error) {
+      console.error('Failed to fetch FCC data:', error);
+      toast.error('Failed to load FCC data');
+    } finally {
+      setLoading(false);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return 'N/A';
+    try {
+      return format(parseISO(dateStr), 'dd MMM yyyy HH:mm');
+    } catch {
+      return dateStr;
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const config = {
+      draft: { class: 'bg-neutral-100 text-neutral-700', label: 'Draft' },
+      submitted: { class: 'bg-blue-100 text-blue-700', label: 'Submitted' },
+      document_review: { class: 'bg-yellow-100 text-yellow-700', label: 'Document Review' },
+      exam_scheduled: { class: 'bg-purple-100 text-purple-700', label: 'Exam Scheduled' },
+      exam_completed: { class: 'bg-purple-100 text-purple-700', label: 'Exam Completed' },
+      interview_scheduled: { class: 'bg-indigo-100 text-indigo-700', label: 'Interview Scheduled' },
+      interview_completed: { class: 'bg-indigo-100 text-indigo-700', label: 'Interview Completed' },
+      final_review: { class: 'bg-orange-100 text-orange-700', label: 'Final Review' },
+      approved: { class: 'bg-green-100 text-green-700', label: 'Approved' },
+      failed: { class: 'bg-red-100 text-red-700', label: 'Failed' },
+      archived: { class: 'bg-neutral-100 text-neutral-600', label: 'Archived' }
+    };
+    const c = config[status] || { class: 'bg-neutral-100', label: status };
+    return <Badge className={c.class}>{c.label}</Badge>;
+  };
+
+  const openFailureModal = (app) => {
+    setSelectedApp(app);
+    setFailureForm({ failure_stage: '', failure_reason: '', failure_details: '' });
+    setFailureModalOpen(true);
+  };
+
+  const handleProcessFailure = async () => {
+    if (!failureForm.failure_stage || !failureForm.failure_reason) {
+      toast.error('Please select failure stage and reason');
+      return;
+    }
+
+    setProcessing(true);
+    try {
+      const reasonLabel = FAILURE_REASONS[failureForm.failure_stage]?.find(
+        r => r.value === failureForm.failure_reason
+      )?.label || failureForm.failure_reason;
+
+      await api.post(`/staff/fcc/applications/${selectedApp.id}/process-failure`, {
+        failure_stage: failureForm.failure_stage,
+        failure_reason: reasonLabel,
+        failure_details: failureForm.failure_details
+      });
+      
+      toast.success('Application marked as failed and notifications sent');
+      setFailureModalOpen(false);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to process failure');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleAutoDetect = async () => {
+    setProcessing(true);
+    try {
+      const response = await api.post('/staff/fcc/auto-detect-failures');
+      if (response.data.processed_count > 0) {
+        toast.success(`Auto-detected and processed ${response.data.processed_count} failures`);
+        fetchData();
+      } else {
+        toast.info('No new failures detected');
+      }
+    } catch (error) {
+      toast.error('Failed to run auto-detection');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleExportLogs = async () => {
+    try {
+      const response = await api.get('/staff/fcc/failure-logs?export=true');
+      const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `fcc_failure_logs_${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      toast.success('Failure logs exported');
+    } catch (error) {
+      toast.error('Failed to export logs');
+    }
+  };
+
+  const openDetailModal = async (app) => {
+    try {
+      const response = await api.get(`/staff/fcc/applications/${app.id}`);
+      setSelectedApp(response.data);
+      setDetailModalOpen(true);
+    } catch (error) {
+      toast.error('Failed to load application details');
+    }
+  };
+
+  const filteredApplications = applications.filter(app => {
+    const matchesSearch = 
+      app.application_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      app.candidate_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      app.candidate_email?.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === 'all' || app.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+
+  if (loading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-primary-900" />
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6" data-testid="fcc-management-page">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h1 className="heading-section flex items-center gap-2">
+              <Globe className="h-6 w-6" />
+              FCC Management
+            </h1>
+            <p className="text-neutral-600 mt-1">Manage Foreign Competency Conversion applications</p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={handleAutoDetect} disabled={processing}>
+              <Play className="h-4 w-4 mr-2" />
+              Auto-Detect Failures
+            </Button>
+            <Button variant="outline" onClick={handleExportLogs}>
+              <Download className="h-4 w-4 mr-2" />
+              Export Logs
+            </Button>
+          </div>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <Card className="stat-card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-neutral-500">Total</p>
+                  <p className="text-2xl font-bold">{stats.total_applications || 0}</p>
+                </div>
+                <FileText className="h-8 w-8 text-neutral-300" />
+              </div>
+            </CardContent>
+          </Card>
+          
+          <Card className="stat-card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-neutral-500">In Progress</p>
+                  <p className="text-2xl font-bold text-blue-600">{stats.in_progress || 0}</p>
+                </div>
+                <Clock className="h-8 w-8 text-blue-200" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="stat-card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-neutral-500">Approved</p>
+                  <p className="text-2xl font-bold text-green-600">{stats.approved || 0}</p>
+                </div>
+                <CheckCircle className="h-8 w-8 text-green-200" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="stat-card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-neutral-500">Failed</p>
+                  <p className="text-2xl font-bold text-red-600">{stats.failed || 0}</p>
+                </div>
+                <XCircle className="h-8 w-8 text-red-200" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="stat-card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-neutral-500">Failed @ Exam</p>
+                  <p className="text-2xl font-bold text-orange-600">{stats.failed_at_exam || 0}</p>
+                </div>
+                <FileWarning className="h-8 w-8 text-orange-200" />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="stat-card">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-neutral-500">Failed @ Interview</p>
+                  <p className="text-2xl font-bold text-purple-600">{stats.failed_at_interview || 0}</p>
+                </div>
+                <User className="h-8 w-8 text-purple-200" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList>
+            <TabsTrigger value="applications">Applications</TabsTrigger>
+            <TabsTrigger value="failure-logs">Failure Logs (Audit)</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="applications" className="mt-4">
+            {/* Filters */}
+            <div className="flex flex-col md:flex-row gap-4 mb-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
+                <Input
+                  placeholder="Search by application number, name, or email..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-48">
+                  <Filter className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="submitted">Submitted</SelectItem>
+                  <SelectItem value="document_review">Document Review</SelectItem>
+                  <SelectItem value="final_review">Final Review</SelectItem>
+                  <SelectItem value="approved">Approved</SelectItem>
+                  <SelectItem value="failed">Failed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Applications Table */}
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Application #</TableHead>
+                    <TableHead>Candidate</TableHead>
+                    <TableHead>Country</TableHead>
+                    <TableHead>Target Class</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Stage</TableHead>
+                    <TableHead>Submitted</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredApplications.map((app) => (
+                    <TableRow key={app.id} className={app.is_locked ? 'bg-neutral-50' : ''}>
+                      <TableCell className="font-mono text-sm">{app.application_number}</TableCell>
+                      <TableCell>
+                        <div>
+                          <p className="font-medium">{app.candidate_name}</p>
+                          <p className="text-xs text-neutral-500">{app.candidate_email}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell>{app.foreign_country}</TableCell>
+                      <TableCell className="capitalize">{app.target_competency_class?.replace(/_/g, ' ')}</TableCell>
+                      <TableCell>{getStatusBadge(app.status)}</TableCell>
+                      <TableCell className="capitalize">{app.current_stage?.replace(/_/g, ' ')}</TableCell>
+                      <TableCell>{formatDate(app.submitted_at)}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1">
+                          <Button variant="ghost" size="sm" onClick={() => openDetailModal(app)}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                          {!app.is_locked && app.status !== 'failed' && app.status !== 'approved' && (
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              className="text-red-600 hover:text-red-700"
+                              onClick={() => openFailureModal(app)}
+                            >
+                              <XCircle className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {app.is_locked && (
+                            <Lock className="h-4 w-4 text-neutral-400" />
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {filteredApplications.length === 0 && (
+                <div className="text-center py-8 text-neutral-500">
+                  No applications found
+                </div>
+              )}
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="failure-logs" className="mt-4">
+            <Alert className="mb-4 border-amber-200 bg-amber-50">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <AlertDescription className="text-amber-700">
+                <strong>Compliance Notice:</strong> These logs are immutable and contain audit trail for all FCC 
+                failure decisions. Each record includes decision timestamp, authority, and notification delivery status.
+              </AlertDescription>
+            </Alert>
+
+            <Card>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Application #</TableHead>
+                    <TableHead>Failure Stage</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead>Decision Authority</TableHead>
+                    <TableHead>Decision Time</TableHead>
+                    <TableHead>Notifications</TableHead>
+                    <TableHead>Reapply Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {failureLogs.map((log) => (
+                    <TableRow key={log.id}>
+                      <TableCell className="font-mono text-sm">{log.application_number}</TableCell>
+                      <TableCell className="capitalize">{log.failure_stage?.replace(/_/g, ' ')}</TableCell>
+                      <TableCell className="max-w-xs truncate" title={log.failure_reason}>
+                        {log.failure_reason}
+                      </TableCell>
+                      <TableCell>{log.decision_authority}</TableCell>
+                      <TableCell>{formatDate(log.decision_timestamp)}</TableCell>
+                      <TableCell>
+                        <div className="flex gap-1">
+                          {log.portal_notification_sent && <Badge variant="outline" className="text-xs">Portal</Badge>}
+                          {log.email_notification_sent && <Badge variant="outline" className="text-xs">Email</Badge>}
+                          {log.sms_notification_sent && <Badge variant="outline" className="text-xs">SMS</Badge>}
+                        </div>
+                      </TableCell>
+                      <TableCell>{formatDate(log.reapplication_eligible_date)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {failureLogs.length === 0 && (
+                <div className="text-center py-8 text-neutral-500">
+                  No failure logs found
+                </div>
+              )}
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+
+      {/* Process Failure Modal */}
+      <Dialog open={failureModalOpen} onOpenChange={setFailureModalOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-700">
+              <XCircle className="h-5 w-5" />
+              Process Application Failure
+            </DialogTitle>
+            <DialogDescription>
+              Mark this FCC application as failed. This action will lock the application and notify the candidate.
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedApp && (
+            <div className="space-y-4 py-4">
+              <div className="p-3 bg-neutral-50 rounded-lg">
+                <p className="font-medium">{selectedApp.application_number}</p>
+                <p className="text-sm text-neutral-500">{selectedApp.candidate_name}</p>
+              </div>
+
+              <Alert className="border-red-200 bg-red-50">
+                <AlertTriangle className="h-4 w-4 text-red-600" />
+                <AlertDescription className="text-red-700 text-sm">
+                  <strong>Warning:</strong> This is a terminal action. The application will be permanently 
+                  locked and no further actions can be taken except appeal handling.
+                </AlertDescription>
+              </Alert>
+
+              <div className="space-y-2">
+                <Label>Failure Stage *</Label>
+                <Select 
+                  value={failureForm.failure_stage}
+                  onValueChange={(v) => setFailureForm({...failureForm, failure_stage: v, failure_reason: ''})}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select stage where failure occurred" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FAILURE_STAGES.map((s) => (
+                      <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {failureForm.failure_stage && (
+                <div className="space-y-2">
+                  <Label>Failure Reason *</Label>
+                  <Select 
+                    value={failureForm.failure_reason}
+                    onValueChange={(v) => setFailureForm({...failureForm, failure_reason: v})}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select reason" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FAILURE_REASONS[failureForm.failure_stage]?.map((r) => (
+                        <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label>Additional Details (Optional)</Label>
+                <Textarea
+                  value={failureForm.failure_details}
+                  onChange={(e) => setFailureForm({...failureForm, failure_details: e.target.value})}
+                  placeholder="Enter any additional details for internal records..."
+                  rows={3}
+                />
+              </div>
+
+              <div className="p-3 bg-blue-50 rounded-lg text-sm">
+                <p className="font-medium text-blue-800">What happens next:</p>
+                <ul className="text-blue-700 mt-1 list-disc list-inside space-y-1">
+                  <li>Application status will change to "Failed"</li>
+                  <li>Application will be locked (read-only)</li>
+                  <li>Candidate will receive portal and email notification</li>
+                  <li>90-day cooling-off period will apply for reapplication</li>
+                  <li>Immutable failure log will be created for audit</li>
+                </ul>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFailureModalOpen(false)}>Cancel</Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleProcessFailure} 
+              disabled={processing || !failureForm.failure_stage || !failureForm.failure_reason}
+            >
+              {processing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <XCircle className="h-4 w-4 mr-2" />}
+              Confirm Failure
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Detail Modal */}
+      <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Application Details: {selectedApp?.application?.application_number}
+            </DialogTitle>
+          </DialogHeader>
+
+          {selectedApp && (
+            <div className="space-y-4 py-4">
+              {/* Status */}
+              <div className="flex items-center gap-3">
+                {getStatusBadge(selectedApp.application?.status)}
+                {selectedApp.application?.is_locked && (
+                  <Badge className="bg-neutral-200">
+                    <Lock className="h-3 w-3 mr-1" />
+                    Locked
+                  </Badge>
+                )}
+              </div>
+
+              {/* Candidate Info */}
+              {selectedApp.user && (
+                <Card>
+                  <CardHeader className="py-3">
+                    <CardTitle className="text-base">Candidate Information</CardTitle>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <p className="text-neutral-500">Name</p>
+                      <p className="font-medium">{selectedApp.user.first_name} {selectedApp.user.last_name}</p>
+                    </div>
+                    <div>
+                      <p className="text-neutral-500">Email</p>
+                      <p className="font-medium">{selectedApp.user.email}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {/* Application Details */}
+              <Card>
+                <CardHeader className="py-3">
+                  <CardTitle className="text-base">Application Details</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-neutral-500">Foreign Country</p>
+                    <p className="font-medium">{selectedApp.application?.foreign_country}</p>
+                  </div>
+                  <div>
+                    <p className="text-neutral-500">Target Competency</p>
+                    <p className="font-medium capitalize">{selectedApp.application?.target_competency_class?.replace(/_/g, ' ')}</p>
+                  </div>
+                  <div>
+                    <p className="text-neutral-500">Foreign Qualification</p>
+                    <p className="font-medium">{selectedApp.application?.foreign_qualification}</p>
+                  </div>
+                  <div>
+                    <p className="text-neutral-500">Institution</p>
+                    <p className="font-medium">{selectedApp.application?.foreign_institution}</p>
+                  </div>
+                  <div>
+                    <p className="text-neutral-500">Years of Experience</p>
+                    <p className="font-medium">{selectedApp.application?.years_of_experience} years</p>
+                  </div>
+                  <div>
+                    <p className="text-neutral-500">Current Stage</p>
+                    <p className="font-medium capitalize">{selectedApp.application?.current_stage?.replace(/_/g, ' ')}</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Failure Info */}
+              {selectedApp.failure_log && (
+                <Card className="border-red-200">
+                  <CardHeader className="py-3">
+                    <CardTitle className="text-base text-red-700">Failure Record</CardTitle>
+                  </CardHeader>
+                  <CardContent className="text-sm space-y-3">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-neutral-500">Failure Stage</p>
+                        <p className="font-medium capitalize">{selectedApp.failure_log.failure_stage?.replace(/_/g, ' ')}</p>
+                      </div>
+                      <div>
+                        <p className="text-neutral-500">Decision Authority</p>
+                        <p className="font-medium">{selectedApp.failure_log.decision_authority}</p>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-neutral-500">Failure Reason</p>
+                      <p className="font-medium">{selectedApp.failure_log.failure_reason}</p>
+                    </div>
+                    <div>
+                      <p className="text-neutral-500">Reapplication Eligible</p>
+                      <p className="font-medium">{formatDate(selectedApp.failure_log.reapplication_eligible_date)}</p>
+                    </div>
+                    <div>
+                      <p className="text-neutral-500">Record Hash (Immutable)</p>
+                      <p className="font-mono text-xs break-all">{selectedApp.failure_log.record_hash}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </DashboardLayout>
+  );
+};
+
+export default FCCManagement;
