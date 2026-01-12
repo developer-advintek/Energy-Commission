@@ -567,6 +567,79 @@ const AuditManagement = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Create CAR Modal */}
+      <Dialog open={carModal} onOpenChange={setCarModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Create Corrective Action Request (CAR)</DialogTitle>
+            <DialogDescription>Issue a CAR for audit findings that require corrective action</DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>Non-Compliance Description *</Label>
+              <Textarea
+                placeholder="Describe the non-compliance issue found during the audit..."
+                value={newCar.non_compliance_description}
+                onChange={(e) => setNewCar({...newCar, non_compliance_description: e.target.value})}
+                rows={4}
+                data-testid="car-description-input"
+              />
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Severity</Label>
+              <Select 
+                value={newCar.severity} 
+                onValueChange={(v) => setNewCar({...newCar, severity: v})}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="space-y-2">
+              <Label>Due in (days)</Label>
+              <Select 
+                value={newCar.due_days.toString()} 
+                onValueChange={(v) => setNewCar({...newCar, due_days: parseInt(v)})}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="7">7 days</SelectItem>
+                  <SelectItem value="14">14 days</SelectItem>
+                  <SelectItem value="30">30 days</SelectItem>
+                  <SelectItem value="60">60 days</SelectItem>
+                  <SelectItem value="90">90 days</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCarModal(false)}>Cancel</Button>
+            <Button 
+              onClick={handleCreateCar} 
+              disabled={creatingCar}
+              className="bg-orange-600 hover:bg-orange-700"
+              data-testid="submit-car-btn"
+            >
+              {creatingCar ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <AlertTriangle className="h-4 w-4 mr-2" />}
+              Create CAR
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
