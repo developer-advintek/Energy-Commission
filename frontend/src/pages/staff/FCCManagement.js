@@ -138,6 +138,47 @@ const FCCManagement = () => {
     setFailureModalOpen(true);
   };
 
+  const openReviewModal = (app) => {
+    setSelectedApp(app);
+    setReviewForm({ decision: '', review_notes: '', missing_documents: [] });
+    setReviewModalOpen(true);
+  };
+
+  const handleDocumentReview = async () => {
+    if (!reviewForm.decision) {
+      toast.error('Please select a review decision');
+      return;
+    }
+    
+    if (reviewForm.decision === 'needs_revision' && !reviewForm.review_notes) {
+      toast.error('Please provide revision notes');
+      return;
+    }
+
+    setReviewing(true);
+    try {
+      await api.put(`/staff/fcc/applications/${selectedApp.id}/document-review`, {
+        decision: reviewForm.decision,
+        review_notes: reviewForm.review_notes,
+        missing_documents: reviewForm.missing_documents.filter(d => d.trim())
+      });
+      
+      const successMessages = {
+        approved: 'Documents approved. Candidate can now apply for examination.',
+        rejected: 'Application rejected due to document verification failure.',
+        needs_revision: 'Document revision requested. Candidate notified.'
+      };
+      
+      toast.success(successMessages[reviewForm.decision] || 'Review submitted');
+      setReviewModalOpen(false);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to submit review');
+    } finally {
+      setReviewing(false);
+    }
+  };
+
   const handleProcessFailure = async () => {
     if (!failureForm.failure_stage || !failureForm.failure_reason) {
       toast.error('Please select failure stage and reason');
