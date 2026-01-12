@@ -10260,6 +10260,179 @@ Gas Safety Division""",
     return notification_results
 
 
+# ============ FCC PUBLIC REGISTRATION ============
+
+class FCCRegistrationRequest(BaseModel):
+    """Complete FCC registration request with user info and qualification details"""
+    # User account fields
+    email: EmailStr
+    password: str
+    first_name: str
+    last_name: str
+    phone: Optional[str] = None
+    ic_number: Optional[str] = None
+    
+    # Foreign qualification fields
+    foreign_country: str
+    foreign_qualification: str
+    foreign_institution: str
+    qualification_date: Optional[str] = None
+    years_of_experience: int = 0
+    target_competency_class: str
+
+
+@api_router.post("/fcc/register")
+async def fcc_public_registration(
+    data: FCCRegistrationRequest,
+    request: Request
+):
+    """
+    Public FCC Registration endpoint - creates user account, candidate profile, and FCC application atomically.
+    This is a separate flow from normal candidate registration.
+    """
+    # Check if email exists
+    existing = await db.users.find_one({"email": data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="Email already registered. Please login to submit your FCC application.")
+    
+    # Validate target competency class
+    valid_classes = ["gas_engineer", "gas_engineer_supervisor", "gas_fitter_i", "gas_fitter_ii", "gas_fitter_iii"]
+    if data.target_competency_class not in valid_classes:
+        raise HTTPException(status_code=400, detail="Invalid target competency class")
+    
+    # Get or create candidate role
+    candidate_role = await db.roles.find_one({"role_type": "candidate"})
+    if not candidate_role:
+        candidate_role = {
+            "id": generate_uuid(),
+            "role_name": "Candidate",
+            "role_type": "candidate",
+            "description": "Default role for examination candidates",
+            "permissions": [
+                {"module_name": "exams", "resource_type": "application", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
+                {"module_name": "certificates", "resource_type": "certificate", "can_create": False, "can_read": True, "can_update": False, "can_delete": False, "can_approve": False, "can_export": True},
+                {"module_name": "profile", "resource_type": "user", "can_create": False, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": False},
+            ],
+            "requires_mfa": False,
+            "session_timeout_minutes": 30,
+            "is_system_role": True,
+            "is_active": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.roles.insert_one(candidate_role)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Step 1: Create user account
+    user_id = generate_uuid()
+    user = {
+        "id": user_id,
+        "email": data.email,
+        "password_hash": hash_password(data.password),
+        "first_name": data.first_name,
+        "last_name": data.last_name,
+        "phone": data.phone,
+        "ic_number": data.ic_number,
+        "mfa_enabled": False,
+        "is_active": True,
+        "is_verified": False,
+        "failed_attempts": 0,
+        "role_ids": [candidate_role["id"]],
+        "registration_type": "fcc",  # Mark as FCC registration
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    # Step 2: Create candidate profile
+    candidate_id = generate_uuid()
+    candidate = {
+        "id": candidate_id,
+        "user_id": user_id,
+        "competency_status": "none",
+        "is_suspended": False,
+        "experience_details": [],
+        "documents": [],
+        "ic_number": data.ic_number,
+        "registration_type": "fcc",
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    # Step 3: Create FCC application
+    fcc_app_id = generate_uuid()
+    fcc_app_number = generate_fcc_number()
+    fcc_application = {
+        "id": fcc_app_id,
+        "application_number": fcc_app_number,
+        "candidate_id": candidate_id,
+        "user_id": user_id,
+        "foreign_country": data.foreign_country,
+        "foreign_qualification": data.foreign_qualification,
+        "foreign_institution": data.foreign_institution,
+        "qualification_date": data.qualification_date or "",
+        "years_of_experience": data.years_of_experience,
+        "target_competency_class": data.target_competency_class,
+        "status": "submitted",  # Auto-submit since info is provided
+        "current_stage": "document_review",
+        "is_locked": False,
+        "submitted_at": now,
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    # Perform all inserts atomically
+    try:
+        await db.users.insert_one(user)
+        await db.candidates.insert_one(candidate)
+        await db.fcc_applications.insert_one(fcc_application)
+    except Exception as e:
+        # Rollback on failure
+        await db.users.delete_one({"id": user_id})
+        await db.candidates.delete_one({"id": candidate_id})
+        await db.fcc_applications.delete_one({"id": fcc_app_id})
+        logger.error(f"FCC registration failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Registration failed. Please try again.")
+    
+    # Log audit
+    await log_audit(
+        user_id=user_id,
+        user_email=data.email,
+        action_type="CREATE",
+        module="fcc",
+        entity_type="fcc_registration",
+        entity_id=fcc_app_id,
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"FCC registration: {data.email} - {fcc_app_number}"
+    )
+    
+    # Create notification
+    await create_notification(
+        user_id=user_id,
+        subject="FCC Application Submitted",
+        message=f"Your Foreign Competency Conversion application ({fcc_app_number}) has been submitted successfully. Please upload your supporting documents to proceed with the review process.",
+        event_type="fcc_application_submitted",
+        reference_type="fcc_application",
+        reference_id=fcc_app_id
+    )
+    
+    # Notify staff about new FCC application
+    await notify_users_by_role(
+        role_types=["super_admin", "st_staff"],
+        subject="New FCC Application",
+        message=f"A new Foreign Competency Conversion application ({fcc_app_number}) has been submitted by {data.first_name} {data.last_name} and requires document review.",
+        metadata={"fcc_application_id": fcc_app_id, "application_number": fcc_app_number}
+    )
+    
+    return {
+        "message": "Registration and FCC application submitted successfully",
+        "user_id": user_id,
+        "application_id": fcc_app_id,
+        "application_number": fcc_app_number
+    }
+
+
 @api_router.post("/candidate/fcc/applications")
 async def create_fcc_application(
     request: Request,
