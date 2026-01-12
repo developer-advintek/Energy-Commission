@@ -44,6 +44,7 @@ import InstitutionManagement from "./pages/staff/InstitutionManagement";
 import EnforcementManagement from "./pages/staff/EnforcementManagement";
 import AuditManagement from "./pages/staff/AuditManagement";
 import StaffBatchManagement from "./pages/staff/BatchManagement";
+import FCCManagement from "./pages/staff/FCCManagement";
 
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
