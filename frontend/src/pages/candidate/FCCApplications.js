@@ -347,6 +347,39 @@ const FCCApplications = () => {
                           </AlertDescription>
                         </Alert>
                       )}
+
+                      {/* Eligibility Approved - Can Apply for Exam */}
+                      {app.status === 'eligibility_approved' && (
+                        <Alert className="mt-4 border-teal-200 bg-teal-50">
+                          <CheckCircle className="h-4 w-4 text-teal-600" />
+                          <AlertDescription className="text-teal-700">
+                            <strong>Documents Verified!</strong> You can now apply for the written examination. 
+                            Click "Apply for Exam" to select an exam session and make payment.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      {/* Payment Pending */}
+                      {app.status === 'payment_pending' && (
+                        <Alert className="mt-4 border-orange-200 bg-orange-50">
+                          <Clock className="h-4 w-4 text-orange-600" />
+                          <AlertDescription className="text-orange-700">
+                            <strong>Payment Required!</strong> Please complete payment to confirm your exam booking.
+                            Amount: <strong>RM {app.exam_fee || 300}</strong>
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      {/* Exam Scheduled */}
+                      {app.status === 'exam_scheduled' && (
+                        <Alert className="mt-4 border-purple-200 bg-purple-50">
+                          <Calendar className="h-4 w-4 text-purple-600" />
+                          <AlertDescription className="text-purple-700">
+                            <strong>Exam Booked!</strong> Your docket number is <strong>{app.docket_number}</strong>.
+                            Check your notifications for exam date and venue details.
+                          </AlertDescription>
+                        </Alert>
+                      )}
                     </div>
 
                     <div className="flex gap-2">
@@ -357,6 +390,31 @@ const FCCApplications = () => {
                       {app.status === 'draft' && !app.is_locked && (
                         <Button size="sm" onClick={() => handleSubmitApplication(app.id)}>
                           Submit
+                        </Button>
+                      )}
+                      {/* Apply for Exam button */}
+                      {app.status === 'eligibility_approved' && (
+                        <Button 
+                          size="sm" 
+                          onClick={() => openExamModal(app)}
+                          className="bg-teal-600 hover:bg-teal-700"
+                          data-testid={`apply-exam-${app.id}`}
+                        >
+                          <Calendar className="h-4 w-4 mr-2" />
+                          Apply for Exam
+                        </Button>
+                      )}
+                      {/* Pay for Exam button */}
+                      {app.status === 'payment_pending' && (
+                        <Button 
+                          size="sm" 
+                          onClick={() => handlePayForExam(app.id)}
+                          disabled={payingForExam}
+                          className="bg-orange-600 hover:bg-orange-700"
+                          data-testid={`pay-exam-${app.id}`}
+                        >
+                          {payingForExam ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+                          Pay RM {app.exam_fee || 300}
                         </Button>
                       )}
                     </div>
