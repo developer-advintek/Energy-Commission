@@ -557,7 +557,7 @@ const AuditManagement = () => {
                   </>
                 )}
                 {selectedAudit.status === 'completed' && selectedAudit.report && (
-                  <Button onClick={() => createCAR(selectedAudit.id)}>
+                  <Button onClick={() => openCarModal(selectedAudit.id)} data-testid="create-car-btn">
                     <AlertTriangle className="h-4 w-4 mr-2" />
                     Create CAR
                   </Button>
