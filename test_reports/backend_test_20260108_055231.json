@@ -1,7 +1,7 @@
 {
   "test_run": {
     "timestamp": "2026-01-08T05:52:31.270979",
-    "base_url": "https://energycert-portal.preview.emergentagent.com",
+    "base_url": "https://enercom-exams.preview.emergentagent.com",
     "total_tests": 71,
     "passed_tests": 57,
     "failed_tests": 14,
