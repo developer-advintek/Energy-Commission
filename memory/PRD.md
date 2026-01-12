@@ -14,6 +14,12 @@ Build a comprehensive examination and competency certification management system
 - **Authentication**: JWT-based with MFA support
 - **QR Generation**: qrcode.js/pyqrcode
 
+## Documentation
+Technical documentation generated at `/app/docs/`:
+- `TECHNICAL_DOCUMENTATION.md` - Complete system overview, architecture, modules, workflows
+- `API_REFERENCE.md` - All 150+ API endpoints with request/response examples
+- `DATABASE_SCHEMA.md` - All 25+ MongoDB collections with field definitions
+
 ## User Personas
 
 ### 1. Super Admin
