@@ -9058,6 +9058,11 @@ async def create_audit_schedule(
     if not auditor:
         raise HTTPException(status_code=404, detail="Auditor not found")
     
+    # Get auditor details for notification
+    auditor_user = await db.users.find_one({"id": auditor.get("user_id")}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1, "phone": 1})
+    auditor_name = f"{auditor_user.get('first_name', '')} {auditor_user.get('last_name', '')}".strip() if auditor_user else "Assigned Auditor"
+    auditor_contact = auditor_user.get("email") if auditor_user else ""
+    
     audit_id = generate_uuid()
     audit = {
         "id": audit_id,
@@ -9083,25 +9088,52 @@ async def create_audit_schedule(
         }}
     )
     
-    # Notify institution
-    if institution.get("user_id"):
-        await create_notification(
-            user_id=institution["user_id"],
-            subject="Audit Scheduled",
-            message=f"An audit has been scheduled for your institution on {data.scheduled_date}. Please ensure all documentation is ready.",
-            notification_type="in_app"
-        )
+    # Send comprehensive notification to institution via email and portal
+    await send_institution_notification(
+        institution_id=data.institution_id,
+        subject="Audit Scheduled - Action Required",
+        message=f"""Dear Institution Administrator,
+
+An accreditation audit has been scheduled for {institution['name']}.
+
+AUDIT DETAILS:
+- Date: {data.scheduled_date}
+- Type: {data.audit_type.replace('_', ' ').title()} Audit
+- Auditor: {auditor_name}
+- Contact: {auditor_contact}
+
+PREPARATION REQUIREMENTS:
+Please ensure the following are ready for inspection:
+- Safety documentation and compliance records
+- Staff training certificates
+- Equipment maintenance logs
+- Previous audit reports (if any)
+
+{f'Additional Notes: {data.notes}' if data.notes else ''}
+
+Please log in to your portal to view full audit details and checklist areas.
+
+ST Energy Commission
+Gas Safety Division""",
+        event_type="audit_scheduled",
+        reference_type="audit_schedule",
+        reference_id=audit_id,
+        send_email=True
+    )
     
     # Notify auditor
     if auditor.get("user_id"):
         await create_notification(
             user_id=auditor["user_id"],
             subject="New Audit Assignment",
-            message=f"You have been assigned to audit {institution['name']} on {data.scheduled_date}.",
-            notification_type="in_app"
+            message=f"You have been assigned to audit {institution['name']} on {data.scheduled_date}. Type: {data.audit_type.replace('_', ' ').title()}",
+            notification_type="in_app",
+            event_type="audit_assignment",
+            reference_type="audit_schedule",
+            reference_id=audit_id
         )
     
-    # Log audit
+    # Log audit trail
     await log_audit(
         user_id=user_id,
         user_email=current_user.get("email"),
