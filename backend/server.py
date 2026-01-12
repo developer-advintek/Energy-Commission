@@ -9923,6 +9923,207 @@ async def create_checklist_template(
     return {"id": template_id, "message": "Template created successfully"}
 
 
+# ============ SUPER ADMIN VISIBILITY & NOTIFICATION LOGS ============
+
+@api_router.get("/admin/notification-logs")
+async def get_all_notification_logs(
+    event_type: Optional[str] = None,
+    delivery_status: Optional[str] = None,
+    limit: int = 100,
+    current_user: Dict = Depends(require_role(["super_admin"]))
+):
+    """Get all notification logs for Super Admin review"""
+    query = {}
+    if event_type:
+        query["event_type"] = event_type
+    if delivery_status:
+        query["delivery_status"] = delivery_status
+    
+    logs = await db.notification_logs.find(query, {"_id": 0}).sort("created_at", -1).to_list(limit)
+    
+    # Enrich with user info
+    for log in logs:
+        if log.get("user_id"):
+            user = await db.users.find_one({"id": log["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+            if user:
+                log["user_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
+                log["user_email"] = user.get("email")
+    
+    # Get stats
+    stats = {
+        "total": await db.notification_logs.count_documents({}),
+        "delivered": await db.notification_logs.count_documents({"delivery_status": "delivered"}),
+        "sent": await db.notification_logs.count_documents({"delivery_status": "sent"}),
+        "failed": await db.notification_logs.count_documents({"delivery_status": "failed"})
+    }
+    
+    return {"logs": logs, "stats": stats}
+
+
+@api_router.get("/admin/system-overview")
+async def get_system_overview(
+    current_user: Dict = Depends(require_role(["super_admin"]))
+):
+    """Get comprehensive system overview for Super Admin"""
+    overview = {
+        # Users
+        "users": {
+            "total": await db.users.count_documents({}),
+            "active": await db.users.count_documents({"is_active": True}),
+            "inactive": await db.users.count_documents({"is_active": False}),
+            "verified": await db.users.count_documents({"is_verified": True})
+        },
+        
+        # Candidates
+        "candidates": {
+            "total": await db.candidates.count_documents({}),
+            "applications": await db.written_exam_applications.count_documents({})
+        },
+        
+        # Institutions
+        "institutions": {
+            "total": await db.institutions.count_documents({}),
+            "pending": await db.institutions.count_documents({"accreditation_status": "pending"}),
+            "active": await db.institutions.count_documents({"accreditation_status": "active"}),
+            "under_review": await db.institutions.count_documents({"accreditation_status": "under_review"}),
+            "accredited": await db.institutions.count_documents({"accreditation_status": {"$in": ["approved", "accredited"]}}),
+            "suspended": await db.institutions.count_documents({"accreditation_status": "suspended"})
+        },
+        
+        # Audits
+        "audits": {
+            "scheduled": await db.audit_schedules.count_documents({"status": "scheduled"}),
+            "in_progress": await db.audit_schedules.count_documents({"status": "in_progress"}),
+            "completed": await db.audit_schedules.count_documents({"status": "completed"}),
+            "total": await db.audit_schedules.count_documents({})
+        },
+        
+        # Certificates
+        "certificates": {
+            "candidate_certs": await db.certificates.count_documents({}),
+            "institution_certs": await db.institution_certificates.count_documents({}),
+            "valid": await db.certificates.count_documents({"status": "valid"})
+        },
+        
+        # FCC
+        "fcc": {
+            "total": await db.fcc_applications.count_documents({}),
+            "in_progress": await db.fcc_applications.count_documents({"status": {"$nin": ["failed", "approved", "archived"]}}),
+            "approved": await db.fcc_applications.count_documents({"status": "approved"}),
+            "failed": await db.fcc_applications.count_documents({"status": "failed"})
+        },
+        
+        # Notifications
+        "notifications": {
+            "total": await db.notifications.count_documents({}),
+            "unread": await db.notifications.count_documents({"is_read": False}),
+            "delivery_logs": await db.notification_logs.count_documents({})
+        },
+        
+        # Enforcements & Appeals
+        "enforcements": {
+            "active": await db.enforcements.count_documents({"status": "active"}),
+            "total": await db.enforcements.count_documents({})
+        },
+        "appeals": {
+            "pending": await db.appeals.count_documents({"status": "pending"}),
+            "total": await db.appeals.count_documents({})
+        }
+    }
+    
+    return {"overview": overview}
+
+
+@api_router.get("/admin/users")
+async def get_all_users_admin(
+    role_type: Optional[str] = None,
+    status: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 100,
+    current_user: Dict = Depends(require_role(["super_admin"]))
+):
+    """Get all users for Super Admin with secure details (no passwords)"""
+    query = {}
+    
+    if status == "active":
+        query["is_active"] = True
+    elif status == "inactive":
+        query["is_active"] = False
+    
+    if search:
+        query["$or"] = [
+            {"email": {"$regex": search, "$options": "i"}},
+            {"first_name": {"$regex": search, "$options": "i"}},
+            {"last_name": {"$regex": search, "$options": "i"}}
+        ]
+    
+    # Exclude password_hash and mfa_secret
+    users = await db.users.find(
+        query, 
+        {"_id": 0, "password_hash": 0, "mfa_secret": 0}
+    ).sort("created_at", -1).to_list(limit)
+    
+    # Enrich with role info
+    for user in users:
+        roles = []
+        if user.get("role_ids"):
+            user_roles = await db.roles.find(
+                {"id": {"$in": user["role_ids"]}},
+                {"_id": 0, "role_name": 1, "role_type": 1}
+            ).to_list(10)
+            roles = user_roles
+        user["roles"] = roles
+        
+        # Filter by role_type if specified
+        if role_type:
+            if not any(r.get("role_type") == role_type for r in roles):
+                users.remove(user)
+    
+    if role_type:
+        users = [u for u in users if any(r.get("role_type") == role_type for r in u.get("roles", []))]
+    
+    return {"users": users, "total": len(users)}
+
+
+@api_router.get("/admin/all-applications")
+async def get_all_applications_admin(
+    application_type: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["super_admin"]))
+):
+    """Get all applications (normal and FCC) for Super Admin monitoring"""
+    result = {
+        "normal_applications": [],
+        "fcc_applications": []
+    }
+    
+    if not application_type or application_type == "normal":
+        normal_apps = await db.written_exam_applications.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+        for app in normal_apps:
+            candidate = await db.candidates.find_one({"id": app.get("candidate_id")}, {"_id": 0})
+            if candidate:
+                user = await db.users.find_one({"id": candidate.get("user_id")}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+                app["candidate_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+                app["candidate_email"] = user.get("email") if user else "N/A"
+        result["normal_applications"] = normal_apps
+    
+    if not application_type or application_type == "fcc":
+        fcc_apps = await db.fcc_applications.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+        for app in fcc_apps:
+            candidate = await db.candidates.find_one({"id": app.get("candidate_id")}, {"_id": 0})
+            if candidate:
+                user = await db.users.find_one({"id": candidate.get("user_id")}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+                app["candidate_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+                app["candidate_email"] = user.get("email") if user else "N/A"
+        result["fcc_applications"] = fcc_apps
+    
+    result["stats"] = {
+        "normal_total": len(result["normal_applications"]),
+        "fcc_total": len(result["fcc_applications"])
+    }
+    
+    return result
+
+
 # ============ FOREIGN COMPETENCY CONVERSION (FCC) ============
 
 # FCC Configuration
