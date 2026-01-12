@@ -46,6 +46,9 @@ import AuditManagement from "./pages/staff/AuditManagement";
 import StaffBatchManagement from "./pages/staff/BatchManagement";
 import FCCManagement from "./pages/staff/FCCManagement";
 
+// Admin Pages
+import SystemOverview from "./pages/admin/SystemOverview";
+
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
 import ResultsPage from "./pages/candidate/Results";
@@ -64,6 +67,9 @@ import StudentBatches from "./pages/institution/StudentBatches";
 import InstitutionAccreditation from "./pages/institution/Accreditation";
 import InstitutionAudits from "./pages/institution/Audits";
 import InstitutionAppeals from "./pages/institution/Appeals";
+
+// Public FCC Registration
+import FCCRegister from "./pages/public/FCCRegister";
 
 // Auditor Pages
 import AuditorDashboard from "./pages/auditor/AuditorDashboard";
