@@ -86,8 +86,13 @@ const FCCRegister = () => {
 
   const validateStep2 = () => {
     if (!qualificationForm.foreign_country || !qualificationForm.foreign_qualification || 
-        !qualificationForm.foreign_institution || !qualificationForm.target_competency_class) {
+        !qualificationForm.foreign_institution || !qualificationForm.target_competency_class ||
+        !qualificationForm.years_of_experience) {
       setError('Please fill in all required fields');
+      return false;
+    }
+    if (parseInt(qualificationForm.years_of_experience) < 0) {
+      setError('Years of experience cannot be negative');
       return false;
     }
     return true;
