@@ -4359,7 +4359,11 @@ async def create_reschedule_request(
         }, {"_id": 0})
     
     if not booking:
-        raise HTTPException(status_code=404, detail="Booking not found")
+        # P2 FIX: Provide clear error message when no booking exists
+        raise HTTPException(
+            status_code=404, 
+            detail=f"No confirmed {data.booking_type} booking found. You can only reschedule an active booking that you have previously made."
+        )
     
     if booking.get("status") not in ["confirmed"]:
         raise HTTPException(status_code=400, detail="Only confirmed bookings can be rescheduled")
