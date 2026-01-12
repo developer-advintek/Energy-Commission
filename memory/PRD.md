@@ -608,3 +608,29 @@ Build a comprehensive examination and competency certification management system
 | P0 Fix | Certificate Verification - Public /verify page working with QR/certificate number | ✅ Complete |
 | P0 Fix | Staff Batch Management - Created /staff/batches page with review workflow | ✅ Complete |
 | P1 | Institution Appeals - Enforcement view and appeal submission | ✅ Complete |
+| P0 | FCC Separate Workflow - Atomic public registration (/api/fcc/register), 2-step wizard UI | ✅ Complete |
+| P2 | Reschedule Error Messages - Clear error when no booking exists | ✅ Complete |
+
+### 2026-01-12 - P0 FCC Workflow & P2 Reschedule Fix (Session 24)
+- [x] **P0: FCC Separate Application Flow**
+  - Created `/api/fcc/register` public endpoint for atomic FCC registration
+  - Creates user account, candidate profile, and FCC application in single transaction
+  - Implements rollback on failure for data consistency
+  - Validates target competency class and email uniqueness
+  - Auto-submits FCC application with status "submitted", stage "document_review"
+- [x] **P0: FCC Registration UI**
+  - Updated `/fcc/register` page to use atomic endpoint
+  - 2-step wizard: Step 1 (Account Details), Step 2 (Foreign Qualification)
+  - Validates required fields including years of experience
+  - Success message and redirect to login
+- [x] **P0: Home Page FCC Button**
+  - "Foreign Competency Conversion" button visible in hero section
+  - Links to `/fcc/register` page
+  - Clear visual separation between Normal and FCC flows
+- [x] **P2: Reschedule Error Messages**
+  - Updated reschedule endpoint to return clear error message when no booking exists
+  - Message: "No confirmed {booking_type} booking found. You can only reschedule an active booking that you have previously made."
+- [x] **Testing**: 11/11 backend tests passed, all frontend verifications passed
+
+### API Endpoints Added (Session 24)
+- POST `/api/fcc/register` - Public FCC registration (atomic: user + candidate + fcc_application)
