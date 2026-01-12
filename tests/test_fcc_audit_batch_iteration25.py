@@ -242,6 +242,12 @@ class TestFCCExamBooking:
         token = reg_resp.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
         
+        # Set active role to candidate
+        role_resp = requests.post(f"{BASE_URL}/api/auth/set-active-role", headers=headers, json={"role_type": "candidate"})
+        if role_resp.status_code == 200:
+            token = role_resp.json()["access_token"]
+            headers = {"Authorization": f"Bearer {token}"}
+        
         # Create FCC application
         create_resp = requests.post(f"{BASE_URL}/api/candidate/fcc/applications", headers=headers, json={
             "foreign_country": "Singapore",
