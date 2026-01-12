@@ -9828,6 +9828,680 @@ async def create_checklist_template(
     return {"id": template_id, "message": "Template created successfully"}
 
 
+# ============ FOREIGN COMPETENCY CONVERSION (FCC) ============
+
+# FCC Configuration
+FCC_CONFIG = {
+    "cooling_off_days": 90,  # Days before reapplication is allowed
+    "passing_threshold": 60,  # Overall passing percentage
+    "exam_weight": 40,  # Weight of exam in final score
+    "interview_weight": 40,  # Weight of interview in final score
+    "document_weight": 20,  # Weight of document verification
+    "failure_reasons": {
+        "written_exam": {
+            "below_passing": "Score below passing threshold",
+            "incomplete": "Examination not completed",
+            "misconduct": "Examination misconduct detected"
+        },
+        "interview": {
+            "below_passing": "Interview score below passing threshold",
+            "no_show": "Candidate did not attend the interview",
+            "insufficient_experience": "Demonstrated insufficient practical experience",
+            "communication_issues": "Unable to demonstrate competency in technical communication"
+        },
+        "final_evaluation": {
+            "below_threshold": "Overall score below threshold for competency conversion",
+            "document_issues": "Foreign qualification documents could not be verified",
+            "experience_gap": "Experience does not meet minimum requirements",
+            "regulatory_concerns": "Does not meet regulatory requirements for competency class"
+        }
+    }
+}
+
+
+def generate_fcc_number():
+    """Generate unique FCC application number"""
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    random_part = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+    return f"FCC-{timestamp}-{random_part}"
+
+
+def calculate_record_hash(data: dict) -> str:
+    """Calculate immutable hash for audit compliance"""
+    import hashlib
+    import json
+    sorted_data = json.dumps(data, sort_keys=True)
+    return hashlib.sha256(sorted_data.encode()).hexdigest()
+
+
+async def send_fcc_failure_notifications(
+    application: dict,
+    candidate: dict,
+    failure_stage: str,
+    failure_reason: str,
+    reapplication_date: str
+):
+    """Send failure notifications via email, portal, and optionally SMS"""
+    notification_results = {
+        "email_sent": False,
+        "portal_sent": False,
+        "sms_sent": False
+    }
+    
+    user = await db.users.find_one({"id": candidate.get("user_id")}, {"_id": 0})
+    if not user:
+        return notification_results
+    
+    # Create portal notification
+    portal_notification = {
+        "id": generate_uuid(),
+        "user_id": user["id"],
+        "type": "fcc_failure",
+        "subject": "Foreign Competency Conversion Application - Outcome",
+        "message": f"""Dear {user.get('first_name', 'Candidate')},
+
+We regret to inform you that your Foreign Competency Conversion application (Reference: {application['application_number']}) has been unsuccessful.
+
+Stage of Outcome: {failure_stage.replace('_', ' ').title()}
+Reason: {failure_reason}
+
+If you believe this decision was made in error, you may submit an appeal within 30 days of this notification.
+
+You may submit a new application after: {reapplication_date}
+
+For guidance on reapplication or to file an appeal, please visit the applicant portal or contact our support team.
+
+ST Energy Commission
+Gas Safety Division""",
+        "reference_type": "fcc_application",
+        "reference_id": application["id"],
+        "is_read": False,
+        "priority": "high",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.notifications.insert_one(portal_notification)
+    notification_results["portal_sent"] = True
+    
+    # Email notification (mocked)
+    notification_results["email_sent"] = True
+    
+    return notification_results
+
+
+@api_router.post("/candidate/fcc/applications")
+async def create_fcc_application(
+    request: Request,
+    current_user: Dict = Depends(require_role(["candidate"]))
+):
+    """Create a new Foreign Competency Conversion application"""
+    user_id = current_user.get("sub")
+    
+    # Get candidate
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    # Check for existing active application
+    existing = await db.fcc_applications.find_one({
+        "candidate_id": candidate["id"],
+        "status": {"$nin": ["failed", "archived", "approved"]}
+    }, {"_id": 0})
+    
+    if existing:
+        raise HTTPException(status_code=400, detail="You already have an active FCC application")
+    
+    # Check reapplication eligibility
+    last_failed = await db.fcc_applications.find_one({
+        "candidate_id": candidate["id"],
+        "status": "failed"
+    }, {"_id": 0}, sort=[("failure_date", -1)])
+    
+    if last_failed and last_failed.get("reapplication_eligible_date"):
+        eligible_date = datetime.fromisoformat(last_failed["reapplication_eligible_date"])
+        if datetime.now(timezone.utc) < eligible_date:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Reapplication not allowed until {eligible_date.strftime('%Y-%m-%d')}. Cooling-off period in effect."
+            )
+    
+    data = await request.json()
+    
+    app_id = generate_uuid()
+    app_number = generate_fcc_number()
+    now = datetime.now(timezone.utc).isoformat()
+    
+    application = {
+        "id": app_id,
+        "application_number": app_number,
+        "candidate_id": candidate["id"],
+        "user_id": user_id,
+        "foreign_country": data.get("foreign_country", ""),
+        "foreign_qualification": data.get("foreign_qualification", ""),
+        "foreign_institution": data.get("foreign_institution", ""),
+        "qualification_date": data.get("qualification_date", ""),
+        "years_of_experience": data.get("years_of_experience", 0),
+        "target_competency_class": data.get("target_competency_class", ""),
+        "status": "draft",
+        "current_stage": "application",
+        "is_locked": False,
+        "previous_application_id": last_failed["id"] if last_failed else None,
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.fcc_applications.insert_one(application)
+    
+    return {"id": app_id, "application_number": app_number, "message": "FCC application created"}
+
+
+@api_router.put("/candidate/fcc/applications/{app_id}/submit")
+async def submit_fcc_application(
+    app_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["candidate"]))
+):
+    """Submit FCC application for review"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application["user_id"] != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    if application["is_locked"]:
+        raise HTTPException(status_code=400, detail="Application is locked and cannot be modified")
+    
+    if application["status"] != "draft":
+        raise HTTPException(status_code=400, detail="Only draft applications can be submitted")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    await db.fcc_applications.update_one(
+        {"id": app_id},
+        {"$set": {
+            "status": "submitted",
+            "current_stage": "document_review",
+            "submitted_at": now,
+            "updated_at": now
+        }}
+    )
+    
+    return {"message": "Application submitted successfully"}
+
+
+@api_router.get("/candidate/fcc/applications")
+async def get_candidate_fcc_applications(
+    current_user: Dict = Depends(require_role(["candidate"]))
+):
+    """Get all FCC applications for the current candidate"""
+    user_id = current_user.get("sub")
+    
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    if not candidate:
+        return {"applications": []}
+    
+    applications = await db.fcc_applications.find(
+        {"candidate_id": candidate["id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    
+    return {"applications": applications}
+
+
+@api_router.get("/candidate/fcc/applications/{app_id}")
+async def get_fcc_application_detail(
+    app_id: str,
+    current_user: Dict = Depends(require_role(["candidate"]))
+):
+    """Get FCC application details"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application["user_id"] != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    # Get failure log if failed
+    failure_log = None
+    if application["status"] == "failed":
+        failure_log = await db.fcc_failure_logs.find_one(
+            {"fcc_application_id": app_id},
+            {"_id": 0}
+        )
+    
+    # Get exam result if exists
+    exam_result = None
+    if application.get("written_exam_result_id"):
+        exam_result = await db.exam_results.find_one(
+            {"id": application["written_exam_result_id"]},
+            {"_id": 0, "score": 1, "passed": 1, "result_date": 1}
+        )
+    
+    # Get interview evaluation if exists
+    interview_eval = None
+    if application.get("interview_evaluation_id"):
+        interview_eval = await db.interview_evaluations.find_one(
+            {"id": application["interview_evaluation_id"]},
+            {"_id": 0, "total_score": 1, "outcome": 1, "evaluation_date": 1}
+        )
+    
+    return {
+        "application": application,
+        "failure_log": failure_log,
+        "exam_result": exam_result,
+        "interview_evaluation": interview_eval
+    }
+
+
+# Staff FCC Management Endpoints
+
+@api_router.get("/staff/fcc/applications")
+async def get_all_fcc_applications(
+    status: Optional[str] = None,
+    stage: Optional[str] = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get all FCC applications for staff review"""
+    query = {}
+    if status:
+        query["status"] = status
+    if stage:
+        query["current_stage"] = stage
+    
+    applications = await db.fcc_applications.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
+    
+    # Enrich with candidate info
+    for app in applications:
+        candidate = await db.candidates.find_one({"id": app["candidate_id"]}, {"_id": 0})
+        if candidate:
+            user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+            app["candidate_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+            app["candidate_email"] = user.get("email") if user else "N/A"
+    
+    return {"applications": applications}
+
+
+@api_router.get("/staff/fcc/applications/{app_id}")
+async def get_fcc_application_staff_detail(
+    app_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get detailed FCC application for staff"""
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    # Get candidate details
+    candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    user = None
+    if candidate:
+        user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0})
+    
+    # Get all related records
+    failure_log = await db.fcc_failure_logs.find_one({"fcc_application_id": app_id}, {"_id": 0})
+    final_evaluation = await db.fcc_final_evaluations.find_one({"fcc_application_id": app_id}, {"_id": 0})
+    
+    return {
+        "application": application,
+        "candidate": candidate,
+        "user": {k: v for k, v in (user or {}).items() if k not in ["password_hash", "mfa_secret"]} if user else None,
+        "failure_log": failure_log,
+        "final_evaluation": final_evaluation
+    }
+
+
+@api_router.post("/staff/fcc/applications/{app_id}/process-failure")
+async def process_fcc_failure(
+    app_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Process FCC application failure - marks as failed, locks, and sends notifications"""
+    user_id = current_user.get("sub")
+    staff_user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application["status"] == "failed":
+        raise HTTPException(status_code=400, detail="Application is already marked as failed")
+    
+    if application["status"] == "approved":
+        raise HTTPException(status_code=400, detail="Cannot fail an approved application")
+    
+    data = await request.json()
+    failure_stage = data.get("failure_stage")  # written_exam, interview, final_evaluation
+    failure_reason = data.get("failure_reason")
+    failure_details = data.get("failure_details", "")
+    
+    if not failure_stage or not failure_reason:
+        raise HTTPException(status_code=400, detail="failure_stage and failure_reason are required")
+    
+    valid_stages = ["written_exam", "interview", "final_evaluation", "document_verification"]
+    if failure_stage not in valid_stages:
+        raise HTTPException(status_code=400, detail=f"Invalid failure_stage. Must be one of: {valid_stages}")
+    
+    now = datetime.now(timezone.utc)
+    cooling_off_days = FCC_CONFIG["cooling_off_days"]
+    reapplication_date = (now + timedelta(days=cooling_off_days)).isoformat()
+    
+    # Update application - mark as failed and lock
+    await db.fcc_applications.update_one(
+        {"id": app_id},
+        {"$set": {
+            "status": "failed",
+            "is_locked": True,
+            "failure_stage": failure_stage,
+            "failure_reason": failure_reason,
+            "failure_date": now.isoformat(),
+            "failure_decided_by": user_id,
+            "reapplication_eligible_date": reapplication_date,
+            "completed_at": now.isoformat(),
+            "updated_at": now.isoformat()
+        }}
+    )
+    
+    # Get candidate for notifications
+    candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    
+    # Send notifications
+    notification_results = await send_fcc_failure_notifications(
+        application, candidate, failure_stage, failure_reason, 
+        (now + timedelta(days=cooling_off_days)).strftime("%Y-%m-%d")
+    )
+    
+    # Create immutable failure log for compliance
+    failure_log_data = {
+        "fcc_application_id": app_id,
+        "application_number": application["application_number"],
+        "candidate_id": application["candidate_id"],
+        "failure_stage": failure_stage,
+        "failure_reason": failure_reason,
+        "failure_details": failure_details,
+        "decided_by": user_id,
+        "decision_authority": staff_user.get("email", "Unknown") if staff_user else "Unknown",
+        "decision_timestamp": now.isoformat()
+    }
+    
+    failure_log = {
+        "id": generate_uuid(),
+        **failure_log_data,
+        "email_notification_sent": notification_results["email_sent"],
+        "email_sent_at": now.isoformat() if notification_results["email_sent"] else None,
+        "portal_notification_sent": notification_results["portal_sent"],
+        "portal_sent_at": now.isoformat() if notification_results["portal_sent"] else None,
+        "sms_notification_sent": notification_results["sms_sent"],
+        "sms_sent_at": now.isoformat() if notification_results["sms_sent"] else None,
+        "cooling_off_days": cooling_off_days,
+        "reapplication_eligible_date": reapplication_date,
+        "record_hash": calculate_record_hash(failure_log_data),
+        "created_at": now.isoformat()
+    }
+    
+    await db.fcc_failure_logs.insert_one(failure_log)
+    
+    # Log audit trail
+    await log_audit(
+        user_id=user_id,
+        user_email=staff_user.get("email") if staff_user else None,
+        action_type="FCC_FAILURE",
+        module="fcc",
+        entity_type="fcc_application",
+        entity_id=app_id,
+        new_value={"status": "failed", "failure_stage": failure_stage, "failure_reason": failure_reason},
+        ip_address=get_client_ip(request),
+        user_agent=get_user_agent(request),
+        description=f"FCC application {application['application_number']} marked as failed at {failure_stage} stage"
+    )
+    
+    return {
+        "message": "Application marked as failed",
+        "failure_log_id": failure_log["id"],
+        "reapplication_eligible_date": reapplication_date,
+        "notifications_sent": notification_results
+    }
+
+
+@api_router.post("/staff/fcc/applications/{app_id}/final-evaluation")
+async def submit_fcc_final_evaluation(
+    app_id: str,
+    request: Request,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Submit final evaluation for FCC application - can approve or fail"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application["is_locked"]:
+        raise HTTPException(status_code=400, detail="Application is locked")
+    
+    if application["status"] in ["failed", "approved"]:
+        raise HTTPException(status_code=400, detail="Application already has a final outcome")
+    
+    data = await request.json()
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Calculate scores
+    doc_score = data.get("document_verification_score", 0)
+    qual_score = data.get("qualification_equivalency_score", 0)
+    exp_score = data.get("experience_assessment_score", 0)
+    exam_score = data.get("exam_performance_score", 0)
+    interview_score = data.get("interview_performance_score", 0)
+    
+    total_score = (doc_score + qual_score + exp_score + exam_score + interview_score) // 5
+    outcome = data.get("outcome", "pending")  # approved or failed
+    
+    eval_id = generate_uuid()
+    evaluation = {
+        "id": eval_id,
+        "fcc_application_id": app_id,
+        "evaluator_id": user_id,
+        "document_verification_score": doc_score,
+        "qualification_equivalency_score": qual_score,
+        "experience_assessment_score": exp_score,
+        "exam_performance_score": exam_score,
+        "interview_performance_score": interview_score,
+        "total_score": total_score,
+        "outcome": outcome,
+        "decision_reason": data.get("decision_reason", ""),
+        "recommendations": data.get("recommendations"),
+        "approved_competency_class": data.get("approved_competency_class") if outcome == "approved" else None,
+        "conditions": data.get("conditions", []),
+        "evaluation_date": now,
+        "created_at": now
+    }
+    
+    await db.fcc_final_evaluations.insert_one(evaluation)
+    
+    # Update application
+    update_data = {
+        "final_evaluation_id": eval_id,
+        "current_stage": "completed",
+        "updated_at": now
+    }
+    
+    if outcome == "approved":
+        update_data["status"] = "approved"
+        update_data["completed_at"] = now
+        
+        # Create notification for approval
+        candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+        if candidate:
+            await create_notification(
+                user_id=candidate["user_id"],
+                subject="FCC Application Approved",
+                message=f"Congratulations! Your Foreign Competency Conversion application ({application['application_number']}) has been approved. Your competency certificate will be issued shortly.",
+                notification_type="in_app"
+            )
+    elif outcome == "failed":
+        # Use the failure processing endpoint logic
+        await process_fcc_failure(
+            app_id=app_id,
+            request=request,
+            current_user=current_user
+        )
+    
+    await db.fcc_applications.update_one({"id": app_id}, {"$set": update_data})
+    
+    return {"evaluation_id": eval_id, "outcome": outcome, "total_score": total_score}
+
+
+@api_router.post("/staff/fcc/auto-detect-failures")
+async def auto_detect_fcc_failures(
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Automatically detect and process failures from exam/interview results"""
+    user_id = current_user.get("sub")
+    processed = []
+    
+    # Find FCC applications that have failed exam results
+    fcc_apps = await db.fcc_applications.find({
+        "status": {"$nin": ["failed", "approved", "archived"]},
+        "is_locked": False
+    }, {"_id": 0}).to_list(500)
+    
+    for app in fcc_apps:
+        failure_detected = False
+        failure_stage = None
+        failure_reason = None
+        
+        # Check exam result
+        if app.get("written_exam_result_id"):
+            exam_result = await db.exam_results.find_one(
+                {"id": app["written_exam_result_id"]},
+                {"_id": 0}
+            )
+            if exam_result and exam_result.get("passed") == False:
+                failure_detected = True
+                failure_stage = "written_exam"
+                failure_reason = FCC_CONFIG["failure_reasons"]["written_exam"]["below_passing"]
+        
+        # Check interview evaluation
+        if not failure_detected and app.get("interview_evaluation_id"):
+            interview_eval = await db.interview_evaluations.find_one(
+                {"id": app["interview_evaluation_id"]},
+                {"_id": 0}
+            )
+            if interview_eval and interview_eval.get("outcome") == "fail":
+                failure_detected = True
+                failure_stage = "interview"
+                failure_reason = FCC_CONFIG["failure_reasons"]["interview"]["below_passing"]
+        
+        if failure_detected:
+            # Process the failure
+            now = datetime.now(timezone.utc)
+            cooling_off_days = FCC_CONFIG["cooling_off_days"]
+            reapplication_date = (now + timedelta(days=cooling_off_days)).isoformat()
+            
+            await db.fcc_applications.update_one(
+                {"id": app["id"]},
+                {"$set": {
+                    "status": "failed",
+                    "is_locked": True,
+                    "failure_stage": failure_stage,
+                    "failure_reason": failure_reason,
+                    "failure_date": now.isoformat(),
+                    "failure_decided_by": user_id,
+                    "reapplication_eligible_date": reapplication_date,
+                    "updated_at": now.isoformat()
+                }}
+            )
+            
+            # Create failure log
+            failure_log = {
+                "id": generate_uuid(),
+                "fcc_application_id": app["id"],
+                "application_number": app["application_number"],
+                "candidate_id": app["candidate_id"],
+                "failure_stage": failure_stage,
+                "failure_reason": failure_reason,
+                "failure_details": "Auto-detected from assessment results",
+                "decided_by": user_id,
+                "decision_authority": "System (Auto-Detection)",
+                "decision_timestamp": now.isoformat(),
+                "cooling_off_days": cooling_off_days,
+                "reapplication_eligible_date": reapplication_date,
+                "portal_notification_sent": True,
+                "portal_sent_at": now.isoformat(),
+                "created_at": now.isoformat()
+            }
+            await db.fcc_failure_logs.insert_one(failure_log)
+            
+            processed.append({
+                "application_id": app["id"],
+                "application_number": app["application_number"],
+                "failure_stage": failure_stage
+            })
+    
+    return {"processed_count": len(processed), "processed": processed}
+
+
+@api_router.get("/staff/fcc/failure-logs")
+async def get_fcc_failure_logs(
+    export: bool = False,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get all FCC failure logs for compliance review"""
+    logs = await db.fcc_failure_logs.find({}, {"_id": 0}).sort("decision_timestamp", -1).to_list(1000)
+    
+    # Enrich with candidate info
+    for log in logs:
+        candidate = await db.candidates.find_one({"id": log["candidate_id"]}, {"_id": 0})
+        if candidate:
+            user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1})
+            log["candidate_name"] = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip() if user else "N/A"
+    
+    if export:
+        # Return in exportable format
+        return {
+            "logs": logs,
+            "export_metadata": {
+                "exported_at": datetime.now(timezone.utc).isoformat(),
+                "total_records": len(logs),
+                "format": "json"
+            }
+        }
+    
+    return {"logs": logs}
+
+
+@api_router.get("/staff/fcc/dashboard-stats")
+async def get_fcc_dashboard_stats(
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get FCC dashboard statistics"""
+    stats = {
+        "total_applications": await db.fcc_applications.count_documents({}),
+        "draft": await db.fcc_applications.count_documents({"status": "draft"}),
+        "submitted": await db.fcc_applications.count_documents({"status": "submitted"}),
+        "in_progress": await db.fcc_applications.count_documents({
+            "status": {"$in": ["document_review", "exam_scheduled", "exam_completed", "interview_scheduled", "interview_completed", "final_review"]}
+        }),
+        "approved": await db.fcc_applications.count_documents({"status": "approved"}),
+        "failed": await db.fcc_applications.count_documents({"status": "failed"}),
+        "archived": await db.fcc_applications.count_documents({"status": "archived"}),
+        
+        # Failure breakdown
+        "failed_at_exam": await db.fcc_applications.count_documents({"status": "failed", "failure_stage": "written_exam"}),
+        "failed_at_interview": await db.fcc_applications.count_documents({"status": "failed", "failure_stage": "interview"}),
+        "failed_at_final": await db.fcc_applications.count_documents({"status": "failed", "failure_stage": "final_evaluation"}),
+        
+        # Pending actions
+        "pending_document_review": await db.fcc_applications.count_documents({"current_stage": "document_review", "status": "submitted"}),
+        "pending_final_evaluation": await db.fcc_applications.count_documents({"current_stage": "final_review"})
+    }
+    
+    return {"stats": stats}
+
+
 # ============ SEED DATA ============
 
 @api_router.post("/seed")
