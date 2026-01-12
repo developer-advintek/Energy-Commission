@@ -531,7 +531,53 @@ const StudentBatches = () => {
             </DialogDescription>
           </DialogHeader>
           
-          <div className="py-4">
+          <div className="py-4 space-y-4">
+            {/* Fee Breakdown Card */}
+            {selectedBatch && (
+              <Card className="bg-blue-50 border-blue-200">
+                <CardContent className="p-4">
+                  <h4 className="font-semibold text-blue-900 mb-3">Fee Breakdown</h4>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                    <div>
+                      <p className="text-blue-600">Exam Type</p>
+                      <p className="font-medium">{selectedBatch.exam_type_name || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <p className="text-blue-600">Students</p>
+                      <p className="font-medium">{selectedBatch.student_count || 0}</p>
+                    </div>
+                    <div>
+                      <p className="text-blue-600">Fee per Student</p>
+                      <p className="font-medium font-mono">
+                        RM {calculateBatchFees(selectedBatch).perStudent.toFixed(2)}
+                      </p>
+                      <p className="text-xs text-blue-500">
+                        (Exam: RM {calculateBatchFees(selectedBatch).examFee || 0} + Reg: RM {calculateBatchFees(selectedBatch).regFee || 0})
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-blue-600">Total Payable</p>
+                      <p className="text-xl font-bold text-blue-900 font-mono">
+                        RM {calculateBatchFees(selectedBatch).total.toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+                  
+                  {/* Payment Status */}
+                  {selectedBatch.payment_status === 'completed' && (
+                    <div className="mt-3 pt-3 border-t border-blue-200">
+                      <div className="flex items-center gap-2 text-green-700">
+                        <CheckCircle className="h-4 w-4" />
+                        <span className="font-medium">Payment Completed</span>
+                        <span className="text-sm">- Ref: {selectedBatch.payment_reference}</span>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+            
+            {/* Students Table */}
             {loadingStudents ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-8 w-8 animate-spin text-primary-900" />
