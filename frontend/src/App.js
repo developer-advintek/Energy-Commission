@@ -279,6 +279,11 @@ function App() {
                 <CandidateAppeals />
               </ProtectedRoute>
             } />
+            <Route path="/candidate/fcc" element={
+              <ProtectedRoute allowedRoles={['candidate']}>
+                <FCCApplications />
+              </ProtectedRoute>
+            } />
 
             {/* Institution Public Route */}
             <Route path="/institution/register" element={<InstitutionRegister />} />
