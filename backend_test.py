@@ -974,8 +974,8 @@ class STEnergyAPITester:
             200
         )
         
-        if success and 'total_applications' in response:
-            stats = response
+        if success and 'stats' in response:
+            stats = response['stats']
             self.log_test("FCC Dashboard Stats", True, f"Total: {stats.get('total_applications', 0)}, Failed: {stats.get('failed', 0)}")
         else:
             self.log_test("FCC Dashboard Stats", False, "Failed to get FCC dashboard stats")
