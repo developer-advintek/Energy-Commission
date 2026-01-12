@@ -32,10 +32,12 @@ const Logo = () => (
 const navItems = {
   super_admin: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/admin' },
+    { label: 'System Overview', icon: Shield, path: '/admin/system-overview' },
     { label: 'Users', icon: Users, path: '/admin/users' },
     { label: 'Roles', icon: Shield, path: '/admin/roles' },
     { label: 'Exams', icon: BookOpen, path: '/admin/exams' },
     { label: 'Exam Sessions', icon: Calendar, path: '/admin/exam-sessions' },
+    { label: 'FCC Management', icon: Globe, path: '/staff/fcc' },
     { label: 'Audit Logs', icon: ClipboardCheck, path: '/admin/audit-logs' },
   ],
   st_staff: [
