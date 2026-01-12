@@ -743,6 +743,143 @@ const FCCManagement = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Document Review Modal */}
+      <Dialog open={reviewModalOpen} onOpenChange={setReviewModalOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-blue-700">
+              <FileText className="h-5 w-5" />
+              Document Review & Eligibility
+            </DialogTitle>
+            <DialogDescription>
+              Review foreign qualification documents and determine eligibility for FCC examination
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedApp && (
+            <div className="space-y-4 py-4">
+              <div className="p-3 bg-neutral-50 rounded-lg">
+                <p className="font-medium">{selectedApp.application_number}</p>
+                <p className="text-sm text-neutral-500">{selectedApp.candidate_name}</p>
+                <div className="mt-2 text-sm">
+                  <p><strong>Country:</strong> {selectedApp.foreign_country}</p>
+                  <p><strong>Qualification:</strong> {selectedApp.foreign_qualification}</p>
+                  <p><strong>Institution:</strong> {selectedApp.foreign_institution}</p>
+                  <p><strong>Experience:</strong> {selectedApp.years_of_experience} years</p>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Review Decision *</Label>
+                <Select 
+                  value={reviewForm.decision}
+                  onValueChange={(v) => setReviewForm({...reviewForm, decision: v})}
+                >
+                  <SelectTrigger data-testid="review-decision-select">
+                    <SelectValue placeholder="Select decision" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="approved">
+                      <span className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                        Approve - Documents Verified
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="needs_revision">
+                      <span className="flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                        Request Revision - Missing/Invalid Documents
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="rejected">
+                      <span className="flex items-center gap-2">
+                        <XCircle className="h-4 w-4 text-red-600" />
+                        Reject - Cannot Verify Documents
+                      </span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {reviewForm.decision === 'approved' && (
+                <Alert className="border-green-200 bg-green-50">
+                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  <AlertDescription className="text-green-700 text-sm">
+                    Approving will allow the candidate to apply for the FCC written examination. 
+                    They will receive a notification to proceed with exam booking and payment.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {reviewForm.decision === 'needs_revision' && (
+                <>
+                  <div className="space-y-2">
+                    <Label>Missing/Required Documents</Label>
+                    <div className="space-y-2">
+                      {['Foreign Qualification Certificate', 'Passport Copy', 'Experience Letter', 'Competency Proof', 'Other'].map((doc) => (
+                        <label key={doc} className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={reviewForm.missing_documents.includes(doc)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setReviewForm({...reviewForm, missing_documents: [...reviewForm.missing_documents, doc]});
+                              } else {
+                                setReviewForm({...reviewForm, missing_documents: reviewForm.missing_documents.filter(d => d !== doc)});
+                              }
+                            }}
+                            className="rounded border-neutral-300"
+                          />
+                          {doc}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {reviewForm.decision === 'rejected' && (
+                <Alert className="border-red-200 bg-red-50">
+                  <XCircle className="h-4 w-4 text-red-600" />
+                  <AlertDescription className="text-red-700 text-sm">
+                    <strong>Warning:</strong> Rejecting will permanently fail this FCC application. 
+                    The candidate will need to wait 90 days before reapplying.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <div className="space-y-2">
+                <Label>Review Notes {reviewForm.decision === 'needs_revision' || reviewForm.decision === 'rejected' ? '*' : '(Optional)'}</Label>
+                <Textarea
+                  value={reviewForm.review_notes}
+                  onChange={(e) => setReviewForm({...reviewForm, review_notes: e.target.value})}
+                  placeholder={reviewForm.decision === 'rejected' 
+                    ? "Explain why documents cannot be verified..." 
+                    : reviewForm.decision === 'needs_revision'
+                    ? "Explain what documents are needed and why..."
+                    : "Any additional notes for the candidate..."}
+                  rows={3}
+                  data-testid="review-notes-input"
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReviewModalOpen(false)}>Cancel</Button>
+            <Button 
+              onClick={handleDocumentReview} 
+              disabled={reviewing || !reviewForm.decision || ((reviewForm.decision === 'needs_revision' || reviewForm.decision === 'rejected') && !reviewForm.review_notes)}
+              className={reviewForm.decision === 'approved' ? 'bg-green-600 hover:bg-green-700' : reviewForm.decision === 'rejected' ? 'bg-red-600 hover:bg-red-700' : ''}
+              data-testid="submit-review-btn"
+            >
+              {reviewing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              {reviewForm.decision === 'approved' ? 'Approve & Allow Exam Application' : reviewForm.decision === 'rejected' ? 'Reject Application' : 'Submit Review'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
