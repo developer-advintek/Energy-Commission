@@ -275,7 +275,7 @@ const Home = () => {
                   <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-secondary-600 mt-1" /> Digital certificates with embedded QR code</li>
                   <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-secondary-600 mt-1" /> Valid for 12 months from issue date</li>
                   <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-secondary-600 mt-1" /> Renew 2 months before expiry</li>
-                  <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-secondary-600 mt-1" /> Public verification at /verify/{'{cert_no}'}</li>
+                  <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-secondary-600 mt-1" /> Public verification via certificate number lookup</li>
                   <li className="flex items-start gap-2"><CheckCircle className="h-4 w-4 text-secondary-600 mt-1" /> Status types: Valid, Expired, Suspended, Cancelled</li>
                 </ul>
               </AccordionContent>
@@ -332,8 +332,8 @@ const Home = () => {
 
           <div className="mt-8 text-center">
             <p className="text-neutral-600 mb-4">Interested in becoming an accredited institution?</p>
-            <Link to="/register?type=institution">
-              <Button variant="outline">Apply for Accreditation</Button>
+            <Link to="/institution/register">
+              <Button variant="outline" data-testid="apply-accreditation-btn">Apply for Accreditation</Button>
             </Link>
           </div>
         </div>
