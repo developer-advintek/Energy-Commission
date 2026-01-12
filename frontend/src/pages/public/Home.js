@@ -6,7 +6,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '..
 import { 
   Award, BookOpen, Building2, Calendar, CheckCircle, FileText, 
   Phone, Mail, MapPin, Clock, QrCode, Shield, Users, ArrowRight,
-  GraduationCap, BadgeCheck, FileSearch
+  GraduationCap, BadgeCheck, FileSearch, Globe
 } from 'lucide-react';
 
 const Home = () => {
