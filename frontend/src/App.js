@@ -48,6 +48,7 @@ import StaffBatchManagement from "./pages/staff/BatchManagement";
 // Candidate Additional Pages
 import CertificatesPage from "./pages/candidate/Certificates";
 import ResultsPage from "./pages/candidate/Results";
+import FCCApplications from "./pages/candidate/FCCApplications";
 import CandidateInterviews from "./pages/candidate/Interviews";
 import BookingsPage from "./pages/candidate/Bookings";
 import CandidateAppeals from "./pages/candidate/Appeals";
