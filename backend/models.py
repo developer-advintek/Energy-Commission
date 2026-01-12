@@ -431,6 +431,123 @@ class InterviewEvaluation(BaseDocument):
     evaluation_date: datetime = Field(default_factory=utc_now)
 
 
+# ============ FOREIGN COMPETENCY CONVERSION (FCC) MODELS ============
+
+class FCCApplicationStatus(str, Enum):
+    DRAFT = "draft"
+    SUBMITTED = "submitted"
+    DOCUMENT_REVIEW = "document_review"
+    EXAM_SCHEDULED = "exam_scheduled"
+    EXAM_COMPLETED = "exam_completed"
+    INTERVIEW_SCHEDULED = "interview_scheduled"
+    INTERVIEW_COMPLETED = "interview_completed"
+    FINAL_REVIEW = "final_review"
+    APPROVED = "approved"
+    FAILED = "failed"
+    ARCHIVED = "archived"
+
+
+class FCCFailureStage(str, Enum):
+    WRITTEN_EXAM = "written_exam"
+    INTERVIEW = "interview"
+    FINAL_EVALUATION = "final_evaluation"
+    DOCUMENT_VERIFICATION = "document_verification"
+
+
+class FCCApplication(BaseDocument):
+    application_number: str
+    candidate_id: str
+    user_id: str
+    
+    # Foreign qualification details
+    foreign_country: str
+    foreign_qualification: str
+    foreign_institution: str
+    qualification_date: str
+    years_of_experience: int
+    
+    # Target competency
+    target_competency_class: str
+    
+    # Status and workflow
+    status: FCCApplicationStatus = FCCApplicationStatus.DRAFT
+    current_stage: str = "application"
+    is_locked: bool = False
+    
+    # Failure handling
+    failure_stage: Optional[str] = None
+    failure_reason: Optional[str] = None
+    failure_date: Optional[str] = None
+    failure_decided_by: Optional[str] = None
+    
+    # Exam & Interview references
+    written_exam_result_id: Optional[str] = None
+    interview_evaluation_id: Optional[str] = None
+    final_evaluation_id: Optional[str] = None
+    
+    # Reapplication
+    previous_application_id: Optional[str] = None
+    reapplication_eligible_date: Optional[str] = None
+    
+    # Timestamps
+    submitted_at: Optional[str] = None
+    reviewed_at: Optional[str] = None
+    completed_at: Optional[str] = None
+
+
+class FCCFinalEvaluation(BaseDocument):
+    fcc_application_id: str
+    evaluator_id: str
+    
+    # Evaluation scores
+    document_verification_score: int = 0
+    qualification_equivalency_score: int = 0
+    experience_assessment_score: int = 0
+    exam_performance_score: int = 0
+    interview_performance_score: int = 0
+    total_score: int = 0
+    
+    # Decision
+    outcome: str = "pending"  # pending, approved, failed
+    decision_reason: str = ""
+    recommendations: Optional[str] = None
+    
+    # Approval details
+    approved_competency_class: Optional[str] = None
+    conditions: Optional[List[str]] = None
+    
+    evaluation_date: datetime = Field(default_factory=utc_now)
+
+
+class FCCFailureLog(BaseDocument):
+    fcc_application_id: str
+    application_number: str
+    candidate_id: str
+    
+    failure_stage: str
+    failure_reason: str
+    failure_details: Optional[str] = None
+    
+    decided_by: str
+    decision_authority: str  # Role of the decision maker
+    decision_timestamp: datetime = Field(default_factory=utc_now)
+    
+    # Notification tracking
+    email_notification_sent: bool = False
+    email_sent_at: Optional[str] = None
+    portal_notification_sent: bool = False
+    portal_sent_at: Optional[str] = None
+    sms_notification_sent: bool = False
+    sms_sent_at: Optional[str] = None
+    
+    # Reapplication info
+    cooling_off_days: int = 90
+    reapplication_eligible_date: str
+    
+    # Immutable hash for compliance
+    record_hash: Optional[str] = None
+
+
 # ============ CERTIFICATE MODELS ============
 
 class DigitalCertificate(BaseDocument):
