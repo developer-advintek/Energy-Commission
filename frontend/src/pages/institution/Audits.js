@@ -64,6 +64,7 @@ const InstitutionAudits = () => {
   const getStatusBadge = (status) => {
     const config = {
       scheduled: { class: 'bg-blue-100 text-blue-700', label: 'Scheduled', icon: Calendar },
+      pending_payment: { class: 'bg-orange-100 text-orange-700', label: 'Payment Required', icon: Clock },
       in_progress: { class: 'bg-yellow-100 text-yellow-700', label: 'In Progress', icon: Clock },
       completed: { class: 'bg-green-100 text-green-700', label: 'Completed', icon: CheckCircle },
       cancelled: { class: 'bg-red-100 text-red-700', label: 'Cancelled', icon: XCircle }
@@ -76,6 +77,29 @@ const InstitutionAudits = () => {
         {c.label}
       </Badge>
     );
+  };
+
+  const getAuditFee = (auditType) => {
+    const fees = {
+      initial: 2000,
+      annual: 1500,
+      follow_up: 500,
+      special: 1000
+    };
+    return fees[auditType] || 1500;
+  };
+
+  const handlePayForAudit = async (audit) => {
+    setPayingAuditId(audit.id);
+    try {
+      const response = await api.post(`/institution/audits/${audit.id}/pay`);
+      toast.success(`Payment successful! Reference: ${response.data.payment_reference}`);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to process payment');
+    } finally {
+      setPayingAuditId(null);
+    }
   };
 
   const getCARStatusBadge = (status) => {
