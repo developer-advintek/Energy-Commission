@@ -69,10 +69,13 @@ class TestVerifyCertificate:
     """Test certificate verification endpoint"""
     
     def test_verify_invalid_certificate(self):
-        """Test verifying a non-existent certificate returns 404"""
+        """Test verifying a non-existent certificate returns valid=false"""
         response = requests.get(f"{BASE_URL}/api/verify/INVALID-CERT-123")
-        assert response.status_code == 404
-        print("SUCCESS: Invalid certificate returns 404")
+        assert response.status_code == 200
+        data = response.json()
+        assert data.get("valid") == False
+        assert "not found" in data.get("message", "").lower()
+        print(f"SUCCESS: Invalid certificate returns valid=false with message: {data.get('message')}")
     
     def test_verify_endpoint_exists(self):
         """Test verify endpoint exists and accepts certificate numbers"""
