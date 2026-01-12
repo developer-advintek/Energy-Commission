@@ -670,3 +670,35 @@ Technical documentation generated at `/app/docs/`:
 - Created `/app/docs/TECHNICAL_DOCUMENTATION.md` - Complete system overview (40KB)
 - Created `/app/docs/API_REFERENCE.md` - All 150+ API endpoints (24KB)
 - Created `/app/docs/DATABASE_SCHEMA.md` - All 25+ MongoDB collections (27KB)
+
+### 2026-01-12 - FCC Enhancement, Audit Payment, Batch Notifications (Session 26)
+- [x] **FCC Flow Enhancement - Staff Document Review**
+  - Added PUT `/staff/fcc/applications/{id}/document-review` endpoint
+  - Decisions: approved (→ eligibility_approved), rejected (→ failed), needs_revision
+  - Review modal in FCCManagement.js with decision dropdown, review notes, missing documents checkboxes
+  - Notifications sent to candidates on each decision
+- [x] **FCC Flow Enhancement - Candidate Exam Application**
+  - Added GET `/candidate/fcc/applications/{id}/available-sessions` endpoint
+  - Added POST `/candidate/fcc/applications/{id}/apply-exam` endpoint (selects session, moves to payment_pending)
+  - Added POST `/candidate/fcc/applications/{id}/pay` endpoint (creates booking, generates docket, moves to exam_scheduled)
+  - FCCApplications.js: "Apply for Exam" button after eligibility_approved
+  - Exam Session Selection modal with fee breakdown
+  - Payment button after session selection
+- [x] **Audit Payment for Institutions**
+  - Added POST `/institution/audits/{id}/pay` endpoint
+  - Added GET `/institution/audits/{id}/payment-details` endpoint
+  - Fee structure: Initial (RM 2000), Annual (RM 1500), Follow-up (RM 500), Special (RM 1000)
+  - Institution Audits.js: Payment section with fee breakdown and "Pay Now" button
+  - Payment reference generated and stored
+- [x] **Staff Notifications on Batch Upload**
+  - Verified existing `notify_users_by_role` call in batch upload/submit endpoints
+  - Notifications sent to super_admin and st_staff when batches are uploaded
+- [x] **Testing**: 16/18 backend tests passed (2 skipped due to no exam sessions), 100% frontend verified
+
+### API Endpoints Added (Session 26)
+- PUT `/api/staff/fcc/applications/{id}/document-review` - Staff document review decision
+- GET `/api/candidate/fcc/applications/{id}/available-sessions` - Get available exam sessions
+- POST `/api/candidate/fcc/applications/{id}/apply-exam` - Apply for exam after eligibility
+- POST `/api/candidate/fcc/applications/{id}/pay` - Pay for exam and confirm booking
+- POST `/api/institution/audits/{id}/pay` - Pay for scheduled audit
+- GET `/api/institution/audits/{id}/payment-details` - Get audit payment details
