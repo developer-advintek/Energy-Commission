@@ -73,6 +73,15 @@ const FCCManagement = () => {
     failure_details: ''
   });
 
+  // Document Review state
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [reviewForm, setReviewForm] = useState({
+    decision: '',
+    review_notes: '',
+    missing_documents: []
+  });
+  const [reviewing, setReviewing] = useState(false);
+
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
