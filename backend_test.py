@@ -1213,6 +1213,9 @@ class STEnergyAPITester:
             # Test P1 & P2 features (requires admin token)
             if admin_login_success:
                 self.test_p1_p2_features()
+                
+                # Test FCC Failure Handling Workflow
+                self.test_fcc_failure_handling_workflow()
         
         # Print summary
         self.print_summary()
