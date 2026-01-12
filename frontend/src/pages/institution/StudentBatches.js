@@ -613,6 +613,41 @@ const StudentBatches = () => {
                 </TableBody>
               </Table>
             )}
+            
+            {/* Action Buttons */}
+            {selectedBatch && (
+              <div className="flex justify-end gap-2 pt-4 border-t">
+                {selectedBatch.status === 'draft' && (
+                  <Button 
+                    onClick={() => submitBatchForReview(selectedBatch.id)}
+                    disabled={submittingBatch}
+                    data-testid="submit-for-review-btn"
+                  >
+                    {submittingBatch ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                    )}
+                    Submit for Review
+                  </Button>
+                )}
+                {selectedBatch.status === 'approved' && selectedBatch.payment_status !== 'completed' && (
+                  <Button 
+                    onClick={() => payForBatch(selectedBatch)}
+                    disabled={payingBatchId === selectedBatch.id}
+                    className="bg-green-600 hover:bg-green-700"
+                    data-testid="pay-batch-btn"
+                  >
+                    {payingBatchId === selectedBatch.id ? (
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    ) : (
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                    )}
+                    Pay RM {calculateBatchFees(selectedBatch).total.toFixed(2)}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         </DialogContent>
       </Dialog>
