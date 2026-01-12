@@ -640,3 +640,33 @@ Technical documentation generated at `/app/docs/`:
 
 ### API Endpoints Added (Session 24)
 - POST `/api/fcc/register` - Public FCC registration (atomic: user + candidate + fcc_application)
+
+### 2026-01-12 - P0/P1/P2 Module Fixes (Session 25)
+- [x] **P0: Home Page Fixes**
+  - Fixed "Verify {cert_no}" label to proper "Verify Certificate" text
+  - "Apply for Accreditation" button now redirects to `/institution/register`
+- [x] **P0: Candidate Profile - Candidate ID Display**
+  - Candidate ID shown prominently at top of System Identifiers section
+  - Blue highlighted card with Copy button for easy reference
+  - Institution ID also prominently displayed for institution admins
+- [x] **P0: Enforcement Module - Application ID Support**
+  - Backend accepts Application ID for candidate enforcements
+  - Automatically looks up candidate from application record
+  - Accepts Institution ID format (INST-XXX) for institution enforcements
+  - Clear error messages when IDs not found
+  - UI updated with proper labels and helper text
+- [x] **P1: Audit CAR Modal**
+  - Replaced browser prompt with proper modal dialog
+  - Fields: Non-Compliance Description, Severity, Due Days
+  - Create CAR button functional and clickable
+- [x] **P2: Institution Batch Fee Breakdown**
+  - Batch view shows exam type, student count, fee per student
+  - Total payable amount displayed
+  - Payment button enabled after batch approval
+  - Submit for Review button for draft batches
+- [x] **Testing**: 15/15 backend tests passed, all frontend verifications passed
+
+### Technical Documentation (Session 25)
+- Created `/app/docs/TECHNICAL_DOCUMENTATION.md` - Complete system overview (40KB)
+- Created `/app/docs/API_REFERENCE.md` - All 150+ API endpoints (24KB)
+- Created `/app/docs/DATABASE_SCHEMA.md` - All 25+ MongoDB collections (27KB)
