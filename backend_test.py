@@ -1132,6 +1132,22 @@ class STEnergyAPITester:
         
         if success and 'access_token' in response:
             candidate2_token = response['access_token']
+            
+            # Set active role for second candidate
+            self.token = candidate2_token
+            role_data = {"role_type": "candidate"}
+            
+            role_success, role_response = self.run_test(
+                "Set Second Candidate Active Role", 
+                "POST", 
+                "auth/set-active-role", 
+                200, 
+                role_data
+            )
+            
+            if role_success and 'access_token' in role_response:
+                candidate2_token = role_response['access_token']
+            
             self.token = candidate2_token
             
             # Create and submit second FCC application
