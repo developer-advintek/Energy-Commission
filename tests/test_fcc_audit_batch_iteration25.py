@@ -55,7 +55,7 @@ class TestFCCDocumentReview:
             "last_name": "TestCandidate"
         })
         if response.status_code == 200:
-            return response.json()["access_token"]
+            token = response.json()["access_token"]
         elif response.status_code == 400 and "already registered" in response.text:
             # Login if already exists
             login_resp = requests.post(f"{BASE_URL}/api/auth/login", json={
@@ -63,9 +63,17 @@ class TestFCCDocumentReview:
                 "password": TEST_FCC_CANDIDATE_PASSWORD
             })
             assert login_resp.status_code == 200
-            return login_resp.json()["access_token"]
+            token = login_resp.json()["access_token"]
         else:
             pytest.fail(f"Failed to create FCC candidate: {response.text}")
+        
+        # Set active role to candidate
+        headers = {"Authorization": f"Bearer {token}"}
+        role_resp = requests.post(f"{BASE_URL}/api/auth/set-active-role", headers=headers, json={"role_type": "candidate"})
+        if role_resp.status_code == 200:
+            token = role_resp.json()["access_token"]
+        
+        return token
     
     def test_01_staff_fcc_applications_endpoint(self, admin_token):
         """Test staff can list FCC applications"""
