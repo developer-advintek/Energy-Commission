@@ -759,10 +759,17 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
     # Get role-specific IDs
     system_ids = {"user_id": user_id}
     
+    # Include registration_type from user record
+    if user_with_roles.get("registration_type"):
+        system_ids["registration_type"] = user_with_roles["registration_type"]
+    
     # Check for candidate profile
-    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0, "id": 1})
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0, "id": 1, "registration_type": 1})
     if candidate:
         system_ids["candidate_id"] = candidate["id"]
+        # Also check candidate's registration_type
+        if candidate.get("registration_type"):
+            system_ids["registration_type"] = candidate["registration_type"]
     
     # Check for staff profile
     staff = await db.staff.find_one({"user_id": user_id}, {"_id": 0, "id": 1, "employee_id": 1})
