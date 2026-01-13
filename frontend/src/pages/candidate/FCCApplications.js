@@ -57,7 +57,13 @@ const FCCApplications = () => {
       setApplications(response.data.applications || []);
     } catch (error) {
       console.error('Failed to fetch FCC applications:', error);
-      toast.error('Failed to load applications');
+      // Check if access denied (normal candidate trying to access FCC)
+      if (error.response?.status === 403) {
+        toast.error('FCC Applications are only available for Foreign Competency Conversion candidates');
+        // Could redirect to dashboard here if needed
+      } else {
+        toast.error('Failed to load applications');
+      }
     } finally {
       setLoading(false);
     }
