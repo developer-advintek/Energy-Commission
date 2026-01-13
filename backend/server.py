@@ -10669,7 +10669,20 @@ async def get_candidate_fcc_applications(
     """Get all FCC applications for the current candidate"""
     user_id = current_user.get("sub")
     
+    # Check if user is FCC registered
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "registration_type": 1})
     candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    
+    # Verify FCC eligibility
+    is_fcc = (user and user.get("registration_type") == "fcc") or \
+             (candidate and candidate.get("registration_type") == "fcc")
+    
+    if not is_fcc:
+        raise HTTPException(
+            status_code=403, 
+            detail="This feature is only available for Foreign Competency Conversion candidates"
+        )
+    
     if not candidate:
         return {"applications": []}
     
