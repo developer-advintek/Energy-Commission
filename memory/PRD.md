@@ -702,3 +702,35 @@ Technical documentation generated at `/app/docs/`:
 - POST `/api/candidate/fcc/applications/{id}/pay` - Pay for exam and confirm booking
 - POST `/api/institution/audits/{id}/pay` - Pay for scheduled audit
 - GET `/api/institution/audits/{id}/payment-details` - Get audit payment details
+
+### 2026-01-13 - FCC Requirements & Access Control (Session 27)
+- [x] **Requirement 1: Application Structure - FCC Only for FCC Candidates**
+  - Updated DashboardLayout.js with separate nav items for `candidate` (normal) vs `candidate_fcc`
+  - FCC candidates see: Dashboard, FCC Application, Bookings, Interviews, Results, Certificates, Appeals
+  - Normal candidates see: Dashboard, My Applications, Bookings, Interviews, Results, Certificates, Appeals
+  - Navigation controlled by `registration_type` from user profile
+- [x] **Requirement 2: FCC Registration with Mandatory Documents**
+  - Rebuilt FCCRegister.js as 3-step wizard: Account → Qualification → Documents
+  - Step 3 requires 3 mandatory documents: Foreign Certificate, Identity Proof, Employment Verification
+  - File validation: PDF/JPG/PNG only, max 5MB per file
+  - Submission blocked if any document missing
+  - Added document upload endpoint: POST `/candidate/fcc/applications/{id}/documents`
+- [x] **Requirement 3: ST Staff Verification Before Exam**
+  - Staff reviews documents via FCC Management page
+  - Candidate cannot apply for exam until status = "eligibility_approved"
+  - "Apply for Exam" button disabled until staff approves documents
+- [x] **Requirement 4: Normal Candidate Restriction from FCC**
+  - Backend `/candidate/fcc/applications` GET endpoint returns 403 for non-FCC candidates
+  - Backend POST endpoint now also checks registration_type before allowing FCC application creation
+  - Frontend navigation hides FCC menu from normal candidates
+- [x] **Requirement 5: Institution Batch Upload Error Fix**
+  - Fixed error handling in StudentBatches.js handleUpload()
+  - Properly extracts user-readable messages from FastAPI validation errors
+  - Handles array errors, object errors, and string errors
+  - No more "Objects are not valid as React child" runtime errors
+- [x] **Testing**: 17/17 backend tests passed, 100% frontend verified
+
+### API Endpoints Added/Modified (Session 27)
+- POST `/api/candidate/fcc/applications/{id}/documents` - Upload mandatory FCC documents
+- GET `/api/candidate/fcc/applications/{id}/documents` - List FCC documents
+- Modified `/api/auth/me` to return `registration_type` in system_ids
