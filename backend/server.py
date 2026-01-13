@@ -3120,6 +3120,10 @@ PHOTO_DIR.mkdir(parents=True, exist_ok=True)
 PHOTO_ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png"}
 PHOTO_MAX_SIZE = 2 * 1024 * 1024  # 2MB for photos
 
+# General uploads directory for documents
+UPLOADS_DIR = Path("/app/uploads/documents")
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
 
 @api_router.post("/candidate/applications/{application_id}/photo")
 async def upload_candidate_photo(
