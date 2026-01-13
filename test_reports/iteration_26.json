@@ -1,0 +1,119 @@
+{
+  "summary": "Iteration 26 Testing Complete - FCC Requirements Verification. Backend: 16/17 tests passed (1 bug found). Frontend: All UI flows verified working. All 5 requirements tested.",
+
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /candidate/fcc/applications",
+        "issue": "Normal candidates can create FCC applications - endpoint does not check registration_type before allowing FCC application creation",
+        "priority": "HIGH",
+        "expected": "Should return 403 for non-FCC candidates",
+        "actual": "Returns 200 and creates FCC application"
+      }
+    ],
+    "minor": []
+  },
+
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+
+  "passed_tests": [
+    "API health check - operational",
+    "FCC registration creates user, candidate, and FCC application atomically",
+    "FCC registration sets registration_type='fcc' in user and candidate records",
+    "FCC document upload endpoint exists and accepts files",
+    "FCC candidate profile returns registration_type='fcc' in system_ids",
+    "Normal candidate profile returns registration_type='normal'",
+    "Normal candidate gets 403 when accessing GET /candidate/fcc/applications",
+    "FCC candidate can access GET /candidate/fcc/applications",
+    "Staff can view FCC applications via GET /staff/fcc/applications",
+    "Staff document review endpoint exists (PUT /staff/fcc/applications/{id}/document-review)",
+    "Staff FCC dashboard stats endpoint working",
+    "Batches endpoint exists for staff",
+    "Batch upload error handling returns proper string messages",
+    "FCC application has documents field",
+    "FCC documents list endpoint working",
+    "Frontend: FCC Register page has 3-step wizard (Account → Qualification → Documents)",
+    "Frontend: FCC Register Step 1 has mandatory IC/Passport field",
+    "Frontend: FCC Register Step 3 shows mandatory documents (Foreign Certificate, Identity Proof, Employment Verification)",
+    "Frontend: FCC candidate sees 'FCC Application' menu (not 'My Applications')",
+    "Frontend: Normal candidate sees 'My Applications' menu (not 'FCC Application')",
+    "Frontend: Staff FCC Management page shows applications with Document Review stage",
+    "Frontend: Institution batch upload error handling displays user-readable strings"
+  ],
+
+  "failed_tests": [
+    {
+      "test": "Normal candidate cannot create FCC application",
+      "expected": "POST /candidate/fcc/applications should return 403 for normal candidates",
+      "actual": "Returns 200 and creates FCC application",
+      "root_cause": "create_fcc_application endpoint in server.py does not check registration_type before allowing creation"
+    }
+  ],
+
+  "test_report_links": [
+    "/app/tests/test_fcc_requirements_iteration26.py",
+    "/app/test_reports/pytest/pytest_fcc_requirements_iteration26.xml"
+  ],
+
+  "action_items": [
+    "FIX: Add registration_type check to POST /candidate/fcc/applications endpoint - should verify user is FCC registered before allowing FCC application creation (similar to GET /candidate/fcc/applications)"
+  ],
+
+  "critical_code_review_comments": [
+    "POST /candidate/fcc/applications (line ~10470) missing registration_type validation - should check if user.registration_type == 'fcc' or candidate.registration_type == 'fcc' before allowing creation, similar to the check in GET /candidate/fcc/applications (line ~10676)"
+  ],
+
+  "updated_files": [
+    "/app/tests/test_fcc_requirements_iteration26.py"
+  ],
+
+  "success_rate": {
+    "backend": "94% (16/17 tests passed)",
+    "frontend": "100% (all UI verifications passed)"
+  },
+
+  "test_credentials": {
+    "admin": "admin@st-energy.gov.my / Admin@123",
+    "fcc_candidate": "test_fcc_1768280099_cewtfy@test.com / TestPass123!",
+    "normal_candidate": "test_normal_1768280336_geohjp@test.com / TestPass123!"
+  },
+
+  "seed_data_creation": "Created FCC and normal test candidates for navigation and access control testing",
+
+  "mocked_apis": {
+    "Payment Gateway": "MOCKED - generates payment reference but no actual payment processing",
+    "Email/SMS Notifications": "MOCKED - stored in database but not sent"
+  },
+
+  "requirements_verified": {
+    "1_application_structure": {
+      "status": "WORKING",
+      "details": "FCC candidates see 'FCC Application' menu, normal candidates see 'My Applications' menu. Navigation correctly differentiated based on registration_type."
+    },
+    "2_fcc_registration_with_documents": {
+      "status": "WORKING",
+      "details": "3-step wizard implemented: Step 1 (Account with mandatory IC), Step 2 (Qualification), Step 3 (Mandatory Documents - foreign_certificate, identity_proof, employment_verification). Document upload endpoint working."
+    },
+    "3_st_staff_verification": {
+      "status": "WORKING",
+      "details": "Staff FCC Management page shows applications with Document Review stage. Staff can approve/reject/request revision via document-review endpoint."
+    },
+    "4_normal_candidate_restriction": {
+      "status": "PARTIAL",
+      "details": "GET /candidate/fcc/applications correctly returns 403 for normal candidates. However, POST /candidate/fcc/applications allows normal candidates to create FCC applications (BUG)."
+    },
+    "5_institution_batch_upload_error_fix": {
+      "status": "WORKING",
+      "details": "Error handling in StudentBatches.js properly converts error objects to user-readable strings. Handles FastAPI validation errors, string errors, and object errors."
+    }
+  },
+
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+
+  "context_for_next_testing_agent": "Iteration 26 verified 5 FCC requirements. 1 bug found: POST /candidate/fcc/applications allows normal candidates to create FCC applications - needs registration_type check. All other requirements working. Test credentials: admin@st-energy.gov.my/Admin@123, test_fcc_1768280099_cewtfy@test.com/TestPass123!, test_normal_1768280336_geohjp@test.com/TestPass123!. Payment Gateway and Email/SMS are MOCKED."
+}
