@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
@@ -10,7 +10,8 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Separator } from '../../components/ui/separator';
 import { 
   Globe, ArrowLeft, Loader2, CheckCircle, Info, User, Mail, Lock,
-  Phone, Building, Briefcase, GraduationCap, Calendar
+  Phone, Building, Briefcase, GraduationCap, Calendar, Upload, FileText,
+  XCircle, AlertTriangle
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -30,12 +31,44 @@ const COUNTRIES = [
   'France', 'Italy', 'Spain', 'India', 'China', 'Other'
 ];
 
+// Mandatory documents for FCC registration
+const MANDATORY_DOCUMENTS = [
+  { 
+    key: 'foreign_certificate', 
+    label: 'Foreign Competency Certificate', 
+    description: 'Certified copy of your foreign gas competency certificate',
+    accept: '.pdf,.jpg,.jpeg,.png'
+  },
+  { 
+    key: 'identity_proof', 
+    label: 'Proof of Identity', 
+    description: 'Passport or IC copy',
+    accept: '.pdf,.jpg,.jpeg,.png'
+  },
+  { 
+    key: 'employment_verification', 
+    label: 'Employment Verification Letter(s)', 
+    description: 'Letters from employers verifying your gas-related work experience',
+    accept: '.pdf,.jpg,.jpeg,.png'
+  }
+];
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+
 const FCCRegister = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [applicationNumber, setApplicationNumber] = useState('');
+  
+  // File input refs
+  const fileInputRefs = {
+    foreign_certificate: useRef(null),
+    identity_proof: useRef(null),
+    employment_verification: useRef(null)
+  };
   
   // Step 1: Account Information
   const [accountForm, setAccountForm] = useState({
@@ -57,6 +90,13 @@ const FCCRegister = () => {
     years_of_experience: '',
     target_competency_class: ''
   });
+  
+  // Step 3: Mandatory Documents
+  const [documents, setDocuments] = useState({
+    foreign_certificate: null,
+    identity_proof: null,
+    employment_verification: null
+  });
 
   const handleAccountChange = (field, value) => {
     setAccountForm(prev => ({ ...prev, [field]: value }));
@@ -66,6 +106,34 @@ const FCCRegister = () => {
   const handleQualificationChange = (field, value) => {
     setQualificationForm(prev => ({ ...prev, [field]: value }));
     setError('');
+  };
+
+  const handleFileChange = (docKey, event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    // Validate file type
+    const validTypes = ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'];
+    if (!validTypes.includes(file.type)) {
+      toast.error('Invalid file type. Please upload PDF, JPG, or PNG files only.');
+      return;
+    }
+    
+    // Validate file size
+    if (file.size > MAX_FILE_SIZE) {
+      toast.error('File too large. Maximum size is 5MB.');
+      return;
+    }
+    
+    setDocuments(prev => ({ ...prev, [docKey]: file }));
+    setError('');
+  };
+
+  const removeDocument = (docKey) => {
+    setDocuments(prev => ({ ...prev, [docKey]: null }));
+    if (fileInputRefs[docKey]?.current) {
+      fileInputRefs[docKey].current.value = '';
+    }
   };
 
   const validateStep1 = () => {
@@ -79,6 +147,10 @@ const FCCRegister = () => {
     }
     if (accountForm.password.length < 8) {
       setError('Password must be at least 8 characters');
+      return false;
+    }
+    if (!accountForm.ic_number) {
+      setError('IC/Passport number is required for FCC applications');
       return false;
     }
     return true;
@@ -98,23 +170,43 @@ const FCCRegister = () => {
     return true;
   };
 
+  const validateStep3 = () => {
+    const missingDocs = [];
+    for (const doc of MANDATORY_DOCUMENTS) {
+      if (!documents[doc.key]) {
+        missingDocs.push(doc.label);
+      }
+    }
+    if (missingDocs.length > 0) {
+      setError(`Missing mandatory documents: ${missingDocs.join(', ')}`);
+      return false;
+    }
+    return true;
+  };
+
+  const handleNext = () => {
+    if (step === 1 && validateStep1()) {
+      setStep(2);
+    } else if (step === 2 && validateStep2()) {
+      setStep(3);
+    }
+  };
+
   const handleSubmit = async () => {
-    if (!validateStep2()) return;
+    if (!validateStep3()) return;
     
     setLoading(true);
     setError('');
     
     try {
-      // Use the atomic FCC registration endpoint
-      const response = await axios.post(`${BACKEND_URL}/api/fcc/register`, {
-        // Account info
+      // Step 1: Register with FCC endpoint (creates user, candidate, and FCC application)
+      const registerResponse = await axios.post(`${BACKEND_URL}/api/fcc/register`, {
         email: accountForm.email,
         password: accountForm.password,
         first_name: accountForm.first_name,
         last_name: accountForm.last_name,
         phone: accountForm.phone || null,
         ic_number: accountForm.ic_number || null,
-        // Qualification info
         foreign_country: qualificationForm.foreign_country,
         foreign_qualification: qualificationForm.foreign_qualification,
         foreign_institution: qualificationForm.foreign_institution,
@@ -123,16 +215,44 @@ const FCCRegister = () => {
         target_competency_class: qualificationForm.target_competency_class
       });
       
+      const { user_id, application_id, application_number } = registerResponse.data;
+      setApplicationNumber(application_number);
+      
+      // Step 2: Login to get token
+      const loginResponse = await axios.post(`${BACKEND_URL}/api/auth/login`, {
+        email: accountForm.email,
+        password: accountForm.password
+      });
+      
+      const token = loginResponse.data.access_token;
+      
+      // Step 3: Upload mandatory documents
+      for (const doc of MANDATORY_DOCUMENTS) {
+        if (documents[doc.key]) {
+          const formData = new FormData();
+          formData.append('file', documents[doc.key]);
+          formData.append('document_type', doc.key);
+          
+          await axios.post(
+            `${BACKEND_URL}/api/candidate/fcc/applications/${application_id}/documents`,
+            formData,
+            { 
+              headers: { 
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'multipart/form-data' 
+              } 
+            }
+          );
+        }
+      }
+      
       setSuccess(true);
       toast.success('Registration and FCC application submitted successfully!');
       
-      // Redirect to login after 3 seconds
-      setTimeout(() => {
-        navigate('/login');
-      }, 3000);
-      
     } catch (err) {
-      setError(err.response?.data?.detail || 'Registration failed. Please try again.');
+      console.error('Registration error:', err);
+      const errorMsg = err.response?.data?.detail || 'Registration failed. Please try again.';
+      setError(typeof errorMsg === 'string' ? errorMsg : JSON.stringify(errorMsg));
     } finally {
       setLoading(false);
     }
@@ -147,14 +267,27 @@ const FCCRegister = () => {
               <CheckCircle className="h-8 w-8 text-green-600" />
             </div>
             <h2 className="text-2xl font-heading font-bold text-green-800 mb-2">Registration Successful!</h2>
-            <p className="text-neutral-600 mb-4">
-              Your account and Foreign Competency Conversion application have been created successfully.
+            <p className="text-neutral-600 mb-2">
+              Your Foreign Competency Conversion application has been submitted.
             </p>
-            <p className="text-sm text-neutral-500 mb-4">
-              You will receive an email confirmation shortly. Please log in to track your application status.
-            </p>
+            {applicationNumber && (
+              <p className="text-lg font-mono font-semibold text-primary-700 mb-4">
+                Application No: {applicationNumber}
+              </p>
+            )}
+            <Alert className="text-left mb-4 border-blue-200 bg-blue-50">
+              <Info className="h-4 w-4 text-blue-600" />
+              <AlertDescription className="text-blue-700 text-sm">
+                <strong>Next Steps:</strong>
+                <ol className="list-decimal ml-4 mt-2">
+                  <li>ST Staff will review your submitted documents</li>
+                  <li>You will be notified once your documents are verified</li>
+                  <li>After approval, you can apply for the written examination</li>
+                </ol>
+              </AlertDescription>
+            </Alert>
             <Link to="/login">
-              <Button className="w-full">
+              <Button className="w-full" data-testid="go-to-login-btn">
                 Go to Login
               </Button>
             </Link>
@@ -168,328 +301,384 @@ const FCCRegister = () => {
     <div className="min-h-screen bg-gradient-to-b from-primary-50 to-white py-8 px-4">
       <div className="max-w-2xl mx-auto">
         {/* Back Link */}
-        <Link to="/" className="inline-flex items-center text-primary-700 hover:text-primary-900 mb-6">
+        <Link to="/" className="inline-flex items-center text-primary-700 hover:text-primary-800 mb-6">
           <ArrowLeft className="h-4 w-4 mr-2" />
           Back to Home
         </Link>
 
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 bg-secondary-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Globe className="h-8 w-8 text-secondary-700" />
-          </div>
-          <h1 className="text-3xl font-heading font-bold text-primary-900 mb-2">
-            Foreign Competency Conversion
-          </h1>
-          <p className="text-neutral-600">
-            Convert your foreign gas competency qualification to Malaysian certification
-          </p>
-        </div>
-
-        {/* Info Banner */}
-        <Alert className="mb-6 border-blue-200 bg-blue-50">
-          <Info className="h-4 w-4 text-blue-600" />
-          <AlertDescription className="text-blue-700">
-            <strong>FCC Process:</strong> This application is for professionals with recognized foreign 
-            gas competency certifications. The process includes document verification, written examination, 
-            and interview assessment. A 90-day cooling-off period applies if unsuccessful.
-          </AlertDescription>
-        </Alert>
-
-        {/* Progress Steps */}
-        <div className="flex items-center justify-center gap-4 mb-8">
-          <div className={`flex items-center gap-2 ${step >= 1 ? 'text-primary-700' : 'text-neutral-400'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-              step >= 1 ? 'bg-primary-700 text-white' : 'bg-neutral-200'
-            }`}>1</div>
-            <span className="hidden sm:inline">Account Details</span>
-          </div>
-          <div className="w-12 h-0.5 bg-neutral-200" />
-          <div className={`flex items-center gap-2 ${step >= 2 ? 'text-primary-700' : 'text-neutral-400'}`}>
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
-              step >= 2 ? 'bg-primary-700 text-white' : 'bg-neutral-200'
-            }`}>2</div>
-            <span className="hidden sm:inline">Foreign Qualification</span>
-          </div>
-        </div>
-
-        {/* Form Card */}
         <Card>
-          <CardHeader>
-            <CardTitle>
-              {step === 1 ? 'Create Your Account' : 'Foreign Qualification Details'}
-            </CardTitle>
+          <CardHeader className="text-center">
+            <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Globe className="h-6 w-6 text-primary-700" />
+            </div>
+            <CardTitle className="text-2xl">Foreign Competency Conversion</CardTitle>
             <CardDescription>
-              {step === 1 
-                ? 'Enter your personal information to create an account'
-                : 'Provide details about your foreign gas competency qualification'
-              }
+              Register and submit your FCC application with mandatory documents
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+
+          <CardContent className="space-y-6">
+            {/* Progress Steps */}
+            <div className="flex items-center justify-center gap-2 mb-6">
+              {[1, 2, 3].map((s) => (
+                <React.Fragment key={s}>
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold ${
+                    step >= s ? 'bg-primary-600 text-white' : 'bg-neutral-200 text-neutral-500'
+                  }`}>
+                    {step > s ? <CheckCircle className="h-5 w-5" /> : s}
+                  </div>
+                  {s < 3 && <div className={`w-16 h-1 ${step > s ? 'bg-primary-600' : 'bg-neutral-200'}`} />}
+                </React.Fragment>
+              ))}
+            </div>
+            <div className="flex justify-between text-sm text-neutral-600 px-2">
+              <span className={step >= 1 ? 'text-primary-700 font-medium' : ''}>Account</span>
+              <span className={step >= 2 ? 'text-primary-700 font-medium' : ''}>Qualification</span>
+              <span className={step >= 3 ? 'text-primary-700 font-medium' : ''}>Documents</span>
+            </div>
+
             {error && (
               <Alert className="border-red-200 bg-red-50">
+                <XCircle className="h-4 w-4 text-red-600" />
                 <AlertDescription className="text-red-700">{error}</AlertDescription>
               </Alert>
             )}
 
+            {/* Step 1: Account Information */}
             {step === 1 && (
-              <>
+              <div className="space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  Account Information
+                </h3>
+                
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="first_name">First Name *</Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                      <Input
-                        id="first_name"
-                        value={accountForm.first_name}
-                        onChange={(e) => handleAccountChange('first_name', e.target.value)}
-                        className="pl-10"
-                        placeholder="Enter first name"
-                      />
-                    </div>
+                    <Label>First Name *</Label>
+                    <Input
+                      placeholder="John"
+                      value={accountForm.first_name}
+                      onChange={(e) => handleAccountChange('first_name', e.target.value)}
+                      data-testid="first-name-input"
+                    />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="last_name">Last Name *</Label>
-                    <div className="relative">
-                      <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                      <Input
-                        id="last_name"
-                        value={accountForm.last_name}
-                        onChange={(e) => handleAccountChange('last_name', e.target.value)}
-                        className="pl-10"
-                        placeholder="Enter last name"
-                      />
-                    </div>
+                    <Label>Last Name *</Label>
+                    <Input
+                      placeholder="Doe"
+                      value={accountForm.last_name}
+                      onChange={(e) => handleAccountChange('last_name', e.target.value)}
+                      data-testid="last-name-input"
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="email">Email Address *</Label>
-                  <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                    <Input
-                      id="email"
-                      type="email"
-                      value={accountForm.email}
-                      onChange={(e) => handleAccountChange('email', e.target.value)}
-                      className="pl-10"
-                      placeholder="Enter email address"
-                    />
-                  </div>
+                  <Label>IC/Passport Number *</Label>
+                  <Input
+                    placeholder="A12345678"
+                    value={accountForm.ic_number}
+                    onChange={(e) => handleAccountChange('ic_number', e.target.value)}
+                    data-testid="ic-number-input"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Mail className="h-4 w-4" />
+                    Email *
+                  </Label>
+                  <Input
+                    type="email"
+                    placeholder="john.doe@example.com"
+                    value={accountForm.email}
+                    onChange={(e) => handleAccountChange('email', e.target.value)}
+                    data-testid="email-input"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Phone className="h-4 w-4" />
+                    Phone
+                  </Label>
+                  <Input
+                    placeholder="+60123456789"
+                    value={accountForm.phone}
+                    onChange={(e) => handleAccountChange('phone', e.target.value)}
+                    data-testid="phone-input"
+                  />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="phone">Phone Number</Label>
-                    <div className="relative">
-                      <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                      <Input
-                        id="phone"
-                        value={accountForm.phone}
-                        onChange={(e) => handleAccountChange('phone', e.target.value)}
-                        className="pl-10"
-                        placeholder="+60-12-345-6789"
-                      />
-                    </div>
+                    <Label className="flex items-center gap-2">
+                      <Lock className="h-4 w-4" />
+                      Password *
+                    </Label>
+                    <Input
+                      type="password"
+                      placeholder="Min 8 characters"
+                      value={accountForm.password}
+                      onChange={(e) => handleAccountChange('password', e.target.value)}
+                      data-testid="password-input"
+                    />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="ic_number">IC/Passport Number</Label>
+                    <Label className="flex items-center gap-2">
+                      <Lock className="h-4 w-4" />
+                      Confirm Password *
+                    </Label>
                     <Input
-                      id="ic_number"
-                      value={accountForm.ic_number}
-                      onChange={(e) => handleAccountChange('ic_number', e.target.value)}
-                      placeholder="Enter IC or passport number"
+                      type="password"
+                      placeholder="Re-enter password"
+                      value={accountForm.confirmPassword}
+                      onChange={(e) => handleAccountChange('confirmPassword', e.target.value)}
+                      data-testid="confirm-password-input"
                     />
                   </div>
                 </div>
-
-                <Separator />
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="password">Password *</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                      <Input
-                        id="password"
-                        type="password"
-                        value={accountForm.password}
-                        onChange={(e) => handleAccountChange('password', e.target.value)}
-                        className="pl-10"
-                        placeholder="Min 8 characters"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="confirmPassword">Confirm Password *</Label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                      <Input
-                        id="confirmPassword"
-                        type="password"
-                        value={accountForm.confirmPassword}
-                        onChange={(e) => handleAccountChange('confirmPassword', e.target.value)}
-                        className="pl-10"
-                        placeholder="Confirm password"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </>
+              </div>
             )}
 
+            {/* Step 2: Foreign Qualification */}
             {step === 2 && (
-              <>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Country of Qualification *</Label>
-                    <Select 
-                      value={qualificationForm.foreign_country}
-                      onValueChange={(v) => handleQualificationChange('foreign_country', v)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select country" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {COUNTRIES.map((c) => (
-                          <SelectItem key={c} value={c}>{c}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Target Competency Class *</Label>
-                    <Select 
-                      value={qualificationForm.target_competency_class}
-                      onValueChange={(v) => handleQualificationChange('target_competency_class', v)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select class" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {COMPETENCY_CLASSES.map((c) => (
-                          <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+              <div className="space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <GraduationCap className="h-5 w-5" />
+                  Foreign Qualification Details
+                </h3>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Globe className="h-4 w-4" />
+                    Country of Qualification *
+                  </Label>
+                  <Select 
+                    value={qualificationForm.foreign_country} 
+                    onValueChange={(v) => handleQualificationChange('foreign_country', v)}
+                  >
+                    <SelectTrigger data-testid="country-select">
+                      <SelectValue placeholder="Select country" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COUNTRIES.map((c) => (
+                        <SelectItem key={c} value={c}>{c}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="foreign_qualification">Qualification Title *</Label>
-                  <div className="relative">
-                    <GraduationCap className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
+                  <Label className="flex items-center gap-2">
+                    <GraduationCap className="h-4 w-4" />
+                    Foreign Qualification/Certificate Name *
+                  </Label>
+                  <Input
+                    placeholder="e.g., Gas Safe Registered Engineer"
+                    value={qualificationForm.foreign_qualification}
+                    onChange={(e) => handleQualificationChange('foreign_qualification', e.target.value)}
+                    data-testid="qualification-input"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2">
+                    <Building className="h-4 w-4" />
+                    Issuing Institution/Authority *
+                  </Label>
+                  <Input
+                    placeholder="e.g., Gas Safe Register UK"
+                    value={qualificationForm.foreign_institution}
+                    onChange={(e) => handleQualificationChange('foreign_institution', e.target.value)}
+                    data-testid="institution-input"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4" />
+                      Qualification Date
+                    </Label>
                     <Input
-                      id="foreign_qualification"
-                      value={qualificationForm.foreign_qualification}
-                      onChange={(e) => handleQualificationChange('foreign_qualification', e.target.value)}
-                      className="pl-10"
-                      placeholder="e.g., Gas Safe Registered Engineer"
+                      type="date"
+                      value={qualificationForm.qualification_date}
+                      onChange={(e) => handleQualificationChange('qualification_date', e.target.value)}
+                      data-testid="qualification-date-input"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-2">
+                      <Briefcase className="h-4 w-4" />
+                      Years of Experience *
+                    </Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="5"
+                      value={qualificationForm.years_of_experience}
+                      onChange={(e) => handleQualificationChange('years_of_experience', e.target.value)}
+                      data-testid="experience-input"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="foreign_institution">Issuing Institution/Body *</Label>
-                  <div className="relative">
-                    <Building className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                    <Input
-                      id="foreign_institution"
-                      value={qualificationForm.foreign_institution}
-                      onChange={(e) => handleQualificationChange('foreign_institution', e.target.value)}
-                      className="pl-10"
-                      placeholder="e.g., Gas Safe Register UK"
-                    />
-                  </div>
+                  <Label>Target Competency Class *</Label>
+                  <Select 
+                    value={qualificationForm.target_competency_class} 
+                    onValueChange={(v) => handleQualificationChange('target_competency_class', v)}
+                  >
+                    <SelectTrigger data-testid="competency-select">
+                      <SelectValue placeholder="Select target competency" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {COMPETENCY_CLASSES.map((c) => (
+                        <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
+              </div>
+            )}
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="qualification_date">Qualification Date *</Label>
-                    <div className="relative">
-                      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                      <Input
-                        id="qualification_date"
-                        type="date"
-                        value={qualificationForm.qualification_date}
-                        onChange={(e) => handleQualificationChange('qualification_date', e.target.value)}
-                        className="pl-10"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="years_of_experience">Years of Experience *</Label>
-                    <div className="relative">
-                      <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
-                      <Input
-                        id="years_of_experience"
-                        type="number"
-                        min="0"
-                        value={qualificationForm.years_of_experience}
-                        onChange={(e) => handleQualificationChange('years_of_experience', e.target.value)}
-                        className="pl-10"
-                        placeholder="Enter years"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <Alert className="border-amber-200 bg-amber-50">
-                  <Info className="h-4 w-4 text-amber-600" />
-                  <AlertDescription className="text-amber-700 text-sm">
-                    After submission, you will need to upload supporting documents including:
-                    <ul className="list-disc list-inside mt-1">
-                      <li>Foreign competency certificate (certified copy)</li>
-                      <li>Proof of identity (passport/IC)</li>
-                      <li>Employment verification letters</li>
-                      <li>Training records and logbooks</li>
-                    </ul>
+            {/* Step 3: Mandatory Documents */}
+            {step === 3 && (
+              <div className="space-y-4">
+                <h3 className="font-semibold flex items-center gap-2">
+                  <FileText className="h-5 w-5" />
+                  Mandatory Documents
+                </h3>
+                
+                <Alert className="border-orange-200 bg-orange-50">
+                  <AlertTriangle className="h-4 w-4 text-orange-600" />
+                  <AlertDescription className="text-orange-700 text-sm">
+                    <strong>All documents below are mandatory.</strong> Your application cannot be submitted without uploading all required documents.
+                    Supported formats: PDF, JPG, PNG (max 5MB each).
                   </AlertDescription>
                 </Alert>
-              </>
+
+                {MANDATORY_DOCUMENTS.map((doc) => (
+                  <div key={doc.key} className="space-y-2 p-4 border rounded-lg">
+                    <Label className="flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <FileText className="h-4 w-4" />
+                        {doc.label} *
+                      </span>
+                      {documents[doc.key] && (
+                        <CheckCircle className="h-5 w-5 text-green-600" />
+                      )}
+                    </Label>
+                    <p className="text-xs text-neutral-500">{doc.description}</p>
+                    
+                    {documents[doc.key] ? (
+                      <div className="flex items-center justify-between p-2 bg-green-50 rounded border border-green-200">
+                        <span className="text-sm text-green-700 truncate max-w-[200px]">
+                          {documents[doc.key].name}
+                        </span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeDocument(doc.key)}
+                          className="text-red-600 hover:text-red-700"
+                        >
+                          <XCircle className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="file"
+                          ref={fileInputRefs[doc.key]}
+                          accept={doc.accept}
+                          onChange={(e) => handleFileChange(doc.key, e)}
+                          className="hidden"
+                          id={`file-${doc.key}`}
+                          data-testid={`upload-${doc.key}`}
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => fileInputRefs[doc.key].current?.click()}
+                          className="w-full"
+                        >
+                          <Upload className="h-4 w-4 mr-2" />
+                          Upload {doc.label}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {/* Summary before submission */}
+                <Separator />
+                <div className="bg-neutral-50 p-4 rounded-lg space-y-2">
+                  <h4 className="font-medium">Application Summary</h4>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+                    <span className="text-neutral-500">Name:</span>
+                    <span>{accountForm.first_name} {accountForm.last_name}</span>
+                    <span className="text-neutral-500">Country:</span>
+                    <span>{qualificationForm.foreign_country}</span>
+                    <span className="text-neutral-500">Qualification:</span>
+                    <span>{qualificationForm.foreign_qualification}</span>
+                    <span className="text-neutral-500">Target Class:</span>
+                    <span>{COMPETENCY_CLASSES.find(c => c.value === qualificationForm.target_competency_class)?.label}</span>
+                    <span className="text-neutral-500">Documents:</span>
+                    <span>{Object.values(documents).filter(Boolean).length} / {MANDATORY_DOCUMENTS.length} uploaded</span>
+                  </div>
+                </div>
+              </div>
             )}
 
+            <Separator />
+
             {/* Navigation Buttons */}
-            <div className="flex justify-between pt-4">
-              {step === 2 && (
-                <Button variant="outline" onClick={() => setStep(1)}>
+            <div className="flex justify-between">
+              {step > 1 ? (
+                <Button variant="outline" onClick={() => setStep(step - 1)}>
                   <ArrowLeft className="h-4 w-4 mr-2" />
-                  Back
+                  Previous
                 </Button>
+              ) : (
+                <div />
               )}
-              {step === 1 && (
+              
+              {step < 3 ? (
+                <Button onClick={handleNext} data-testid="next-step-btn">
+                  Next Step
+                </Button>
+              ) : (
                 <Button 
-                  className="ml-auto" 
-                  onClick={() => {
-                    if (validateStep1()) setStep(2);
-                  }}
+                  onClick={handleSubmit} 
+                  disabled={loading}
+                  className="bg-green-600 hover:bg-green-700"
+                  data-testid="submit-fcc-btn"
                 >
-                  Continue
-                  <ArrowLeft className="h-4 w-4 ml-2 rotate-180" />
-                </Button>
-              )}
-              {step === 2 && (
-                <Button onClick={handleSubmit} disabled={loading}>
                   {loading ? (
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Submitting...
+                    </>
                   ) : (
-                    <CheckCircle className="h-4 w-4 mr-2" />
+                    <>
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Submit FCC Application
+                    </>
                   )}
-                  Submit Application
                 </Button>
               )}
             </div>
+
+            {/* Info Box */}
+            <Alert className="border-primary-200 bg-primary-50">
+              <Info className="h-4 w-4 text-primary-600" />
+              <AlertDescription className="text-primary-700 text-sm">
+                After submission, ST Staff will review your documents. Once verified, you will be notified to proceed with the written examination application.
+              </AlertDescription>
+            </Alert>
           </CardContent>
         </Card>
-
-        {/* Login Link */}
-        <p className="text-center mt-6 text-neutral-600">
-          Already have an account?{' '}
-          <Link to="/login" className="text-primary-700 hover:underline font-medium">
-            Log in here
-          </Link>
-        </p>
       </div>
     </div>
   );
