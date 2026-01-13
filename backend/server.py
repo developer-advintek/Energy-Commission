@@ -10570,6 +10570,98 @@ async def submit_fcc_application(
     return {"message": "Application submitted successfully"}
 
 
+@api_router.post("/candidate/fcc/applications/{app_id}/documents")
+async def upload_fcc_document(
+    app_id: str,
+    request: Request,
+    file: UploadFile = File(...),
+    document_type: str = Form(...),
+    current_user: Dict = Depends(get_current_user)
+):
+    """Upload mandatory documents for FCC application"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    # Validate document type
+    valid_types = ["foreign_certificate", "identity_proof", "employment_verification", "other"]
+    if document_type not in valid_types:
+        raise HTTPException(status_code=400, detail=f"Invalid document type. Must be one of: {valid_types}")
+    
+    # Validate file type
+    allowed_extensions = ['.pdf', '.jpg', '.jpeg', '.png']
+    file_ext = os.path.splitext(file.filename)[1].lower()
+    if file_ext not in allowed_extensions:
+        raise HTTPException(status_code=400, detail="Invalid file type. Allowed: PDF, JPG, PNG")
+    
+    # Validate file size (5MB max)
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large. Maximum 5MB allowed.")
+    
+    # Generate unique filename
+    doc_id = generate_uuid()
+    stored_filename = f"fcc_{app_id}_{document_type}_{doc_id}{file_ext}"
+    file_path = os.path.join(UPLOADS_DIR, stored_filename)
+    
+    # Save file
+    with open(file_path, "wb") as f:
+        f.write(content)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Create document record
+    document = {
+        "id": doc_id,
+        "document_type": document_type,
+        "original_filename": file.filename,
+        "stored_filename": stored_filename,
+        "file_size": len(content),
+        "mime_type": file.content_type,
+        "uploaded_at": now,
+        "uploaded_by": user_id
+    }
+    
+    # Update FCC application with document
+    await db.fcc_applications.update_one(
+        {"id": app_id},
+        {
+            "$push": {"documents": document},
+            "$set": {"updated_at": now}
+        }
+    )
+    
+    return {
+        "message": "Document uploaded successfully",
+        "document_id": doc_id,
+        "document_type": document_type,
+        "filename": file.filename
+    }
+
+
+@api_router.get("/candidate/fcc/applications/{app_id}/documents")
+async def list_fcc_documents(
+    app_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """List documents for FCC application"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    return {"documents": application.get("documents", [])}
+
+
 @api_router.get("/candidate/fcc/applications")
 async def get_candidate_fcc_applications(
     current_user: Dict = Depends(require_role(["candidate"]))
