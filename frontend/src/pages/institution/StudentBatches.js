@@ -142,9 +142,17 @@ const StudentBatches = () => {
         formData.append('exam_type_id', selectedExamType);
         formData.append('batch_name', batchName);
         
-        await api.post('/institution/batches/upload', formData, {
+        const response = await api.post('/institution/batches/upload', formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
         });
+        
+        // Show success with details
+        const { inserted, errors } = response.data;
+        if (errors && errors.length > 0) {
+          toast.warning(`Batch created with ${inserted} students. ${errors.length} students had errors.`);
+        } else {
+          toast.success(`Batch uploaded successfully with ${inserted} students`);
+        }
       } else {
         // Manual entry
         const validStudents = manualStudents.filter(s => s.name && s.ic && s.email);
@@ -159,14 +167,43 @@ const StudentBatches = () => {
           batch_name: batchName,
           students: validStudents
         });
+        
+        toast.success('Batch created successfully');
       }
       
-      toast.success('Batch uploaded successfully');
       setUploadModal(false);
       resetUploadForm();
       fetchData();
     } catch (error) {
-      toast.error(error.response?.data?.detail || 'Failed to upload batch');
+      // Properly handle error response
+      let errorMessage = 'Failed to upload batch';
+      
+      if (error.response?.data) {
+        const errorData = error.response.data;
+        
+        // Handle FastAPI validation errors (array of objects)
+        if (Array.isArray(errorData.detail)) {
+          errorMessage = errorData.detail.map(e => {
+            if (typeof e === 'object' && e.msg) {
+              return e.msg;
+            }
+            return String(e);
+          }).join(', ');
+        } else if (typeof errorData.detail === 'string') {
+          errorMessage = errorData.detail;
+        } else if (typeof errorData.detail === 'object' && errorData.detail.msg) {
+          errorMessage = errorData.detail.msg;
+        } else if (typeof errorData === 'string') {
+          errorMessage = errorData;
+        } else if (errorData.message) {
+          errorMessage = errorData.message;
+        }
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      toast.error(errorMessage);
+      console.error('Upload error:', error);
     } finally {
       setUploading(false);
     }
