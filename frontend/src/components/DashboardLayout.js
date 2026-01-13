@@ -55,6 +55,7 @@ const navItems = {
     { label: 'Audits', icon: ClipboardCheck, path: '/staff/audits' },
     { label: 'Enforcement', icon: AlertTriangle, path: '/staff/enforcement' },
   ],
+  // Normal candidates - NO FCC menu
   candidate: [
     { label: 'Dashboard', icon: LayoutDashboard, path: '/candidate' },
     { label: 'My Applications', icon: FileText, path: '/candidate/applications' },
@@ -62,7 +63,16 @@ const navItems = {
     { label: 'My Interviews', icon: Users, path: '/candidate/interviews' },
     { label: 'My Results', icon: Award, path: '/candidate/results' },
     { label: 'My Certificates', icon: Award, path: '/candidate/certificates' },
-    { label: 'FCC Applications', icon: Globe, path: '/candidate/fcc' },
+    { label: 'Appeals', icon: Shield, path: '/candidate/appeals' },
+  ],
+  // FCC candidates - ONLY FCC Application menu (no normal applications)
+  candidate_fcc: [
+    { label: 'Dashboard', icon: LayoutDashboard, path: '/candidate' },
+    { label: 'FCC Application', icon: Globe, path: '/candidate/fcc' },
+    { label: 'My Bookings', icon: Calendar, path: '/candidate/bookings' },
+    { label: 'My Interviews', icon: Users, path: '/candidate/interviews' },
+    { label: 'My Results', icon: Award, path: '/candidate/results' },
+    { label: 'My Certificates', icon: Award, path: '/candidate/certificates' },
     { label: 'Appeals', icon: Shield, path: '/candidate/appeals' },
   ],
   institution_admin: [
