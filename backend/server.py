@@ -10475,10 +10475,23 @@ async def create_fcc_application(
     """Create a new Foreign Competency Conversion application"""
     user_id = current_user.get("sub")
     
+    # Check if user is FCC registered
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "registration_type": 1})
+    
     # Get candidate
     candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
     if not candidate:
         raise HTTPException(status_code=404, detail="Candidate profile not found")
+    
+    # Verify FCC eligibility - must be registered as FCC candidate
+    is_fcc = (user and user.get("registration_type") == "fcc") or \
+             (candidate and candidate.get("registration_type") == "fcc")
+    
+    if not is_fcc:
+        raise HTTPException(
+            status_code=403, 
+            detail="FCC applications can only be created by Foreign Competency Conversion registered candidates. Please register via the FCC registration page."
+        )
     
     # Check for existing active application
     existing = await db.fcc_applications.find_one({
