@@ -99,7 +99,21 @@ export const DashboardLayout = ({ children }) => {
   const [unreadCount, setUnreadCount] = useState(0);
 
   const role = getUserRole();
-  const items = navItems[role] || [];
+  
+  // Determine effective nav items based on role and registration type
+  const getNavItems = () => {
+    // For candidates, check if they are FCC candidates
+    if (role === 'candidate') {
+      const registrationType = user?.registration_type || user?.system_ids?.registration_type;
+      if (registrationType === 'fcc') {
+        return navItems['candidate_fcc'] || navItems['candidate'];
+      }
+      return navItems['candidate'];
+    }
+    return navItems[role] || [];
+  };
+  
+  const items = getNavItems();
 
   // Fetch user-specific notifications
   const fetchNotifications = useCallback(async () => {
