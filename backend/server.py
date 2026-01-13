@@ -795,6 +795,9 @@ async def get_me(current_user: Dict = Depends(get_current_user)):
     
     user_with_roles["system_ids"] = system_ids
     
+    # Add registration_type at top level for easy access
+    user_with_roles["registration_type"] = system_ids.get("registration_type", "normal")
+    
     return user_with_roles
 
 
