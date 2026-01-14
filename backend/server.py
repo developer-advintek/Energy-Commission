@@ -3531,31 +3531,45 @@ async def get_application(application_id: str, current_user: Dict = Depends(get_
 @api_router.get("/staff/applications")
 async def list_pending_applications(
     status: Optional[str] = None,
+    include_fcc: bool = True,
     skip: int = 0,
-    limit: int = 20,
+    limit: int = 50,
     current_user: Dict = Depends(require_role(['super_admin', 'st_staff']))
 ):
-    """List applications for staff review"""
+    """List applications for staff review (includes both normal and FCC applications)"""
     query = {}
     if status:
         query["status"] = status
     else:
         query["status"] = {"$in": ["submitted", "under_review"]}
     
-    total = await db.written_exam_applications.count_documents(query)
-    applications = await db.written_exam_applications.find(query, {"_id": 0}).sort("created_at", 1).skip(skip).limit(limit).to_list(limit)
+    # Get normal written exam applications
+    total_normal = await db.written_exam_applications.count_documents(query)
+    normal_apps = await db.written_exam_applications.find(query, {"_id": 0}).sort("created_at", 1).skip(skip).limit(limit).to_list(limit)
     
-    # Enrich with candidate and exam type info
-    for app in applications:
-        candidate = await db.candidates.find_one({"id": app["candidate_id"]}, {"_id": 0})
+    # Enrich normal applications
+    for app in normal_apps:
+        app["application_source"] = "fcc" if app.get("is_fcc_application") else "normal"
+        candidate = await db.candidates.find_one({"id": app.get("candidate_id")}, {"_id": 0})
         if candidate:
             user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "email": 1, "first_name": 1, "last_name": 1})
             app["candidate"] = {**candidate, "user": user}
         
-        exam_type = await db.exam_types.find_one({"id": app["exam_type_id"]}, {"_id": 0})
+        exam_type = await db.exam_types.find_one({"id": app.get("exam_type_id")}, {"_id": 0})
         app["exam_type"] = exam_type
+        
+        # If FCC application, get FCC details
+        if app.get("fcc_application_id"):
+            fcc_app = await db.fcc_applications.find_one({"id": app["fcc_application_id"]}, {"_id": 0})
+            if fcc_app:
+                app["fcc_details"] = {
+                    "application_number": fcc_app.get("application_number"),
+                    "foreign_country": fcc_app.get("foreign_country"),
+                    "foreign_qualification": fcc_app.get("foreign_qualification"),
+                    "target_competency_class": fcc_app.get("target_competency_class")
+                }
     
-    return {"applications": applications, "total": total, "skip": skip, "limit": limit}
+    return {"applications": normal_apps, "total": total_normal, "skip": skip, "limit": limit}
 
 
 @api_router.get("/staff/applications/{application_id}")
