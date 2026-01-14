@@ -6828,67 +6828,67 @@ async def register_institution(
         if data.admin_email and data.admin_password:
             existing_user = await db.users.find_one({"email": data.admin_email})
             if existing_user:
-            raise HTTPException(status_code=400, detail="Admin email already registered")
+                raise HTTPException(status_code=400, detail="Admin email already registered")
+            
+            user_id = generate_uuid()
+            user = {
+                "id": user_id,
+                "email": data.admin_email,
+                "password_hash": hash_password(data.admin_password),
+                "first_name": data.admin_first_name or data.contact_person.split()[0],
+                "last_name": data.admin_last_name or (data.contact_person.split()[1] if len(data.contact_person.split()) > 1 else ""),
+                "phone": data.phone,
+                "mfa_enabled": False,
+                "is_active": False,
+                "is_verified": False,
+                "failed_attempts": 0,
+                "role_ids": [institution_role["id"]],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.users.insert_one(user)
         
-        user_id = generate_uuid()
-        user = {
-            "id": user_id,
-            "email": data.admin_email,
-            "password_hash": hash_password(data.admin_password),
-            "first_name": data.admin_first_name or data.contact_person.split()[0],
-            "last_name": data.admin_last_name or (data.contact_person.split()[1] if len(data.contact_person.split()) > 1 else ""),
+        # Create institution (pending approval)
+        institution_id = generate_uuid()
+        institution_number = f"INST-{datetime.now().strftime('%Y%m%d')}-{generate_uuid()[:6].upper()}"
+        institution = {
+            "id": institution_id,
+            "institution_id": institution_number,
+            "user_id": user_id,
+            "name": data.name,
+            "registration_number": data.registration_number,
+            "address": data.address,
             "phone": data.phone,
-            "mfa_enabled": False,
-            "is_active": False,  # Inactive until ST Staff approves institution
-            "is_verified": False,
-            "failed_attempts": 0,
-            "role_ids": [institution_role["id"]],
+            "email": data.email,
+            "website": data.website,
+            "contact_person": data.contact_person,
+            "accreditation_status": "pending",
+            "is_active": False,
             "created_at": datetime.now(timezone.utc).isoformat(),
             "updated_at": datetime.now(timezone.utc).isoformat()
         }
-        await db.users.insert_one(user)
-    
-    # Create institution (pending approval)
-    institution_id = generate_uuid()
-    institution_number = f"INST-{datetime.now().strftime('%Y%m%d')}-{generate_uuid()[:6].upper()}"
-    institution = {
-        "id": institution_id,
-        "institution_id": institution_number,
-        "user_id": user_id,
-        "name": data.name,
-        "registration_number": data.registration_number,
-        "address": data.address,
-        "phone": data.phone,
-        "email": data.email,
-        "website": data.website,
-        "contact_person": data.contact_person,
-        "accreditation_status": "pending",  # Requires ST Staff approval
-        "is_active": False,  # Not active until approved
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "updated_at": datetime.now(timezone.utc).isoformat()
-    }
-    await db.institutions.insert_one(institution)
-    
-    # Notify ST Staff about new institution registration
-    staff_roles = await db.roles.find({"role_type": {"$in": ["super_admin", "st_staff"]}}, {"_id": 0, "id": 1}).to_list(100)
-    staff_role_ids = [r["id"] for r in staff_roles]
-    staff_users = await db.users.find({"role_ids": {"$in": staff_role_ids}, "is_active": True}, {"_id": 0, "id": 1}).to_list(100)
-    
-    for staff in staff_users:
-        notification = {
-            "id": generate_uuid(),
-            "user_id": staff["id"],
-            "type": "institution_registration",
-            "subject": "New Institution Registration",
-            "message": f"New institution '{data.name}' has registered and is pending approval.",
-            "reference_type": "institution",
-            "reference_id": institution_id,
-            "is_read": False,
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.notifications.insert_one(notification)
-    
-    return {"institution_id": institution_number, "message": "Institution registered successfully. Pending ST Staff approval."}
+        await db.institutions.insert_one(institution)
+        
+        # Notify ST Staff about new institution registration
+        staff_roles = await db.roles.find({"role_type": {"$in": ["super_admin", "st_staff"]}}, {"_id": 0, "id": 1}).to_list(100)
+        staff_role_ids = [r["id"] for r in staff_roles]
+        staff_users = await db.users.find({"role_ids": {"$in": staff_role_ids}, "is_active": True}, {"_id": 0, "id": 1}).to_list(100)
+        
+        for staff in staff_users:
+            notification = {
+                "id": generate_uuid(),
+                "user_id": staff["id"],
+                "type": "institution_registration",
+                "subject": "New Institution Registration",
+                "message": f"New institution '{data.name}' has registered and is pending approval.",
+                "reference_type": "institution",
+                "reference_id": institution_id,
+                "is_read": False,
+                "created_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.notifications.insert_one(notification)
+        
+        return {"institution_id": institution_number, "message": "Institution registered successfully. Pending ST Staff approval."}
     
     except HTTPException:
         raise
