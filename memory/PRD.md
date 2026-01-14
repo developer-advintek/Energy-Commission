@@ -812,3 +812,17 @@ Technical documentation generated at `/app/docs/`:
 | 5. Interview Scheduling | ✅ Complete | Staff assigns candidate to interview session |
 | 6. Interview Completion | ✅ Complete | Staff records interview result (pass/fail) |
 | 7. Final Evaluation | ✅ Complete | Staff approves/rejects, certificate issued |
+
+### 2026-01-14 - FCC Document Review Enhancement (Session 30)
+- [x] **Staff Document Viewing**
+  - Added GET `/api/staff/fcc/applications/{app_id}/documents` endpoint
+  - Returns documents array with download URLs
+  - Document Review modal now shows "Uploaded Documents" section
+  - Each document shows type, filename, upload date, and View button
+  - If no documents uploaded, shows warning alert to staff
+- [x] **Eligibility Approved Badge Color**
+  - Changed from grey to blue (bg-blue-100 text-blue-700)
+  - Updated in both FCCManagement.js (staff) and FCCApplications.js (candidate)
+  - Also added payment_pending status badge
+- [x] **Testing**: 13/13 backend tests passed, 100% frontend verified
+
