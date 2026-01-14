@@ -97,6 +97,20 @@ const FCCManagement = () => {
   });
   const [savingResult, setSavingResult] = useState(false);
 
+  // Final Evaluation state
+  const [finalEvalModalOpen, setFinalEvalModalOpen] = useState(false);
+  const [finalEvalForm, setFinalEvalForm] = useState({
+    outcome: '',
+    document_verification_score: 80,
+    qualification_equivalency_score: 80,
+    experience_assessment_score: 80,
+    exam_performance_score: 0,
+    interview_performance_score: 0,
+    decision_reason: '',
+    recommendations: ''
+  });
+  const [submittingEval, setSubmittingEval] = useState(false);
+
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
