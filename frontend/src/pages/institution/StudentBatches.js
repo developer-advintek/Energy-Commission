@@ -528,17 +528,63 @@ const StudentBatches = () => {
                       <TableCell>{batch.exam_type_name || 'N/A'}</TableCell>
                       <TableCell>{batch.student_count || 0}</TableCell>
                       <TableCell>{formatDate(batch.created_at)}</TableCell>
-                      <TableCell>{getStatusBadge(batch.status)}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          {getStatusBadge(batch.status)}
+                          {getPaymentStatusBadge(batch)}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right">
-                        <Button 
-                          size="sm" 
-                          variant="ghost" 
-                          onClick={() => viewBatchDetails(batch)}
-                          data-testid={`view-batch-${batch.id}`}
-                        >
-                          <Eye className="h-4 w-4 mr-1" />
-                          View
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            onClick={() => viewBatchDetails(batch)}
+                            data-testid={`view-batch-${batch.id}`}
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            View
+                          </Button>
+                          
+                          {/* Book Session - shown after payment completed */}
+                          {batch.payment_status === 'completed' && !batch.session_booked && (
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              className="text-purple-600 border-purple-300 hover:bg-purple-50"
+                              onClick={() => openBookSessionModal(batch)}
+                              data-testid={`book-session-${batch.id}`}
+                            >
+                              <Calendar className="h-4 w-4 mr-1" />
+                              Book Session
+                            </Button>
+                          )}
+                          
+                          {/* View Summary & Download Hall Tickets - shown after session booked */}
+                          {batch.session_booked && (
+                            <>
+                              <Button 
+                                size="sm" 
+                                variant="outline"
+                                className="text-indigo-600 border-indigo-300 hover:bg-indigo-50"
+                                onClick={() => viewSessionSummary(batch)}
+                                data-testid={`view-summary-${batch.id}`}
+                              >
+                                <FileText className="h-4 w-4 mr-1" />
+                                Summary
+                              </Button>
+                              <Button 
+                                size="sm"
+                                className="bg-green-600 hover:bg-green-700"
+                                onClick={() => downloadBulkHallTickets(batch)}
+                                data-testid={`download-tickets-${batch.id}`}
+                              >
+                                <Download className="h-4 w-4 mr-1" />
+                                Hall Tickets
+                              </Button>
+                            </>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -548,6 +594,195 @@ const StudentBatches = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Book Session Modal */}
+      <Dialog open={bookSessionModal} onOpenChange={setBookSessionModal}>
+        <DialogContent className="max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-purple-700">
+              <Calendar className="h-5 w-5" />
+              Book Exam Session
+            </DialogTitle>
+            <DialogDescription>
+              Select an exam session for all students in this batch
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedBatch && (
+            <div className="space-y-4 py-4">
+              <div className="p-3 bg-neutral-50 rounded-lg">
+                <p className="font-medium">{selectedBatch.batch_name}</p>
+                <p className="text-sm text-neutral-500">{selectedBatch.student_count} students</p>
+              </div>
+
+              {loadingSessions ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
+                  <span className="ml-2">Loading available sessions...</span>
+                </div>
+              ) : availableSessions.length === 0 ? (
+                <Alert className="border-yellow-200 bg-yellow-50">
+                  <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                  <AlertDescription className="text-yellow-700">
+                    No available exam sessions found for this exam type. Please contact ST Energy Commission.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <div className="space-y-2">
+                  <Label>Select Exam Session *</Label>
+                  <Select value={selectedSessionId} onValueChange={setSelectedSessionId}>
+                    <SelectTrigger data-testid="session-select">
+                      <SelectValue placeholder="Select an exam session" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableSessions.map((session) => (
+                        <SelectItem key={session.id} value={session.id}>
+                          <div className="flex justify-between items-center w-full">
+                            <span>{session.session_date} - {session.session_time}</span>
+                            <Badge variant="outline" className="ml-2 text-xs">
+                              {session.available_slots} slots
+                            </Badge>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {selectedSessionId && (
+                <Alert className="border-green-200 bg-green-50">
+                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  <AlertDescription className="text-green-700 text-sm">
+                    Booking this session will automatically:
+                    <ul className="list-disc list-inside mt-1">
+                      <li>Assign unique Student IDs to all students</li>
+                      <li>Generate Hall Tickets with QR codes</li>
+                      <li>Allocate exam centre and time slots</li>
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBookSessionModal(false)}>Cancel</Button>
+            <Button 
+              onClick={bookExamSession} 
+              disabled={bookingSession || !selectedSessionId}
+              className="bg-purple-600 hover:bg-purple-700"
+              data-testid="confirm-book-session"
+            >
+              {bookingSession ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Calendar className="h-4 w-4 mr-2" />}
+              Book Session for All Students
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Session Summary Modal */}
+      <Dialog open={summaryModal} onOpenChange={setSummaryModal}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-indigo-700">
+              <FileText className="h-5 w-5" />
+              Exam Session Summary
+            </DialogTitle>
+            <DialogDescription>
+              Student exam assignments and hall ticket details
+            </DialogDescription>
+          </DialogHeader>
+
+          {loadingSummary ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin" />
+              <span className="ml-2">Loading summary...</span>
+            </div>
+          ) : sessionSummary ? (
+            <div className="space-y-4 py-4">
+              {/* Summary Header */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="p-3 bg-neutral-50 rounded-lg text-center">
+                  <p className="text-xs text-neutral-500">Batch</p>
+                  <p className="font-semibold">{sessionSummary.batch_name}</p>
+                </div>
+                <div className="p-3 bg-neutral-50 rounded-lg text-center">
+                  <p className="text-xs text-neutral-500">Total Students</p>
+                  <p className="font-semibold text-lg">{sessionSummary.total_students}</p>
+                </div>
+                <div className="p-3 bg-green-50 rounded-lg text-center">
+                  <p className="text-xs text-green-600">Exam Date</p>
+                  <p className="font-semibold text-green-700">{sessionSummary.exam_date || 'Pending'}</p>
+                </div>
+                <div className="p-3 bg-purple-50 rounded-lg text-center">
+                  <p className="text-xs text-purple-600">Exam Centre</p>
+                  <p className="font-semibold text-purple-700 text-sm">{sessionSummary.exam_centre || 'Pending'}</p>
+                </div>
+              </div>
+
+              {/* Students Table */}
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Student ID</TableHead>
+                    <TableHead>Student Name</TableHead>
+                    <TableHead>Exam Centre</TableHead>
+                    <TableHead>Exam Date</TableHead>
+                    <TableHead>Exam Time</TableHead>
+                    <TableHead>Hall Ticket</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sessionSummary.students?.map((student, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-mono text-sm">{student.student_id || 'Pending'}</TableCell>
+                      <TableCell>{student.student_name}</TableCell>
+                      <TableCell className="text-sm">{student.exam_centre || 'Pending'}</TableCell>
+                      <TableCell>{student.exam_date || 'Pending'}</TableCell>
+                      <TableCell>{student.exam_time || 'Pending'}</TableCell>
+                      <TableCell>
+                        {student.hall_ticket_number ? (
+                          <Badge className="bg-green-100 text-green-700 text-xs">
+                            {student.hall_ticket_number}
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-neutral-500 text-xs">Pending</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {student.hall_ticket_number && selectedBatch && (
+                          <Button 
+                            size="sm" 
+                            variant="ghost"
+                            onClick={() => downloadIndividualHallTicket(selectedBatch.id, student.student_id, student.student_name)}
+                          >
+                            <Download className="h-3 w-3" />
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            {sessionSummary?.session_booked && selectedBatch && (
+              <Button 
+                onClick={() => downloadBulkHallTickets(selectedBatch)}
+                className="bg-green-600 hover:bg-green-700"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Download All Hall Tickets (PDF)
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setSummaryModal(false)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Upload Modal */}
       <Dialog open={uploadModal} onOpenChange={setUploadModal}>
