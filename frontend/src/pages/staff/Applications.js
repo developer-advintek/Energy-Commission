@@ -172,15 +172,31 @@ const StaffApplications = () => {
                 <CardContent className="p-6">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                        <FileText className="h-6 w-6 text-primary-900" />
+                      <div className={`w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 ${
+                        app.is_fcc_application || app.fcc_details ? 'bg-purple-100' : 'bg-primary-100'
+                      }`}>
+                        {app.is_fcc_application || app.fcc_details ? (
+                          <Globe className="h-6 w-6 text-purple-700" />
+                        ) : (
+                          <FileText className="h-6 w-6 text-primary-900" />
+                        )}
                       </div>
                       <div>
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
                           <h3 className="font-semibold">{app.exam_type?.name || 'Examination'}</h3>
                           {getStatusBadge(app.status)}
+                          {getSourceBadge(app)}
                         </div>
                         <p className="text-sm text-neutral-500 font-mono">{app.application_number}</p>
+                        
+                        {/* FCC Details */}
+                        {app.fcc_details && (
+                          <div className="mt-2 p-2 bg-purple-50 rounded text-sm">
+                            <p><strong>Foreign Country:</strong> {app.fcc_details.foreign_country}</p>
+                            <p><strong>Qualification:</strong> {app.fcc_details.foreign_qualification}</p>
+                            <p><strong>Target Class:</strong> <span className="capitalize">{app.fcc_details.target_competency_class?.replace(/_/g, ' ')}</span></p>
+                          </div>
+                        )}
                         
                         {app.candidate?.user && (
                           <div className="flex items-center gap-4 mt-2 text-sm">
