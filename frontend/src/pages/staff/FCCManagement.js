@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { 
   Globe, FileText, Clock, CheckCircle, XCircle, AlertTriangle,
   Loader2, Eye, Calendar, Award, Lock, Search, Download, RefreshCw,
-  User, BarChart3, Filter, Play, FileWarning
+  User, BarChart3, Filter, Play, FileWarning, Info
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, parseISO } from 'date-fns';
