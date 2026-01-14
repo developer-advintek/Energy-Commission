@@ -53,16 +53,25 @@ const FCCApplications = () => {
   const fetchApplications = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await api.get('/candidate/fcc/applications');
-      setApplications(response.data.applications || []);
+      // Use the enhanced dashboard endpoint
+      const response = await api.get('/candidate/fcc/dashboard');
+      if (response.data.has_applications) {
+        setApplications(response.data.applications || []);
+      } else {
+        setApplications([]);
+      }
     } catch (error) {
       console.error('Failed to fetch FCC applications:', error);
-      // Check if access denied (normal candidate trying to access FCC)
-      if (error.response?.status === 403) {
-        toast.error('FCC Applications are only available for Foreign Competency Conversion candidates');
-        // Could redirect to dashboard here if needed
-      } else {
-        toast.error('Failed to load applications');
+      // Fall back to regular endpoint
+      try {
+        const fallbackResponse = await api.get('/candidate/fcc/applications');
+        setApplications(fallbackResponse.data.applications || []);
+      } catch (fallbackError) {
+        if (fallbackError.response?.status === 403) {
+          toast.error('FCC Applications are only available for Foreign Competency Conversion candidates');
+        } else {
+          toast.error('Failed to load applications');
+        }
       }
     } finally {
       setLoading(false);
