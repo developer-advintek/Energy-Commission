@@ -277,6 +277,108 @@ const StudentBatches = () => {
     }
   };
 
+  // Session Booking Functions
+  const openBookSessionModal = async (batch) => {
+    setSelectedBatch(batch);
+    setSelectedSessionId('');
+    setBookSessionModal(true);
+    setLoadingSessions(true);
+    
+    try {
+      const response = await api.get(`/institution/batches/${batch.id}/available-sessions`);
+      setAvailableSessions(response.data.available_sessions || []);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to load available sessions');
+      setAvailableSessions([]);
+    } finally {
+      setLoadingSessions(false);
+    }
+  };
+
+  const bookExamSession = async () => {
+    if (!selectedSessionId) {
+      toast.error('Please select an exam session');
+      return;
+    }
+
+    setBookingSession(true);
+    try {
+      const formData = new FormData();
+      formData.append('session_id', selectedSessionId);
+
+      const response = await api.post(`/institution/batches/${selectedBatch.id}/book-session`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      toast.success(`Exam session booked for ${response.data.students_booked?.length || 0} students`);
+      setBookSessionModal(false);
+      fetchData();
+      
+      // Open summary modal
+      viewSessionSummary(selectedBatch);
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to book exam session');
+    } finally {
+      setBookingSession(false);
+    }
+  };
+
+  const viewSessionSummary = async (batch) => {
+    setSelectedBatch(batch);
+    setSummaryModal(true);
+    setLoadingSummary(true);
+    
+    try {
+      const response = await api.get(`/institution/batches/${batch.id}/session-summary`);
+      setSessionSummary(response.data);
+    } catch (error) {
+      toast.error('Failed to load session summary');
+    } finally {
+      setLoadingSummary(false);
+    }
+  };
+
+  const downloadBulkHallTickets = async (batch) => {
+    try {
+      toast.info('Generating hall tickets...');
+      const response = await api.get(`/institution/batches/${batch.id}/hall-tickets/bulk`, {
+        responseType: 'blob'
+      });
+      
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `hall_tickets_${batch.batch_number || batch.id}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Hall tickets downloaded successfully');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to download hall tickets');
+    }
+  };
+
+  const downloadIndividualHallTicket = async (batchId, studentId, studentName) => {
+    try {
+      const response = await api.get(`/institution/batches/${batchId}/students/${studentId}/hall-ticket`, {
+        responseType: 'blob'
+      });
+      
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `hall_ticket_${studentName?.replace(/\s+/g, '_') || studentId}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Hall ticket downloaded');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to download hall ticket');
+    }
+  };
+
   const calculateBatchFees = (batch) => {
     const examType = examTypes.find(t => t.id === batch.exam_type_id);
     if (!examType) return { perStudent: 0, total: 0 };
