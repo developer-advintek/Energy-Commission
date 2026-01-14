@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '../../components/ui/dialog';
 import { 
   ChevronLeft, Calendar, MapPin, Users, Clock, UserCheck, UserPlus,
-  CheckCircle, XCircle, Loader2, Send, Award, ClipboardCheck
+  CheckCircle, XCircle, Loader2, Send, Award, ClipboardCheck, Globe
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, parseISO } from 'date-fns';
