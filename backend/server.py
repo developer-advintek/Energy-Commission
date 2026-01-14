@@ -5844,52 +5844,56 @@ async def staff_assign_candidate_to_interview(
 @api_router.get("/staff/interview-sessions/{session_id}/eligible-candidates")
 async def get_eligible_candidates_for_session(
     session_id: str,
+    include_fcc: bool = True,
     current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
 ):
     """
-    FIX #1: Get candidates eligible for interview ONLY from RESULTS section.
-    Criteria:
+    Get candidates eligible for interview (includes both normal and FCC candidates).
+    Criteria for normal candidates:
     - Written Exam Result = PASS (status='pass', is_published=True)
-    - Interview Status = NOT ASSIGNED (no interview booking exists for this result)
+    - Interview Status = NOT ASSIGNED (no interview booking exists)
     - Match Exam Type with the interview session
+    
+    Criteria for FCC candidates:
+    - FCC application status = exam_completed
+    - Not yet assigned to interview session
     """
     session = await db.interview_sessions.find_one({"id": session_id}, {"_id": 0})
     if not session:
         raise HTTPException(status_code=404, detail="Session not found")
     
     exam_type_id = session.get("exam_type_id")
+    exam_type = await db.exam_types.find_one({"id": exam_type_id}, {"_id": 0})
+    target_competency_class = exam_type.get("competency_class") if exam_type else None
     
-    # FIX #1: Fetch ONLY from exam_results where status=pass AND is_published=True
-    # This is the SINGLE SOURCE OF TRUTH for interview eligibility
+    eligible_candidates = []
+    
+    # Get normal candidates from exam_results
     passed_results = await db.exam_results.find({
         "exam_type_id": exam_type_id,
         "status": "pass",
         "is_published": True
     }, {"_id": 0}).to_list(500)
     
-    eligible_candidates = []
     for result in passed_results:
         candidate_id = result.get("candidate_id")
         if not candidate_id:
             continue
         
-        # FIX #1: Check if candidate already has ANY interview booking (assigned or not)
-        # for this exam type - NOT from interview_applications
+        # Check if candidate already has interview booking
         existing_interview = await db.interview_bookings.find_one({
             "candidate_id": candidate_id,
             "status": {"$nin": ["cancelled"]}
         })
         
-        # Also check if there's an interview booking linked to this specific result
         existing_for_result = await db.interview_bookings.find_one({
             "result_id": result["id"],
             "status": {"$nin": ["cancelled"]}
         })
         
         if existing_interview or existing_for_result:
-            continue  # Already assigned to an interview - skip
+            continue
         
-        # Get candidate and user info
         candidate = await db.candidates.find_one({"id": candidate_id}, {"_id": 0})
         if not candidate:
             continue
@@ -5898,20 +5902,63 @@ async def get_eligible_candidates_for_session(
         if not user:
             continue
         
-        # Get application number for reference
-        application = await db.written_exam_applications.find_one({"id": result.get("application_id")}, {"_id": 0, "application_number": 1})
+        application = await db.written_exam_applications.find_one({"id": result.get("application_id")}, {"_id": 0, "application_number": 1, "is_fcc_application": 1})
         
         eligible_candidates.append({
             "candidate_id": candidate_id,
-            "result_id": result["id"],  # Use result_id instead of interview_app_id
+            "result_id": result["id"],
             "application_id": result.get("application_id"),
             "application_number": application.get("application_number") if application else "N/A",
             "name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
             "email": user.get("email"),
             "written_score": result.get("percentage"),
             "exam_date": result.get("graded_at"),
-            "source": "results"  # Indicate source is Results section
+            "source": "results",
+            "candidate_type": "fcc" if application and application.get("is_fcc_application") else "normal",
+            "is_fcc": bool(application and application.get("is_fcc_application"))
         })
+    
+    # Include FCC candidates with exam_completed status if requested
+    if include_fcc and target_competency_class:
+        fcc_apps = await db.fcc_applications.find({
+            "status": "exam_completed",
+            "target_competency_class": target_competency_class,
+            "interview_session_id": {"$exists": False}
+        }, {"_id": 0}).to_list(100)
+        
+        for fcc_app in fcc_apps:
+            candidate = await db.candidates.find_one({"id": fcc_app.get("candidate_id")}, {"_id": 0})
+            if not candidate:
+                continue
+            
+            user = await db.users.find_one({"id": candidate["user_id"]}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+            if not user:
+                continue
+            
+            # Get exam result if available
+            exam_result = None
+            if fcc_app.get("booking_id"):
+                exam_result = await db.exam_results.find_one({
+                    "booking_id": fcc_app["booking_id"],
+                    "status": "pass",
+                    "is_published": True
+                }, {"_id": 0, "percentage": 1, "graded_at": 1})
+            
+            eligible_candidates.append({
+                "candidate_id": candidate["id"],
+                "fcc_application_id": fcc_app["id"],
+                "application_id": fcc_app.get("exam_application_id"),
+                "application_number": fcc_app.get("application_number"),
+                "name": f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+                "email": user.get("email"),
+                "written_score": exam_result.get("percentage") if exam_result else fcc_app.get("exam_score"),
+                "exam_date": exam_result.get("graded_at") if exam_result else fcc_app.get("updated_at"),
+                "source": "fcc_application",
+                "candidate_type": "fcc",
+                "is_fcc": True,
+                "foreign_country": fcc_app.get("foreign_country"),
+                "target_competency_class": fcc_app.get("target_competency_class")
+            })
     
     return {"eligible_candidates": eligible_candidates}
 
