@@ -430,6 +430,30 @@ const FCCApplications = () => {
                           </AlertDescription>
                         </Alert>
                       )}
+
+                      {/* Approved */}
+                      {app.status === 'approved' && (
+                        <Alert className="mt-4 border-green-200 bg-green-50">
+                          <CheckCircle className="h-4 w-4 text-green-600" />
+                          <AlertDescription className="text-green-700">
+                            <strong>Congratulations!</strong> Your FCC application has been approved. 
+                            Your competency certificate will be issued shortly. Check your notifications for details.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      {/* Failed */}
+                      {app.status === 'failed' && (
+                        <Alert className="mt-4 border-red-200 bg-red-50">
+                          <XCircle className="h-4 w-4 text-red-600" />
+                          <AlertDescription className="text-red-700">
+                            <strong>Application Not Approved.</strong> Unfortunately, your FCC application was not successful. 
+                            {app.reapplication_eligible_date && (
+                              <> You may reapply after {new Date(app.reapplication_eligible_date).toLocaleDateString()}.</>
+                            )}
+                          </AlertDescription>
+                        </Alert>
+                      )}
                     </div>
 
                     <div className="flex gap-2">
