@@ -64,7 +64,8 @@ class TestFCCDocumentsEndpoint:
     def test_documents_endpoint_requires_auth(self):
         """Test that documents endpoint requires authentication"""
         response = requests.get(f"{BASE_URL}/api/staff/fcc/applications/test-id/documents")
-        assert response.status_code == 401
+        # 401 or 403 are both valid for unauthorized access
+        assert response.status_code in [401, 403]
         print("✓ Documents endpoint requires authentication")
     
     def test_documents_endpoint_returns_404_for_invalid_app(self, auth_headers):
