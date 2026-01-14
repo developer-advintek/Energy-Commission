@@ -11494,6 +11494,308 @@ async def get_fcc_available_sessions(
     }
 
 
+# ============ FCC INTERVIEW SCHEDULING ============
+
+@api_router.get("/candidate/fcc/applications/{app_id}/interview-eligibility")
+async def check_fcc_interview_eligibility(
+    app_id: str,
+    current_user: Dict = Depends(get_current_user)
+):
+    """Check if FCC candidate is eligible for interview booking (passed written exam)"""
+    user_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    if application.get("user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    
+    # Check if exam_completed status (passed written exam)
+    if application.get("status") == "exam_completed":
+        # Check for existing interview booking
+        booking_id = application.get("booking_id")
+        if booking_id:
+            exam_booking = await db.exam_bookings.find_one({"id": booking_id}, {"_id": 0})
+            if exam_booking:
+                # Check exam result
+                result = await db.exam_results.find_one({
+                    "booking_id": booking_id,
+                    "status": "pass",
+                    "is_published": True
+                }, {"_id": 0})
+                
+                if result:
+                    return {
+                        "eligible": True,
+                        "status": "exam_completed",
+                        "exam_score": result.get("score"),
+                        "message": "You have passed the written examination. Please wait for staff to assign you to an interview session."
+                    }
+        
+        return {
+            "eligible": True,
+            "status": "exam_completed",
+            "message": "Your written exam has been completed. Please wait for staff to assign you to an interview session."
+        }
+    
+    if application.get("status") == "interview_scheduled":
+        return {
+            "eligible": False,
+            "status": "interview_scheduled",
+            "message": "You have been assigned to an interview session. Please check your notifications for details."
+        }
+    
+    if application.get("status") == "interview_completed":
+        return {
+            "eligible": False,
+            "status": "interview_completed",
+            "message": "Your interview has been completed. Please wait for the final evaluation."
+        }
+    
+    return {
+        "eligible": False,
+        "status": application.get("status"),
+        "message": "You must pass the written examination before interview scheduling."
+    }
+
+
+@api_router.get("/staff/fcc/interview-eligible")
+async def get_fcc_interview_eligible_candidates(
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get FCC candidates eligible for interview assignment (exam_completed status)"""
+    
+    # Get FCC applications in exam_completed status
+    applications = await db.fcc_applications.find({
+        "status": "exam_completed",
+        "interview_session_id": {"$exists": False}
+    }, {"_id": 0}).sort("updated_at", 1).to_list(100)
+    
+    eligible_candidates = []
+    for app in applications:
+        user = await db.users.find_one({"id": app.get("user_id")}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+        candidate = await db.candidates.find_one({"user_id": app.get("user_id")}, {"_id": 0, "id": 1, "candidate_id": 1})
+        
+        # Get exam result if available
+        exam_result = None
+        booking_id = app.get("booking_id")
+        if booking_id:
+            result = await db.exam_results.find_one({
+                "booking_id": booking_id,
+                "status": "pass",
+                "is_published": True
+            }, {"_id": 0, "score": 1, "grade": 1})
+            exam_result = result
+        
+        eligible_candidates.append({
+            "fcc_application_id": app.get("id"),
+            "application_number": app.get("application_number"),
+            "candidate_id": candidate.get("id") if candidate else None,
+            "candidate_display_id": candidate.get("candidate_id") if candidate else None,
+            "candidate_name": f"{user.get('first_name', '')} {user.get('last_name', '')}" if user else "Unknown",
+            "candidate_email": user.get("email") if user else None,
+            "target_competency_class": app.get("target_competency_class"),
+            "foreign_country": app.get("foreign_country"),
+            "exam_score": exam_result.get("score") if exam_result else None,
+            "exam_grade": exam_result.get("grade") if exam_result else None,
+            "exam_completed_at": app.get("updated_at")
+        })
+    
+    return {
+        "eligible_candidates": eligible_candidates,
+        "count": len(eligible_candidates)
+    }
+
+
+@api_router.post("/staff/fcc/assign-interview")
+async def assign_fcc_interview(
+    fcc_application_id: str = Form(...),
+    interview_session_id: str = Form(...),
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Assign FCC candidate to an interview session"""
+    staff_id = current_user.get("sub")
+    
+    # Get FCC application
+    application = await db.fcc_applications.find_one({"id": fcc_application_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="FCC application not found")
+    
+    if application.get("status") != "exam_completed":
+        raise HTTPException(status_code=400, detail="Candidate must have completed the written exam first")
+    
+    if application.get("interview_session_id"):
+        raise HTTPException(status_code=400, detail="Candidate already assigned to an interview session")
+    
+    # Get interview session
+    session = await db.interview_sessions.find_one({"id": interview_session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Interview session not found")
+    
+    if session.get("status") not in ["scheduled", "open"]:
+        raise HTTPException(status_code=400, detail="Interview session is not open for booking")
+    
+    # Check capacity
+    if session.get("booked_count", 0) >= session.get("capacity", 30):
+        raise HTTPException(status_code=400, detail="Interview session is full")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    user_id = application.get("user_id")
+    candidate = await db.candidates.find_one({"user_id": user_id}, {"_id": 0})
+    
+    # Create interview booking
+    booking_id = generate_uuid()
+    booking = {
+        "id": booking_id,
+        "session_id": interview_session_id,
+        "candidate_id": candidate.get("id") if candidate else None,
+        "fcc_application_id": fcc_application_id,
+        "status": "confirmed",
+        "booking_type": "fcc_interview",
+        "created_at": now,
+        "updated_at": now,
+        "assigned_by": staff_id
+    }
+    await db.interview_bookings.insert_one(booking)
+    
+    # Update session booked count
+    await db.interview_sessions.update_one(
+        {"id": interview_session_id},
+        {"$inc": {"booked_count": 1}}
+    )
+    
+    # Update FCC application
+    await db.fcc_applications.update_one(
+        {"id": fcc_application_id},
+        {"$set": {
+            "status": "interview_scheduled",
+            "current_stage": "interview",
+            "interview_session_id": interview_session_id,
+            "interview_booking_id": booking_id,
+            "interview_assigned_at": now,
+            "interview_assigned_by": staff_id,
+            "updated_at": now
+        }}
+    )
+    
+    # Notify candidate
+    await create_notification(
+        user_id=user_id,
+        subject="FCC Interview Scheduled",
+        message=f"You have been assigned to an interview session for your Foreign Competency Conversion application ({application.get('application_number')}). Session Date: {session.get('session_date')} at {session.get('session_time')}. Venue: {session.get('venue', 'TBD')}. Please arrive 30 minutes early.",
+        event_type="fcc_interview_scheduled",
+        reference_type="fcc_application",
+        reference_id=fcc_application_id
+    )
+    
+    # Get user details for response
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+    
+    return {
+        "message": "Candidate assigned to interview session successfully",
+        "booking_id": booking_id,
+        "fcc_application_id": fcc_application_id,
+        "application_number": application.get("application_number"),
+        "candidate_name": f"{user.get('first_name', '')} {user.get('last_name', '')}" if user else "Unknown",
+        "session_date": session.get("session_date"),
+        "session_time": session.get("session_time"),
+        "venue": session.get("venue")
+    }
+
+
+@api_router.post("/staff/fcc/applications/{app_id}/complete-interview")
+async def complete_fcc_interview(
+    app_id: str,
+    passed: bool = Form(...),
+    interview_score: int = Form(None),
+    interview_notes: str = Form(None),
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff", "interviewer"]))
+):
+    """Mark FCC interview as completed and record result"""
+    staff_id = current_user.get("sub")
+    
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="FCC application not found")
+    
+    if application.get("status") != "interview_scheduled":
+        raise HTTPException(status_code=400, detail="Interview must be scheduled first")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    user_id = application.get("user_id")
+    
+    # Update interview booking
+    if application.get("interview_booking_id"):
+        await db.interview_bookings.update_one(
+            {"id": application.get("interview_booking_id")},
+            {"$set": {
+                "status": "evaluated",
+                "evaluation_result": "pass" if passed else "fail",
+                "evaluation_score": interview_score,
+                "evaluation_notes": interview_notes,
+                "evaluated_at": now,
+                "evaluated_by": staff_id,
+                "updated_at": now
+            }}
+        )
+    
+    new_status = "interview_completed" if passed else "failed"
+    new_stage = "final_review" if passed else "interview"
+    
+    update_data = {
+        "status": new_status,
+        "current_stage": new_stage,
+        "interview_result": "pass" if passed else "fail",
+        "interview_score": interview_score,
+        "interview_notes": interview_notes,
+        "interview_completed_at": now,
+        "interview_evaluated_by": staff_id,
+        "updated_at": now
+    }
+    
+    if not passed:
+        update_data["is_locked"] = True
+        update_data["failure_stage"] = "interview"
+        update_data["failure_date"] = now
+        update_data["failure_reason"] = interview_notes or "Interview score below passing threshold"
+        update_data["reapplication_eligible_date"] = (datetime.now(timezone.utc) + timedelta(days=90)).isoformat()
+    
+    await db.fcc_applications.update_one(
+        {"id": app_id},
+        {"$set": update_data}
+    )
+    
+    # Notify candidate
+    if passed:
+        await create_notification(
+            user_id=user_id,
+            subject="FCC Interview Passed",
+            message=f"Congratulations! You have passed the interview for your Foreign Competency Conversion application ({application.get('application_number')}). Your application is now under final review.",
+            event_type="fcc_interview_passed",
+            reference_type="fcc_application",
+            reference_id=app_id
+        )
+    else:
+        await create_notification(
+            user_id=user_id,
+            subject="FCC Interview Result",
+            message=f"Unfortunately, your interview for the Foreign Competency Conversion application ({application.get('application_number')}) was not successful. You may reapply after 90 days.",
+            event_type="fcc_interview_failed",
+            reference_type="fcc_application",
+            reference_id=app_id
+        )
+    
+    return {
+        "message": "Interview result recorded successfully",
+        "fcc_application_id": app_id,
+        "interview_result": "pass" if passed else "fail",
+        "new_status": new_status
+    }
+
+
 # ============ AUDIT PAYMENT ============
 
 @api_router.post("/institution/audits/{audit_id}/pay")
