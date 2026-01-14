@@ -6738,24 +6738,29 @@ async def list_candidate_interviews(
 
 # ============ INSTITUTION ENDPOINTS ============
 
+class InstitutionRegisterRequest(BaseModel):
+    """Institution registration request"""
+    name: str
+    registration_number: str
+    address: str
+    phone: str
+    email: EmailStr
+    contact_person: str
+    website: Optional[str] = None
+    admin_email: Optional[str] = None
+    admin_password: Optional[str] = None
+    admin_first_name: Optional[str] = None
+    admin_last_name: Optional[str] = None
+
+
 @api_router.post("/institutions/register")
 async def register_institution(
-    name: str,
-    registration_number: str,
-    address: str,
-    phone: str,
-    email: EmailStr,
-    contact_person: str,
-    website: Optional[str] = None,
-    admin_email: Optional[str] = None,
-    admin_password: Optional[str] = None,
-    admin_first_name: Optional[str] = None,
-    admin_last_name: Optional[str] = None,
+    data: InstitutionRegisterRequest,
     request: Request = None
 ):
     """Register a new institution (pending ST Staff approval)"""
     # Check if registration number exists
-    existing = await db.institutions.find_one({"registration_number": registration_number})
+    existing = await db.institutions.find_one({"registration_number": data.registration_number})
     if existing:
         raise HTTPException(status_code=400, detail="Registration number already exists")
     
@@ -6784,19 +6789,19 @@ async def register_institution(
     
     # Create admin user if credentials provided (user is created but inactive until ST approval)
     user_id = None
-    if admin_email and admin_password:
-        existing_user = await db.users.find_one({"email": admin_email})
+    if data.admin_email and data.admin_password:
+        existing_user = await db.users.find_one({"email": data.admin_email})
         if existing_user:
             raise HTTPException(status_code=400, detail="Admin email already registered")
         
         user_id = generate_uuid()
         user = {
             "id": user_id,
-            "email": admin_email,
-            "password_hash": hash_password(admin_password),
-            "first_name": admin_first_name or contact_person.split()[0],
-            "last_name": admin_last_name or (contact_person.split()[1] if len(contact_person.split()) > 1 else ""),
-            "phone": phone,
+            "email": data.admin_email,
+            "password_hash": hash_password(data.admin_password),
+            "first_name": data.admin_first_name or data.contact_person.split()[0],
+            "last_name": data.admin_last_name or (data.contact_person.split()[1] if len(data.contact_person.split()) > 1 else ""),
+            "phone": data.phone,
             "mfa_enabled": False,
             "is_active": False,  # Inactive until ST Staff approves institution
             "is_verified": False,
