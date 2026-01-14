@@ -1,7 +1,7 @@
 {
   "test_run": {
     "timestamp": "2026-01-08T05:51:23.717034",
-    "base_url": "https://enercom-exams.preview.emergentagent.com",
+    "base_url": "https://st-exam-portal.preview.emergentagent.com",
     "total_tests": 66,
     "passed_tests": 50,
     "failed_tests": 16,

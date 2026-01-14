@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 
 class FCCFailureHandlingTester:
-    def __init__(self, base_url="https://enercom-exams.preview.emergentagent.com"):
+    def __init__(self, base_url="https://st-exam-portal.preview.emergentagent.com"):
         self.base_url = base_url
         self.admin_token = None
         self.candidate_token = None

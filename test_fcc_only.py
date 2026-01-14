@@ -8,7 +8,7 @@ import json
 from datetime import datetime
 
 def test_fcc_debug():
-    base_url = "https://enercom-exams.preview.emergentagent.com"
+    base_url = "https://st-exam-portal.preview.emergentagent.com"
     
     # Step 1: Create candidate
     print("Step 1: Creating candidate...")
