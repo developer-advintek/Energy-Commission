@@ -6889,13 +6889,13 @@ async def register_institution(
         await db.notifications.insert_one(notification)
     
     return {"institution_id": institution_number, "message": "Institution registered successfully. Pending ST Staff approval."}
-
-except HTTPException:
-    raise
-except Exception as e:
-    import logging
-    logging.error(f"Institution registration error: {str(e)}")
-    raise HTTPException(status_code=500, detail="An error occurred during registration. Please try again.")
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        import logging
+        logging.error(f"Institution registration error: {str(e)}")
+        raise HTTPException(status_code=500, detail="An error occurred during registration. Please try again.")
 
 
 @api_router.get("/institutions")
