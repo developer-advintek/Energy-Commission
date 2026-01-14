@@ -867,3 +867,63 @@ Technical documentation generated at `/app/docs/`:
 - GET `/api/student/exam-details` - Student's exam booking details
 - GET `/api/student/hall-ticket/download` - Student download own hall ticket
 
+
+### 2026-01-14 - FCC Workflow Enhancement (Session 32)
+- [x] **Target Competency Class Locking**
+  - Selected during FCC registration, persisted as locked source of truth
+  - `competency_class_locked: true` on auto-created exam applications
+  - Cannot be changed by candidate throughout lifecycle
+- [x] **ST Staff Review & Application Visibility**
+  - FCC applications visible in Staff Applications page with purple "FCC Application" badge
+  - Globe icon distinguishes FCC from normal applications
+  - FCC details section shows: Foreign Country, Qualification, Target Class
+  - Full review capabilities: document verification, approval/rejection, audit logs
+- [x] **Auto Exam Application Creation (Post Approval)**
+  - On document approval, automatically creates exam application (WEA-FCC-*)
+  - Pre-fills and locks Target Competency Class
+  - Notification sent to candidate with exam application number
+  - Candidate proceeds to standard flow: photo upload, identity verification, payment, booking
+- [x] **Unified Interview Eligibility**
+  - `/staff/interview-sessions/{session_id}/eligible-candidates?include_fcc=true` returns both normal and FCC candidates
+  - FCC candidates marked with `is_fcc: true` and `candidate_type: "fcc"`
+  - Shows foreign country for FCC candidates
+- [x] **Interview Assignment with FCC Support**
+  - Interview Session Detail page shows FCC badge for FCC candidates
+  - Purple border for FCC candidate cards
+  - Foreign country displayed alongside application info
+  - Same validation, conflict checks, and status updates as normal candidates
+- [x] **FCC Candidate Dashboard**
+  - New endpoint: GET `/candidate/fcc/dashboard`
+  - Returns comprehensive status tracking:
+    - document_submitted, document_reviewed, exam_application_created
+    - payment_completed, exam_scheduled, exam_completed
+    - interview_scheduled, interview_completed, approved
+  - Includes exam_details (date, time, centre, hall ticket)
+  - Includes interview_details (date, time, venue, panel)
+  - Includes exam_result and interview_result when available
+- [x] **System Consistency**
+  - Reuses existing exam and interview engines
+  - No duplicate FCC-only workflows
+  - Maintains data integrity, role-based access, auditability
+- [x] **Testing**: 14/14 backend tests passed, 100% frontend verified
+
+### API Endpoints Modified/Added (Session 32)
+- GET `/api/staff/applications` - Now includes `is_fcc_application` flag and `fcc_details`
+- GET `/api/candidate/fcc/dashboard` - New comprehensive FCC dashboard endpoint
+- PUT `/api/staff/fcc/applications/{app_id}/approve-documents` - Now auto-creates exam application
+- GET `/api/staff/interview-sessions/{session_id}/eligible-candidates` - Now includes FCC candidates with `include_fcc=true`
+
+### FCC Workflow Summary (Complete)
+| Stage | Status | Description |
+|-------|--------|-------------|
+| 1. Registration | ✅ | Target Competency Class selected & locked |
+| 2. Document Review | ✅ | Staff reviews documents, FCC badge visible |
+| 3. Auto Exam App | ✅ | Created on document approval, competency locked |
+| 4. Payment & Booking | ✅ | Standard flow with locked competency |
+| 5. Written Exam | ✅ | Same as normal candidates |
+| 6. Interview Eligibility | ✅ | FCC candidates shown in unified list |
+| 7. Interview Assignment | ✅ | Staff assigns session, panel, date/time |
+| 8. Interview Completion | ✅ | Staff records result |
+| 9. Final Evaluation | ✅ | Staff approves/rejects |
+| 10. Certificate | ✅ | Issued on approval |
+
