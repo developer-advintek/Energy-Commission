@@ -87,11 +87,14 @@ const StudentBatches = () => {
 
   const getStatusBadge = (status) => {
     const config = {
+      draft: { class: 'bg-neutral-100 text-neutral-600', label: 'Draft', icon: Clock },
       submitted: { class: 'bg-yellow-100 text-yellow-700', label: 'Pending Review', icon: Clock },
       under_review: { class: 'bg-blue-100 text-blue-700', label: 'Under Review', icon: Clock },
       approved: { class: 'bg-green-100 text-green-700', label: 'Approved', icon: CheckCircle },
       rejected: { class: 'bg-red-100 text-red-700', label: 'Rejected', icon: XCircle },
-      payment_pending: { class: 'bg-orange-100 text-orange-700', label: 'Payment Pending', icon: AlertTriangle }
+      payment_pending: { class: 'bg-orange-100 text-orange-700', label: 'Payment Pending', icon: AlertTriangle },
+      session_booked: { class: 'bg-purple-100 text-purple-700', label: 'Session Booked', icon: Calendar },
+      hall_tickets_ready: { class: 'bg-indigo-100 text-indigo-700', label: 'Hall Tickets Ready', icon: Ticket }
     };
     const c = config[status] || { class: 'bg-neutral-100 text-neutral-600', label: status, icon: Clock };
     const Icon = c.icon;
@@ -101,6 +104,16 @@ const StudentBatches = () => {
         {c.label}
       </Badge>
     );
+  };
+
+  const getPaymentStatusBadge = (batch) => {
+    if (batch.payment_status === 'completed') {
+      return <Badge className="bg-green-100 text-green-700"><CheckCircle className="h-3 w-3 mr-1" />Payment Completed</Badge>;
+    }
+    if (batch.status === 'approved') {
+      return <Badge className="bg-orange-100 text-orange-700"><Clock className="h-3 w-3 mr-1" />Payment Pending</Badge>;
+    }
+    return null;
   };
 
   const handleFileChange = (e) => {
