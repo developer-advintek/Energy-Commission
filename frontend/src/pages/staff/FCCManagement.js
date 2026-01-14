@@ -361,6 +361,76 @@ const FCCManagement = () => {
     }
   };
 
+  // Final Evaluation handlers
+  const openFinalEvalModal = async (app) => {
+    setSelectedApp(app);
+    
+    // Pre-populate scores if available
+    const examScore = app.exam_score || 0;
+    const interviewScore = app.interview_score || 0;
+    
+    setFinalEvalForm({
+      outcome: '',
+      document_verification_score: 80,
+      qualification_equivalency_score: 80,
+      experience_assessment_score: 80,
+      exam_performance_score: examScore,
+      interview_performance_score: interviewScore,
+      decision_reason: '',
+      recommendations: ''
+    });
+    setFinalEvalModalOpen(true);
+  };
+
+  const handleSubmitFinalEval = async () => {
+    if (!finalEvalForm.outcome) {
+      toast.error('Please select an outcome (Approve or Reject)');
+      return;
+    }
+    
+    if (!finalEvalForm.decision_reason) {
+      toast.error('Please provide a decision reason');
+      return;
+    }
+
+    setSubmittingEval(true);
+    try {
+      await api.post(`/staff/fcc/applications/${selectedApp.id}/final-evaluation`, {
+        outcome: finalEvalForm.outcome,
+        document_verification_score: finalEvalForm.document_verification_score,
+        qualification_equivalency_score: finalEvalForm.qualification_equivalency_score,
+        experience_assessment_score: finalEvalForm.experience_assessment_score,
+        exam_performance_score: finalEvalForm.exam_performance_score,
+        interview_performance_score: finalEvalForm.interview_performance_score,
+        decision_reason: finalEvalForm.decision_reason,
+        recommendations: finalEvalForm.recommendations,
+        approved_competency_class: selectedApp?.target_competency_class
+      });
+      
+      const successMessage = finalEvalForm.outcome === 'approved' 
+        ? 'Application approved! Certificate will be issued.'
+        : 'Application has been rejected.';
+      toast.success(successMessage);
+      setFinalEvalModalOpen(false);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to submit final evaluation');
+    } finally {
+      setSubmittingEval(false);
+    }
+  };
+
+  const calculateTotalScore = () => {
+    const scores = [
+      finalEvalForm.document_verification_score,
+      finalEvalForm.qualification_equivalency_score,
+      finalEvalForm.experience_assessment_score,
+      finalEvalForm.exam_performance_score,
+      finalEvalForm.interview_performance_score
+    ];
+    return Math.round(scores.reduce((a, b) => a + b, 0) / 5);
+  };
+
   const openDetailModal = async (app) => {
     try {
       const response = await api.get(`/staff/fcc/applications/${app.id}`);
