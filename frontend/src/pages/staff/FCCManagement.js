@@ -588,6 +588,126 @@ const FCCManagement = () => {
             </Card>
           </TabsContent>
 
+          {/* Interview Assignment Tab */}
+          <TabsContent value="interview-assign" className="mt-4">
+            <Alert className="mb-4 border-indigo-200 bg-indigo-50">
+              <Calendar className="h-4 w-4 text-indigo-600" />
+              <AlertDescription className="text-indigo-700">
+                <strong>FCC Interview Assignment:</strong> Candidates who have passed the written examination 
+                are eligible for interview assignment. Select a candidate and assign them to an available interview session.
+              </AlertDescription>
+            </Alert>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Eligible Candidates */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Eligible for Interview ({eligibleCandidates.length})
+                  </CardTitle>
+                  <CardDescription>
+                    FCC candidates who passed the written exam and await interview assignment
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {eligibleCandidates.length === 0 ? (
+                    <div className="text-center py-8 text-neutral-500">
+                      <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-300" />
+                      <p>All eligible candidates have been assigned</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {eligibleCandidates.map((candidate) => (
+                        <div 
+                          key={candidate.fcc_application_id} 
+                          className="p-3 border rounded-lg hover:border-indigo-300 transition-colors"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="font-medium">{candidate.candidate_name}</p>
+                              <p className="text-xs text-neutral-500">{candidate.application_number}</p>
+                              <div className="flex gap-2 mt-1">
+                                <Badge variant="outline" className="text-xs">
+                                  {candidate.foreign_country}
+                                </Badge>
+                                <Badge variant="outline" className="text-xs capitalize">
+                                  {candidate.target_competency_class?.replace(/_/g, ' ')}
+                                </Badge>
+                                {candidate.exam_score && (
+                                  <Badge className="bg-green-100 text-green-700 text-xs">
+                                    Score: {candidate.exam_score}%
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <Button 
+                              size="sm" 
+                              onClick={() => openAssignModal(candidate)}
+                              data-testid={`assign-interview-${candidate.fcc_application_id}`}
+                            >
+                              <Calendar className="h-3 w-3 mr-1" />
+                              Assign
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Scheduled Interviews */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Calendar className="h-4 w-4" />
+                    Scheduled FCC Interviews
+                  </CardTitle>
+                  <CardDescription>
+                    FCC candidates with scheduled interviews awaiting evaluation
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {applications.filter(a => a.status === 'interview_scheduled').length === 0 ? (
+                    <div className="text-center py-8 text-neutral-500">
+                      <Clock className="h-8 w-8 mx-auto mb-2 text-neutral-300" />
+                      <p>No scheduled interviews</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {applications.filter(a => a.status === 'interview_scheduled').map((app) => (
+                        <div 
+                          key={app.id} 
+                          className="p-3 border rounded-lg hover:border-violet-300 transition-colors"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="font-medium">{app.candidate_name}</p>
+                              <p className="text-xs text-neutral-500">{app.application_number}</p>
+                              <Badge className="bg-violet-100 text-violet-700 text-xs mt-1">
+                                Interview Scheduled
+                              </Badge>
+                            </div>
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              onClick={() => openInterviewResultModal(app)}
+                              data-testid={`record-result-${app.id}`}
+                            >
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Record Result
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+
           <TabsContent value="failure-logs" className="mt-4">
             <Alert className="mb-4 border-amber-200 bg-amber-50">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
