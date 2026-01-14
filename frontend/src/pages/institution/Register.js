@@ -91,7 +91,7 @@ const InstitutionRegister = () => {
     
     setLoading(true);
     try {
-      const params = new URLSearchParams({
+      const payload = {
         name: formData.name,
         registration_number: formData.registration_number,
         address: formData.address,
@@ -102,17 +102,42 @@ const InstitutionRegister = () => {
         admin_password: formData.admin_password,
         admin_first_name: formData.admin_first_name,
         admin_last_name: formData.admin_last_name
+      };
+      
+      if (formData.website) payload.website = formData.website;
+      
+      const response = await axios.post(`${API_URL}/api/institutions/register`, payload, {
+        headers: { 'Content-Type': 'application/json' }
       });
-      
-      if (formData.website) params.append('website', formData.website);
-      
-      const response = await axios.post(`${API_URL}/api/institutions/register?${params}`);
       
       setInstitutionId(response.data.institution_id);
       setSuccess(true);
       toast.success('Institution registered successfully!');
     } catch (error) {
-      const message = error.response?.data?.detail || 'Registration failed. Please try again.';
+      // Handle Pydantic validation errors (array of error objects)
+      let message = 'Registration failed. Please try again.';
+      
+      if (error.response?.data?.detail) {
+        const detail = error.response.data.detail;
+        
+        // If detail is an array of validation errors
+        if (Array.isArray(detail)) {
+          const errorMessages = detail.map(err => {
+            const field = err.loc ? err.loc[err.loc.length - 1] : 'Unknown field';
+            return `${field}: ${err.msg}`;
+          });
+          message = errorMessages.join(', ');
+        } 
+        // If detail is a string
+        else if (typeof detail === 'string') {
+          message = detail;
+        }
+        // If detail is an object with a message property
+        else if (detail.msg) {
+          message = detail.msg;
+        }
+      }
+      
       toast.error(message);
       setErrors({ submit: message });
     } finally {
