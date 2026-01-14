@@ -462,7 +462,7 @@ class TestHallTicketGeneration:
             role_response = requests.post(
                 f"{BASE_URL}/api/auth/set-active-role",
                 json={"role_type": "institution_admin"},
-                headers=institution_auth
+                headers={"Authorization": f"Bearer {token}"}
             )
             if role_response.status_code == 200:
                 token = role_response.json().get("access_token", token)
