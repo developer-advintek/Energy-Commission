@@ -6803,8 +6803,7 @@ async def register_institution(
         # Get or create institution_admin role
         institution_role = await db.roles.find_one({"role_type": "institution_admin"})
         if not institution_role:
-    if not institution_role:
-        institution_role = {
+            institution_role = {
             "id": generate_uuid(),
             "role_name": "Institution Admin",
             "role_type": "institution_admin",
