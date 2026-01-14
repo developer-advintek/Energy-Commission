@@ -6747,10 +6747,35 @@ class InstitutionRegisterRequest(BaseModel):
     email: EmailStr
     contact_person: str
     website: Optional[str] = None
-    admin_email: Optional[str] = None
+    admin_email: Optional[EmailStr] = None
     admin_password: Optional[str] = None
     admin_first_name: Optional[str] = None
     admin_last_name: Optional[str] = None
+    
+    @validator('name')
+    def name_not_empty(cls, v):
+        if not v or not v.strip():
+            raise ValueError('Institution name is required')
+        return v.strip()
+    
+    @validator('registration_number')
+    def reg_number_not_empty(cls, v):
+        if not v or not v.strip():
+            raise ValueError('Registration number is required')
+        return v.strip()
+    
+    @validator('contact_person')
+    def contact_person_not_empty(cls, v):
+        if not v or not v.strip():
+            raise ValueError('Contact person is required')
+        return v.strip()
+    
+    @validator('admin_password')
+    def password_strength(cls, v, values):
+        if values.get('admin_email') and v:
+            if len(v) < 8:
+                raise ValueError('Password must be at least 8 characters')
+        return v
 
 
 @api_router.post("/institutions/register")
@@ -6759,13 +6784,25 @@ async def register_institution(
     request: Request = None
 ):
     """Register a new institution (pending ST Staff approval)"""
-    # Check if registration number exists
-    existing = await db.institutions.find_one({"registration_number": data.registration_number})
-    if existing:
-        raise HTTPException(status_code=400, detail="Registration number already exists")
-    
-    # Get or create institution_admin role
-    institution_role = await db.roles.find_one({"role_type": "institution_admin"})
+    try:
+        # Check if registration number exists
+        existing = await db.institutions.find_one({"registration_number": data.registration_number})
+        if existing:
+            raise HTTPException(status_code=400, detail="Registration number already exists")
+        
+        # Check if institution name exists
+        existing_name = await db.institutions.find_one({"name": {"$regex": f"^{data.name}$", "$options": "i"}})
+        if existing_name:
+            raise HTTPException(status_code=400, detail="Institution name already registered")
+        
+        # Check if institution email exists
+        existing_email = await db.institutions.find_one({"email": data.email})
+        if existing_email:
+            raise HTTPException(status_code=400, detail="Institution email already registered")
+        
+        # Get or create institution_admin role
+        institution_role = await db.roles.find_one({"role_type": "institution_admin"})
+        if not institution_role:
     if not institution_role:
         institution_role = {
             "id": generate_uuid(),
