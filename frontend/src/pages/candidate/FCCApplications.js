@@ -386,6 +386,50 @@ const FCCApplications = () => {
                           </AlertDescription>
                         </Alert>
                       )}
+
+                      {/* Exam Completed - Awaiting Interview Assignment */}
+                      {app.status === 'exam_completed' && (
+                        <Alert className="mt-4 border-indigo-200 bg-indigo-50">
+                          <CheckCircle className="h-4 w-4 text-indigo-600" />
+                          <AlertDescription className="text-indigo-700">
+                            <strong>Written Exam Passed!</strong> {app.exam_score && <>Score: <strong>{app.exam_score}%</strong>.</>} 
+                            Please wait for ST Staff to assign you to an interview session.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      {/* Interview Scheduled */}
+                      {app.status === 'interview_scheduled' && (
+                        <Alert className="mt-4 border-violet-200 bg-violet-50">
+                          <Calendar className="h-4 w-4 text-violet-600" />
+                          <AlertDescription className="text-violet-700">
+                            <strong>Interview Scheduled!</strong> You have been assigned to an interview session. 
+                            Check your notifications for date, time, and venue details. Please arrive 30 minutes early.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      {/* Interview Completed - Final Review */}
+                      {app.status === 'interview_completed' && (
+                        <Alert className="mt-4 border-amber-200 bg-amber-50">
+                          <CheckCircle className="h-4 w-4 text-amber-600" />
+                          <AlertDescription className="text-amber-700">
+                            <strong>Interview Completed!</strong> Your application is now under final review. 
+                            You will be notified once the final decision is made.
+                          </AlertDescription>
+                        </Alert>
+                      )}
+
+                      {/* Final Review */}
+                      {app.status === 'final_review' && (
+                        <Alert className="mt-4 border-amber-200 bg-amber-50">
+                          <Clock className="h-4 w-4 text-amber-600" />
+                          <AlertDescription className="text-amber-700">
+                            <strong>Final Review in Progress.</strong> ST Staff are reviewing your application. 
+                            You will be notified once the final decision is made.
+                          </AlertDescription>
+                        </Alert>
+                      )}
                     </div>
 
                     <div className="flex gap-2">
