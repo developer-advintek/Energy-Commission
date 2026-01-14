@@ -1208,6 +1208,60 @@ const FCCManagement = () => {
                 </div>
               </div>
 
+              {/* Uploaded Documents Section */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Uploaded Documents ({candidateDocuments.length})
+                </Label>
+                
+                {loadingDocuments ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+                    <span className="ml-2 text-sm text-neutral-500">Loading documents...</span>
+                  </div>
+                ) : candidateDocuments.length === 0 ? (
+                  <Alert className="border-yellow-200 bg-yellow-50">
+                    <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                    <AlertDescription className="text-yellow-700 text-sm">
+                      No documents uploaded by candidate yet. You may request document submission.
+                    </AlertDescription>
+                  </Alert>
+                ) : (
+                  <div className="border rounded-lg divide-y">
+                    {candidateDocuments.map((doc) => (
+                      <div key={doc.id} className="p-3 flex items-center justify-between hover:bg-neutral-50">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-blue-100 rounded">
+                            <FileText className="h-4 w-4 text-blue-600" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium">{getDocumentTypeLabel(doc.document_type)}</p>
+                            <p className="text-xs text-neutral-500">{doc.original_filename}</p>
+                            <p className="text-xs text-neutral-400">
+                              Uploaded: {doc.uploaded_at ? new Date(doc.uploaded_at).toLocaleDateString() : 'N/A'}
+                            </p>
+                          </div>
+                        </div>
+                        <a 
+                          href={`${process.env.REACT_APP_BACKEND_URL}${doc.download_url}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:text-blue-700"
+                        >
+                          <Button variant="outline" size="sm">
+                            <Eye className="h-3 w-3 mr-1" />
+                            View
+                          </Button>
+                        </a>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <Separator />
+
               <div className="space-y-2">
                 <Label>Review Decision *</Label>
                 <Select 
