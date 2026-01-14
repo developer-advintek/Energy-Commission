@@ -360,7 +360,7 @@ const FCCApplications = () => {
                           <CheckCircle className="h-4 w-4 text-teal-600" />
                           <AlertDescription className="text-teal-700">
                             <strong>Documents Verified!</strong> You can now apply for the written examination. 
-                            Click "Apply for Exam" to select an exam session and make payment.
+                            Click &quot;Apply for Exam&quot; to select an exam session and make payment.
                           </AlertDescription>
                         </Alert>
                       )}

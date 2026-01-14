@@ -839,7 +839,7 @@ const FCCManagement = () => {
               <div className="p-3 bg-blue-50 rounded-lg text-sm">
                 <p className="font-medium text-blue-800">What happens next:</p>
                 <ul className="text-blue-700 mt-1 list-disc list-inside space-y-1">
-                  <li>Application status will change to "Failed"</li>
+                  <li>Application status will change to &quot;Failed&quot;</li>
                   <li>Application will be locked (read-only)</li>
                   <li>Candidate will receive portal and email notification</li>
                   <li>90-day cooling-off period will apply for reapplication</li>
