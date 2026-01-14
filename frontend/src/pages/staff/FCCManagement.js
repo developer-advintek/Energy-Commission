@@ -1490,6 +1490,202 @@ const FCCManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Final Evaluation Modal */}
+      <Dialog open={finalEvalModalOpen} onOpenChange={setFinalEvalModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-amber-700">
+              <Award className="h-5 w-5" />
+              Final Evaluation - FCC Application
+            </DialogTitle>
+            <DialogDescription>
+              Complete the final evaluation to approve or reject this FCC application
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedApp && (
+            <div className="space-y-4 py-4">
+              {/* Candidate Info */}
+              <div className="p-4 bg-neutral-50 rounded-lg">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-semibold text-lg">{selectedApp.candidate_name}</p>
+                    <p className="text-sm text-neutral-500">{selectedApp.application_number}</p>
+                    <div className="flex gap-2 mt-2">
+                      <Badge variant="outline">{selectedApp.foreign_country}</Badge>
+                      <Badge variant="outline" className="capitalize">
+                        {selectedApp.target_competency_class?.replace(/_/g, ' ')}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-neutral-500">Total Score</p>
+                    <p className={`text-3xl font-bold ${calculateTotalScore() >= 70 ? 'text-green-600' : 'text-red-600'}`}>
+                      {calculateTotalScore()}%
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Evaluation Scores */}
+              <div className="space-y-3">
+                <Label className="text-sm font-semibold">Evaluation Scores</Label>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-xs text-neutral-500">Document Verification</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={finalEvalForm.document_verification_score}
+                      onChange={(e) => setFinalEvalForm({...finalEvalForm, document_verification_score: parseInt(e.target.value) || 0})}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-neutral-500">Qualification Equivalency</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={finalEvalForm.qualification_equivalency_score}
+                      onChange={(e) => setFinalEvalForm({...finalEvalForm, qualification_equivalency_score: parseInt(e.target.value) || 0})}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-neutral-500">Experience Assessment</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={finalEvalForm.experience_assessment_score}
+                      onChange={(e) => setFinalEvalForm({...finalEvalForm, experience_assessment_score: parseInt(e.target.value) || 0})}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-neutral-500">Exam Performance</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={finalEvalForm.exam_performance_score}
+                      onChange={(e) => setFinalEvalForm({...finalEvalForm, exam_performance_score: parseInt(e.target.value) || 0})}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs text-neutral-500">Interview Performance</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      value={finalEvalForm.interview_performance_score}
+                      onChange={(e) => setFinalEvalForm({...finalEvalForm, interview_performance_score: parseInt(e.target.value) || 0})}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Decision */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">Final Decision *</Label>
+                <Select 
+                  value={finalEvalForm.outcome}
+                  onValueChange={(v) => setFinalEvalForm({...finalEvalForm, outcome: v})}
+                >
+                  <SelectTrigger data-testid="final-decision-select">
+                    <SelectValue placeholder="Select decision" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="approved">
+                      <span className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                        Approve - Issue Certificate
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="failed">
+                      <span className="flex items-center gap-2">
+                        <XCircle className="h-4 w-4 text-red-600" />
+                        Reject - Deny Certification
+                      </span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Decision Reason */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">Decision Reason *</Label>
+                <Textarea
+                  value={finalEvalForm.decision_reason}
+                  onChange={(e) => setFinalEvalForm({...finalEvalForm, decision_reason: e.target.value})}
+                  placeholder="Provide detailed justification for your decision..."
+                  rows={3}
+                  data-testid="decision-reason-input"
+                />
+              </div>
+
+              {/* Recommendations */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">Recommendations (Optional)</Label>
+                <Textarea
+                  value={finalEvalForm.recommendations}
+                  onChange={(e) => setFinalEvalForm({...finalEvalForm, recommendations: e.target.value})}
+                  placeholder="Any recommendations or conditions for the candidate..."
+                  rows={2}
+                />
+              </div>
+
+              {/* Info alerts */}
+              {finalEvalForm.outcome === 'approved' && (
+                <Alert className="border-green-200 bg-green-50">
+                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  <AlertDescription className="text-green-700 text-sm">
+                    <strong>Approval:</strong> The candidate will receive a notification and their competency 
+                    certificate will be issued for <strong className="capitalize">{selectedApp.target_competency_class?.replace(/_/g, ' ')}</strong>.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {finalEvalForm.outcome === 'failed' && (
+                <Alert className="border-red-200 bg-red-50">
+                  <XCircle className="h-4 w-4 text-red-600" />
+                  <AlertDescription className="text-red-700 text-sm">
+                    <strong>Warning:</strong> Rejecting this application will mark it as <strong>Failed</strong>. 
+                    The candidate will be notified and may reapply after the required waiting period.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {calculateTotalScore() < 70 && finalEvalForm.outcome === 'approved' && (
+                <Alert className="border-yellow-200 bg-yellow-50">
+                  <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                  <AlertDescription className="text-yellow-700 text-sm">
+                    <strong>Note:</strong> Total score is below 70%. Please ensure you have proper justification for approval.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          )}
+
+          <DialogFooter className="flex gap-2">
+            <Button variant="outline" onClick={() => setFinalEvalModalOpen(false)}>Cancel</Button>
+            <Button 
+              onClick={handleSubmitFinalEval} 
+              disabled={submittingEval || !finalEvalForm.outcome || !finalEvalForm.decision_reason}
+              className={finalEvalForm.outcome === 'approved' ? 'bg-green-600 hover:bg-green-700' : finalEvalForm.outcome === 'failed' ? 'bg-red-600 hover:bg-red-700' : ''}
+              data-testid="submit-final-eval-btn"
+            >
+              {submittingEval ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Award className="h-4 w-4 mr-2" />}
+              {finalEvalForm.outcome === 'approved' ? 'Approve & Issue Certificate' : finalEvalForm.outcome === 'failed' ? 'Reject Application' : 'Submit Evaluation'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
