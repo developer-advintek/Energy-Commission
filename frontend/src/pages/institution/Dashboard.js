@@ -119,7 +119,7 @@ const InstitutionDashboard = () => {
             </div>
           </div>
           {canAccessFeatures && (
-            <Button onClick={() => navigate('/institution/batches/new')}>
+            <Button onClick={() => navigate('/institution/batches')} data-testid="upload-batch-btn">
               <Upload className="h-4 w-4 mr-2" />
               Upload Student Batch
             </Button>
