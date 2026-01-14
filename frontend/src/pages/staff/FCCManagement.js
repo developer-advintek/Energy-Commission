@@ -793,6 +793,104 @@ const FCCManagement = () => {
             </div>
           </TabsContent>
 
+          {/* Final Evaluation Tab */}
+          <TabsContent value="final-evaluation" className="mt-4">
+            <Alert className="mb-4 border-amber-200 bg-amber-50">
+              <Award className="h-4 w-4 text-amber-600" />
+              <AlertDescription className="text-amber-700">
+                <strong>Final Evaluation:</strong> Review and approve or reject FCC applications that have completed 
+                both written examination and interview. Approved candidates will receive their competency certificate.
+              </AlertDescription>
+            </Alert>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Award className="h-4 w-4" />
+                  Applications Pending Final Evaluation ({applications.filter(a => a.status === 'interview_completed' || a.status === 'final_review').length})
+                </CardTitle>
+                <CardDescription>
+                  FCC candidates who have completed both written exam and interview
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {applications.filter(a => a.status === 'interview_completed' || a.status === 'final_review').length === 0 ? (
+                  <div className="text-center py-8 text-neutral-500">
+                    <CheckCircle className="h-8 w-8 mx-auto mb-2 text-neutral-300" />
+                    <p>No applications pending final evaluation</p>
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Application #</TableHead>
+                        <TableHead>Candidate</TableHead>
+                        <TableHead>Country</TableHead>
+                        <TableHead>Target Class</TableHead>
+                        <TableHead>Exam Score</TableHead>
+                        <TableHead>Interview</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {applications.filter(a => a.status === 'interview_completed' || a.status === 'final_review').map((app) => (
+                        <TableRow key={app.id}>
+                          <TableCell className="font-mono text-sm">{app.application_number}</TableCell>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{app.candidate_name}</p>
+                              <p className="text-xs text-neutral-500">{app.candidate_email}</p>
+                            </div>
+                          </TableCell>
+                          <TableCell>{app.foreign_country}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize">
+                              {app.target_competency_class?.replace(/_/g, ' ')}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {app.exam_score ? (
+                              <Badge className="bg-green-100 text-green-700">
+                                {app.exam_score}%
+                              </Badge>
+                            ) : (
+                              <span className="text-neutral-400">N/A</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {app.interview_result === 'pass' ? (
+                              <Badge className="bg-green-100 text-green-700">
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                Passed {app.interview_score ? `(${app.interview_score}%)` : ''}
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-indigo-100 text-indigo-700">
+                                Completed
+                              </Badge>
+                            )}
+                          </TableCell>
+                          <TableCell>{getStatusBadge(app.status)}</TableCell>
+                          <TableCell className="text-right">
+                            <Button 
+                              size="sm" 
+                              onClick={() => openFinalEvalModal(app)}
+                              className="bg-amber-600 hover:bg-amber-700"
+                              data-testid={`final-eval-${app.id}`}
+                            >
+                              <Award className="h-3 w-3 mr-1" />
+                              Evaluate
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
           <TabsContent value="failure-logs" className="mt-4">
             <Alert className="mb-4 border-amber-200 bg-amber-50">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
