@@ -1110,6 +1110,203 @@ const FCCManagement = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Interview Assignment Modal */}
+      <Dialog open={assignModalOpen} onOpenChange={setAssignModalOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-indigo-700">
+              <Calendar className="h-5 w-5" />
+              Assign Interview Session
+            </DialogTitle>
+            <DialogDescription>
+              Assign this FCC candidate to an available interview session
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedCandidate && (
+            <div className="space-y-4 py-4">
+              <div className="p-3 bg-neutral-50 rounded-lg">
+                <p className="font-medium">{selectedCandidate.candidate_name}</p>
+                <p className="text-sm text-neutral-500">{selectedCandidate.application_number}</p>
+                <div className="flex gap-2 mt-2">
+                  <Badge variant="outline" className="text-xs">
+                    {selectedCandidate.foreign_country}
+                  </Badge>
+                  <Badge variant="outline" className="text-xs capitalize">
+                    {selectedCandidate.target_competency_class?.replace(/_/g, ' ')}
+                  </Badge>
+                  {selectedCandidate.exam_score && (
+                    <Badge className="bg-green-100 text-green-700 text-xs">
+                      Exam Score: {selectedCandidate.exam_score}%
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Select Interview Session *</Label>
+                <Select 
+                  value={selectedSessionId}
+                  onValueChange={setSelectedSessionId}
+                >
+                  <SelectTrigger data-testid="interview-session-select">
+                    <SelectValue placeholder="Select an interview session" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {interviewSessions.filter(s => s.status === 'scheduled' || s.status === 'open').map((session) => (
+                      <SelectItem key={session.id} value={session.id}>
+                        <div className="flex items-center gap-2">
+                          <span>{session.session_date} at {session.session_time}</span>
+                          <span className="text-xs text-neutral-500">
+                            ({session.capacity - (session.booked_count || 0)} seats left)
+                          </span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {interviewSessions.filter(s => s.status === 'scheduled' || s.status === 'open').length === 0 && (
+                <Alert className="border-yellow-200 bg-yellow-50">
+                  <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                  <AlertDescription className="text-yellow-700">
+                    No interview sessions available. Please create an interview session first.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <Alert className="border-blue-200 bg-blue-50">
+                <Info className="h-4 w-4 text-blue-600" />
+                <AlertDescription className="text-blue-700 text-sm">
+                  The candidate will be notified of their interview assignment via portal notification and email.
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAssignModalOpen(false)}>Cancel</Button>
+            <Button 
+              onClick={handleAssignInterview} 
+              disabled={assigning || !selectedSessionId}
+              className="bg-indigo-600 hover:bg-indigo-700"
+              data-testid="confirm-assign-btn"
+            >
+              {assigning ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle className="h-4 w-4 mr-2" />}
+              Assign to Session
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Interview Result Modal */}
+      <Dialog open={interviewResultModalOpen} onOpenChange={setInterviewResultModalOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-violet-700">
+              <Award className="h-5 w-5" />
+              Record Interview Result
+            </DialogTitle>
+            <DialogDescription>
+              Record the interview evaluation result for this FCC candidate
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedApp && (
+            <div className="space-y-4 py-4">
+              <div className="p-3 bg-neutral-50 rounded-lg">
+                <p className="font-medium">{selectedApp.candidate_name}</p>
+                <p className="text-sm text-neutral-500">{selectedApp.application_number}</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Interview Result *</Label>
+                <Select 
+                  value={interviewResultForm.passed}
+                  onValueChange={(v) => setInterviewResultForm({...interviewResultForm, passed: v})}
+                >
+                  <SelectTrigger data-testid="interview-result-select">
+                    <SelectValue placeholder="Select result" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="true">
+                      <span className="flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-green-600" />
+                        Pass - Candidate meets requirements
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="false">
+                      <span className="flex items-center gap-2">
+                        <XCircle className="h-4 w-4 text-red-600" />
+                        Fail - Candidate does not meet requirements
+                      </span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Interview Score (Optional)</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="100"
+                  placeholder="e.g., 75"
+                  value={interviewResultForm.score}
+                  onChange={(e) => setInterviewResultForm({...interviewResultForm, score: e.target.value})}
+                  data-testid="interview-score-input"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Notes / Comments (Optional)</Label>
+                <Textarea
+                  value={interviewResultForm.notes}
+                  onChange={(e) => setInterviewResultForm({...interviewResultForm, notes: e.target.value})}
+                  placeholder="Enter any notes about the interview..."
+                  rows={3}
+                  data-testid="interview-notes-input"
+                />
+              </div>
+
+              {interviewResultForm.passed === 'true' && (
+                <Alert className="border-green-200 bg-green-50">
+                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  <AlertDescription className="text-green-700 text-sm">
+                    Passing the interview will move the application to <strong>Final Review</strong> status.
+                    The candidate will be notified of their success.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {interviewResultForm.passed === 'false' && (
+                <Alert className="border-red-200 bg-red-50">
+                  <XCircle className="h-4 w-4 text-red-600" />
+                  <AlertDescription className="text-red-700 text-sm">
+                    <strong>Warning:</strong> Failing the interview will mark the application as <strong>Failed</strong>.
+                    The candidate will need to wait 90 days before reapplying.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setInterviewResultModalOpen(false)}>Cancel</Button>
+            <Button 
+              onClick={handleSaveInterviewResult} 
+              disabled={savingResult || interviewResultForm.passed === ''}
+              className={interviewResultForm.passed === 'true' ? 'bg-green-600 hover:bg-green-700' : interviewResultForm.passed === 'false' ? 'bg-red-600 hover:bg-red-700' : ''}
+              data-testid="save-result-btn"
+            >
+              {savingResult ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              {interviewResultForm.passed === 'true' ? 'Confirm Pass' : interviewResultForm.passed === 'false' ? 'Confirm Fail' : 'Save Result'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 };
