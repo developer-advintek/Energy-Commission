@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from '../../components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { 
   Upload, FileSpreadsheet, Users, CheckCircle, Clock, XCircle,
-  Loader2, Download, Eye, AlertTriangle, Plus, Trash2
+  Loader2, Download, Eye, AlertTriangle, Plus, Trash2, Calendar, FileText, Ticket
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { format, parseISO } from 'date-fns';
@@ -41,6 +41,18 @@ const StudentBatches = () => {
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [batchStudents, setBatchStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
+
+  // Session booking modal
+  const [bookSessionModal, setBookSessionModal] = useState(false);
+  const [availableSessions, setAvailableSessions] = useState([]);
+  const [selectedSessionId, setSelectedSessionId] = useState('');
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [bookingSession, setBookingSession] = useState(false);
+
+  // Session summary modal
+  const [summaryModal, setSummaryModal] = useState(false);
+  const [sessionSummary, setSessionSummary] = useState(null);
+  const [loadingSummary, setLoadingSummary] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
