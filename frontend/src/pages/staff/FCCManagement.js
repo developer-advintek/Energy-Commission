@@ -81,6 +81,8 @@ const FCCManagement = () => {
     missing_documents: []
   });
   const [reviewing, setReviewing] = useState(false);
+  const [candidateDocuments, setCandidateDocuments] = useState([]);
+  const [loadingDocuments, setLoadingDocuments] = useState(false);
 
   // Interview Assignment state
   const [eligibleCandidates, setEligibleCandidates] = useState([]);
