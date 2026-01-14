@@ -189,10 +189,33 @@ const FCCManagement = () => {
     setFailureModalOpen(true);
   };
 
-  const openReviewModal = (app) => {
+  const openReviewModal = async (app) => {
     setSelectedApp(app);
     setReviewForm({ decision: '', review_notes: '', missing_documents: [] });
+    setCandidateDocuments([]);
     setReviewModalOpen(true);
+    
+    // Fetch candidate documents
+    setLoadingDocuments(true);
+    try {
+      const response = await api.get(`/staff/fcc/applications/${app.id}/documents`);
+      setCandidateDocuments(response.data.documents || []);
+    } catch (error) {
+      console.error('Failed to fetch documents:', error);
+      toast.error('Failed to load candidate documents');
+    } finally {
+      setLoadingDocuments(false);
+    }
+  };
+
+  const getDocumentTypeLabel = (type) => {
+    const labels = {
+      'foreign_certificate': 'Foreign Qualification Certificate',
+      'identity_proof': 'Identity Proof (Passport/IC)',
+      'employment_verification': 'Employment Verification',
+      'other': 'Other Supporting Document'
+    };
+    return labels[type] || type;
   };
 
   const handleDocumentReview = async () => {
