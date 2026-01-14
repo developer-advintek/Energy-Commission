@@ -653,36 +653,85 @@ const StudentBatches = () => {
             
             {/* Action Buttons */}
             {selectedBatch && (
-              <div className="flex justify-end gap-2 pt-4 border-t">
+              <div className="flex flex-col gap-3 pt-4 border-t">
+                {/* Status-based workflow message */}
                 {selectedBatch.status === 'draft' && (
-                  <Button 
-                    onClick={() => submitBatchForReview(selectedBatch.id)}
-                    disabled={submittingBatch}
-                    data-testid="submit-for-review-btn"
-                  >
-                    {submittingBatch ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <CheckCircle className="h-4 w-4 mr-2" />
-                    )}
-                    Submit for Review
-                  </Button>
+                  <Alert className="border-yellow-200 bg-yellow-50">
+                    <AlertTriangle className="h-4 w-4 text-yellow-600" />
+                    <AlertDescription className="text-yellow-700">
+                      This batch is in draft. Click "Submit for Review" to send it to ST Staff for approval.
+                    </AlertDescription>
+                  </Alert>
                 )}
+                
+                {selectedBatch.status === 'submitted' && (
+                  <Alert className="border-blue-200 bg-blue-50">
+                    <Clock className="h-4 w-4 text-blue-600" />
+                    <AlertDescription className="text-blue-700">
+                      <strong>Pending Review.</strong> This batch has been submitted and is awaiting approval from ST Staff. 
+                      Once approved, you will be able to make payment.
+                    </AlertDescription>
+                  </Alert>
+                )}
+                
                 {selectedBatch.status === 'approved' && selectedBatch.payment_status !== 'completed' && (
-                  <Button 
-                    onClick={() => payForBatch(selectedBatch)}
-                    disabled={payingBatchId === selectedBatch.id}
-                    className="bg-green-600 hover:bg-green-700"
-                    data-testid="pay-batch-btn"
-                  >
-                    {payingBatchId === selectedBatch.id ? (
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    ) : (
-                      <CheckCircle className="h-4 w-4 mr-2" />
-                    )}
-                    Pay RM {calculateBatchFees(selectedBatch).total.toFixed(2)}
-                  </Button>
+                  <Alert className="border-green-200 bg-green-50">
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                    <AlertDescription className="text-green-700">
+                      <strong>Approved!</strong> This batch has been approved. Please proceed with payment to activate student registrations.
+                    </AlertDescription>
+                  </Alert>
                 )}
+                
+                {selectedBatch.status === 'approved' && selectedBatch.payment_status === 'completed' && (
+                  <Alert className="border-green-200 bg-green-50">
+                    <CheckCircle className="h-4 w-4 text-green-600" />
+                    <AlertDescription className="text-green-700">
+                      <strong>Payment Complete!</strong> All students in this batch are now registered for examination.
+                    </AlertDescription>
+                  </Alert>
+                )}
+                
+                {selectedBatch.status === 'rejected' && (
+                  <Alert className="border-red-200 bg-red-50">
+                    <XCircle className="h-4 w-4 text-red-600" />
+                    <AlertDescription className="text-red-700">
+                      <strong>Rejected.</strong> This batch was not approved. {selectedBatch.review_notes && `Reason: ${selectedBatch.review_notes}`}
+                    </AlertDescription>
+                  </Alert>
+                )}
+                
+                <div className="flex justify-end gap-2">
+                  {selectedBatch.status === 'draft' && (
+                    <Button 
+                      onClick={() => submitBatchForReview(selectedBatch.id)}
+                      disabled={submittingBatch}
+                      data-testid="submit-for-review-btn"
+                    >
+                      {submittingBatch ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <CheckCircle className="h-4 w-4 mr-2" />
+                      )}
+                      Submit for Review
+                    </Button>
+                  )}
+                  {selectedBatch.status === 'approved' && selectedBatch.payment_status !== 'completed' && (
+                    <Button 
+                      onClick={() => payForBatch(selectedBatch)}
+                      disabled={payingBatchId === selectedBatch.id}
+                      className="bg-green-600 hover:bg-green-700"
+                      data-testid="pay-batch-btn"
+                    >
+                      {payingBatchId === selectedBatch.id ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <CheckCircle className="h-4 w-4 mr-2" />
+                      )}
+                      Pay RM {calculateBatchFees(selectedBatch).total.toFixed(2)}
+                    </Button>
+                  )}
+                </div>
               </div>
             )}
           </div>
