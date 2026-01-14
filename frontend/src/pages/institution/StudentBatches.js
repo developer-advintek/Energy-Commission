@@ -1021,7 +1021,7 @@ const StudentBatches = () => {
                   <Alert className="border-yellow-200 bg-yellow-50">
                     <AlertTriangle className="h-4 w-4 text-yellow-600" />
                     <AlertDescription className="text-yellow-700">
-                      This batch is in draft. Click "Submit for Review" to send it to ST Staff for approval.
+                      This batch is in draft. Click &quot;Submit for Review&quot; to send it to ST Staff for approval.
                     </AlertDescription>
                   </Alert>
                 )}
