@@ -466,7 +466,7 @@ const InstitutionRegister = () => {
                   
                   {errors.submit && (
                     <Alert variant="destructive">
-                      <AlertDescription>{errors.submit}</AlertDescription>
+                      <AlertDescription>{String(errors.submit)}</AlertDescription>
                     </Alert>
                   )}
                   
