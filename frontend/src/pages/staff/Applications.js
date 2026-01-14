@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
 import { 
   FileText, CheckCircle, XCircle, Clock, ArrowRight, 
-  User, Calendar, Search, Filter
+  User, Calendar, Search, Filter, Globe
 } from 'lucide-react';
 import { Input } from '../../components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -33,6 +33,7 @@ const StaffApplications = () => {
     try {
       const params = new URLSearchParams();
       if (filter !== 'all') params.append('status', filter);
+      params.append('include_fcc', 'true');
       const response = await api.get(`/staff/applications?${params.toString()}`);
       setApplications(response.data.applications || []);
     } catch (error) {
@@ -48,16 +49,28 @@ const StaffApplications = () => {
 
   const getStatusBadge = (status) => {
     const statusConfig = {
-      submitted: { class: 'badge-primary', label: 'Submitted' },
-      under_review: { class: 'badge-warning', label: 'Under Review' },
-      amendment_required: { class: 'badge-error', label: 'Amendment Required' },
-      approved: { class: 'badge-success', label: 'Approved' },
-      rejected: { class: 'badge-error', label: 'Rejected' },
-      payment_pending: { class: 'badge-warning', label: 'Payment Pending' },
-      payment_completed: { class: 'badge-success', label: 'Paid' },
+      submitted: { class: 'bg-blue-100 text-blue-700', label: 'Submitted' },
+      under_review: { class: 'bg-yellow-100 text-yellow-700', label: 'Under Review' },
+      amendment_required: { class: 'bg-red-100 text-red-700', label: 'Amendment Required' },
+      approved: { class: 'bg-green-100 text-green-700', label: 'Approved' },
+      rejected: { class: 'bg-red-100 text-red-700', label: 'Rejected' },
+      payment_pending: { class: 'bg-orange-100 text-orange-700', label: 'Payment Pending' },
+      payment_completed: { class: 'bg-green-100 text-green-700', label: 'Paid' },
     };
-    const config = statusConfig[status] || { class: 'badge-neutral', label: status };
-    return <span className={config.class}>{config.label}</span>;
+    const config = statusConfig[status] || { class: 'bg-neutral-100 text-neutral-600', label: status };
+    return <Badge className={config.class}>{config.label}</Badge>;
+  };
+
+  const getSourceBadge = (app) => {
+    if (app.is_fcc_application || app.application_source === 'fcc' || app.fcc_details) {
+      return (
+        <Badge className="bg-purple-100 text-purple-700 ml-2">
+          <Globe className="h-3 w-3 mr-1" />
+          FCC Application
+        </Badge>
+      );
+    }
+    return null;
   };
 
   const handleReview = async (decision) => {
