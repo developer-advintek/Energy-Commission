@@ -734,3 +734,45 @@ Technical documentation generated at `/app/docs/`:
 - POST `/api/candidate/fcc/applications/{id}/documents` - Upload mandatory FCC documents
 - GET `/api/candidate/fcc/applications/{id}/documents` - List FCC documents
 - Modified `/api/auth/me` to return `registration_type` in system_ids
+
+
+### 2026-01-14 - FCC Interview Scheduling & Institution Portal Verification (Session 28)
+- [x] **Verified Institution Portal Fixes**
+  - Batch upload endpoint working with Form() parameters
+  - Dashboard navigation to Student Batches page working
+  - Payment workflow UI clarified (Submitted → Approved → Payment)
+  - Tested end-to-end: institution registration, approval, batch creation, CSV upload
+- [x] **P1: FCC Interview Scheduling**
+  - Added GET `/staff/fcc/interview-eligible` endpoint - Lists FCC candidates who passed written exam and await interview assignment
+  - Added POST `/staff/fcc/assign-interview` endpoint - Staff assigns candidate to interview session
+  - Added POST `/staff/fcc/applications/{app_id}/complete-interview` endpoint - Staff records interview result (pass/fail)
+  - Added GET `/candidate/fcc/applications/{app_id}/interview-eligibility` endpoint - Check candidate eligibility
+  - Status transitions implemented: exam_completed → interview_scheduled → interview_completed/failed
+  - Notifications sent on assignment and result recording
+- [x] **Frontend: Interview Assignment Tab**
+  - Added "Interview Assignment" tab to FCC Management page
+  - "Eligible for Interview" section shows candidates who passed exam
+  - "Scheduled FCC Interviews" section shows candidates awaiting evaluation
+  - Assign Interview modal with session selection
+  - Record Result modal with pass/fail, score, and notes fields
+- [x] **Frontend: FCC Application Status Alerts**
+  - Added alerts for exam_completed, interview_scheduled, interview_completed, final_review statuses
+  - Candidate sees appropriate messages for each status
+- [x] **Testing**: 14/14 backend tests passed, 100% frontend verified
+
+### API Endpoints Added (Session 28)
+- GET `/api/staff/fcc/interview-eligible` - List FCC candidates eligible for interview
+- POST `/api/staff/fcc/assign-interview` - Assign FCC candidate to interview session
+- POST `/api/staff/fcc/applications/{app_id}/complete-interview` - Record FCC interview result
+- GET `/api/candidate/fcc/applications/{app_id}/interview-eligibility` - Check interview eligibility
+
+### Completed Phases Summary Update
+| P1 | FCC Interview Scheduling - Staff assigns candidates to interview after written exam pass | ✅ Complete |
+
+## Next Actions
+1. **Final FCC Evaluation** - Staff approves/rejects after interview completion
+2. **Multiple Certificate Templates** - Support different templates for certificate issuance
+
+## Test Reports
+- `/app/test_reports/iteration_27.json` - FCC Interview Scheduling (100% - 14/14 backend + all frontend)
+
