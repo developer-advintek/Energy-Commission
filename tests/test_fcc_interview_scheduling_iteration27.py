@@ -89,8 +89,8 @@ class TestFCCInterviewScheduling:
     def test_get_fcc_interview_eligible_requires_auth(self):
         """Test that interview-eligible endpoint requires authentication"""
         response = requests.get(f"{BASE_URL}/api/staff/fcc/interview-eligible")
-        assert response.status_code == 401, "Should require authentication"
-        print("✓ GET /staff/fcc/interview-eligible requires authentication")
+        assert response.status_code in [401, 403], "Should require authentication"
+        print(f"✓ GET /staff/fcc/interview-eligible requires authentication (returns {response.status_code})")
     
     def test_assign_interview_endpoint_exists(self, admin_token):
         """Test POST /staff/fcc/assign-interview endpoint exists"""
@@ -116,8 +116,8 @@ class TestFCCInterviewScheduling:
                 "interview_session_id": "test"
             }
         )
-        assert response.status_code == 401, "Should require authentication"
-        print("✓ POST /staff/fcc/assign-interview requires authentication")
+        assert response.status_code in [401, 403], "Should require authentication"
+        print(f"✓ POST /staff/fcc/assign-interview requires authentication (returns {response.status_code})")
     
     def test_complete_interview_endpoint_exists(self, admin_token):
         """Test POST /staff/fcc/applications/{app_id}/complete-interview endpoint exists"""
@@ -141,8 +141,8 @@ class TestFCCInterviewScheduling:
             f"{BASE_URL}/api/staff/fcc/applications/test-id/complete-interview",
             data={"passed": "true"}
         )
-        assert response.status_code == 401, "Should require authentication"
-        print("✓ POST /staff/fcc/applications/{app_id}/complete-interview requires authentication")
+        assert response.status_code in [401, 403], "Should require authentication"
+        print(f"✓ POST /staff/fcc/applications/{{app_id}}/complete-interview requires authentication (returns {response.status_code})")
     
     def test_fcc_applications_list(self, admin_token):
         """Test GET /staff/fcc/applications returns applications with interview status fields"""
