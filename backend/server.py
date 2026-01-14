@@ -6814,16 +6814,18 @@ async def register_institution(
     
     # Create institution (pending approval)
     institution_id = generate_uuid()
+    institution_number = f"INST-{datetime.now().strftime('%Y%m%d')}-{generate_uuid()[:6].upper()}"
     institution = {
         "id": institution_id,
+        "institution_id": institution_number,
         "user_id": user_id,
-        "name": name,
-        "registration_number": registration_number,
-        "address": address,
-        "phone": phone,
-        "email": email,
-        "website": website,
-        "contact_person": contact_person,
+        "name": data.name,
+        "registration_number": data.registration_number,
+        "address": data.address,
+        "phone": data.phone,
+        "email": data.email,
+        "website": data.website,
+        "contact_person": data.contact_person,
         "accreditation_status": "pending",  # Requires ST Staff approval
         "is_active": False,  # Not active until approved
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -6842,7 +6844,7 @@ async def register_institution(
             "user_id": staff["id"],
             "type": "institution_registration",
             "subject": "New Institution Registration",
-            "message": f"New institution '{name}' has registered and is pending approval.",
+            "message": f"New institution '{data.name}' has registered and is pending approval.",
             "reference_type": "institution",
             "reference_id": institution_id,
             "is_read": False,
@@ -6850,7 +6852,7 @@ async def register_institution(
         }
         await db.notifications.insert_one(notification)
     
-    return {"institution_id": institution_id, "message": "Institution registered successfully. Pending ST Staff approval."}
+    return {"institution_id": institution_number, "message": "Institution registered successfully. Pending ST Staff approval."}
 
 
 @api_router.get("/institutions")
