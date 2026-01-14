@@ -10822,6 +10822,30 @@ async def get_fcc_application_staff_detail(
     }
 
 
+@api_router.get("/staff/fcc/applications/{app_id}/documents")
+async def get_fcc_documents_staff(
+    app_id: str,
+    current_user: Dict = Depends(require_role(["super_admin", "st_staff"]))
+):
+    """Get FCC application documents for staff review"""
+    application = await db.fcc_applications.find_one({"id": app_id}, {"_id": 0})
+    if not application:
+        raise HTTPException(status_code=404, detail="Application not found")
+    
+    documents = application.get("documents", [])
+    
+    # Add download URLs for each document
+    for doc in documents:
+        doc["download_url"] = f"/api/uploads/{doc.get('stored_filename', '')}"
+    
+    return {
+        "application_id": app_id,
+        "application_number": application.get("application_number"),
+        "candidate_name": application.get("candidate_name", ""),
+        "documents": documents
+    }
+
+
 @api_router.post("/staff/fcc/applications/{app_id}/process-failure")
 async def process_fcc_failure(
     app_id: str,
