@@ -11958,9 +11958,43 @@ async def review_fcc_documents(
     
     now = datetime.now(timezone.utc).isoformat()
     candidate = await db.candidates.find_one({"id": application["candidate_id"]}, {"_id": 0})
+    user = await db.users.find_one({"id": application.get("user_id")}, {"_id": 0}) if application.get("user_id") else None
     
     if data.decision == "approved":
-        # Move to eligibility_approved stage - candidate can now apply for exam
+        # Move to eligibility_approved stage and auto-create exam application
+        target_class = application.get("target_competency_class", "gas_engineer")
+        
+        # Find exam type for this competency class
+        exam_type = await db.exam_types.find_one({
+            "competency_class": target_class,
+            "is_active": True
+        }, {"_id": 0})
+        
+        # Auto-create written exam application with locked competency class
+        exam_app_id = generate_uuid()
+        exam_app_number = f"WEA-FCC-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        
+        exam_application = {
+            "id": exam_app_id,
+            "application_number": exam_app_number,
+            "candidate_id": application.get("candidate_id"),
+            "user_id": application.get("user_id"),
+            "fcc_application_id": app_id,
+            "application_type": "fcc_conversion",
+            "is_fcc_application": True,
+            "competency_class": target_class,
+            "competency_class_locked": True,  # Cannot be changed
+            "exam_type_id": exam_type.get("id") if exam_type else None,
+            "exam_type_name": exam_type.get("name") if exam_type else None,
+            "status": "submitted",
+            "photo_uploaded": False,
+            "identity_verified": False,
+            "created_at": now,
+            "updated_at": now
+        }
+        await db.written_exam_applications.insert_one(exam_application)
+        
+        # Update FCC application
         await db.fcc_applications.update_one(
             {"id": app_id},
             {"$set": {
@@ -11970,20 +12004,28 @@ async def review_fcc_documents(
                 "document_reviewed_by": user_id,
                 "document_reviewed_at": now,
                 "document_review_notes": data.review_notes,
+                "exam_application_id": exam_app_id,
+                "exam_application_number": exam_app_number,
                 "updated_at": now
             }}
         )
         
-        # Notify candidate
+        # Notify candidate about auto-created exam application
         if candidate:
             await create_notification(
                 user_id=candidate["user_id"],
-                subject="FCC Documents Approved - Apply for Examination",
-                message=f"Your foreign qualification documents for FCC application ({application['application_number']}) have been verified and approved. You can now apply for the written examination through your FCC dashboard.",
+                subject="FCC Documents Approved - Exam Application Created",
+                message=f"Your foreign qualification documents for FCC application ({application['application_number']}) have been verified and approved. An exam application ({exam_app_number}) has been automatically created for {target_class.replace('_', ' ').title()}. Please complete your photo upload and identity verification to proceed with payment and exam booking.",
                 notification_type="in_app"
             )
         
-        return {"message": "Documents approved. Candidate can now apply for examination.", "stage": "eligibility_approved"}
+        return {
+            "message": "Documents approved. Exam application automatically created.", 
+            "stage": "eligibility_approved",
+            "exam_application_id": exam_app_id,
+            "exam_application_number": exam_app_number,
+            "competency_class": target_class
+        }
     
     elif data.decision == "rejected":
         # Documents rejected - process as failure
