@@ -276,6 +276,77 @@ const FCCManagement = () => {
     }
   };
 
+  // Interview Assignment handlers
+  const openAssignModal = (candidate) => {
+    setSelectedCandidate(candidate);
+    setSelectedSessionId('');
+    setAssignModalOpen(true);
+  };
+
+  const handleAssignInterview = async () => {
+    if (!selectedSessionId) {
+      toast.error('Please select an interview session');
+      return;
+    }
+
+    setAssigning(true);
+    try {
+      const formData = new FormData();
+      formData.append('fcc_application_id', selectedCandidate.fcc_application_id);
+      formData.append('interview_session_id', selectedSessionId);
+
+      await api.post('/staff/fcc/assign-interview', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      toast.success('Candidate assigned to interview session successfully');
+      setAssignModalOpen(false);
+      fetchInterviewData();
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to assign interview');
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const openInterviewResultModal = (app) => {
+    setSelectedApp(app);
+    setInterviewResultForm({ passed: '', score: '', notes: '' });
+    setInterviewResultModalOpen(true);
+  };
+
+  const handleSaveInterviewResult = async () => {
+    if (interviewResultForm.passed === '') {
+      toast.error('Please select pass or fail');
+      return;
+    }
+
+    setSavingResult(true);
+    try {
+      const formData = new FormData();
+      formData.append('passed', interviewResultForm.passed === 'true');
+      if (interviewResultForm.score) {
+        formData.append('interview_score', interviewResultForm.score);
+      }
+      if (interviewResultForm.notes) {
+        formData.append('interview_notes', interviewResultForm.notes);
+      }
+
+      await api.post(`/staff/fcc/applications/${selectedApp.id}/complete-interview`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      
+      toast.success('Interview result saved successfully');
+      setInterviewResultModalOpen(false);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to save interview result');
+    } finally {
+      setSavingResult(false);
+    }
+  };
+
   const openDetailModal = async (app) => {
     try {
       const response = await api.get(`/staff/fcc/applications/${app.id}`);
