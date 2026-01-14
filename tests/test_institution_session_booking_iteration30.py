@@ -479,15 +479,16 @@ class TestHallTicketGeneration:
         assert response.status_code == 200
         batches = response.json().get("batches", [])
         
-        # Find a batch with session booked
-        booked_batches = [b for b in batches if b.get("session_booked")]
+        # Find a batch with session booked AND students
+        booked_batches = [b for b in batches if b.get("session_booked") and b.get("student_count", 0) > 0]
         
         if not booked_batches:
-            print("⚠ No batches with booked sessions found")
-            pytest.skip("No booked batches available")
+            print("⚠ No batches with booked sessions and students found")
+            pytest.skip("No booked batches with students available")
         
         batch = booked_batches[0]
         batch_id = batch["id"]
+        print(f"Testing batch: {batch.get('batch_name')} with {batch.get('student_count')} students")
         
         # Download bulk hall tickets
         response = requests.get(
