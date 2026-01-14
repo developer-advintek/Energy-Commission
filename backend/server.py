@@ -6804,30 +6804,30 @@ async def register_institution(
         institution_role = await db.roles.find_one({"role_type": "institution_admin"})
         if not institution_role:
             institution_role = {
-            "id": generate_uuid(),
-            "role_name": "Institution Admin",
-            "role_type": "institution_admin",
-            "description": "Institution administrator role - assigned after ST Staff approval",
-            "permissions": [
-                {"module_name": "institution", "resource_type": "dashboard", "can_create": False, "can_read": True, "can_update": False, "can_delete": False, "can_approve": False, "can_export": True},
-                {"module_name": "accreditation", "resource_type": "application", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
-                {"module_name": "students", "resource_type": "batch", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
-                {"module_name": "audit", "resource_type": "corrective_action", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": False},
-            ],
-            "requires_mfa": False,
-            "session_timeout_minutes": 30,
-            "is_system_role": True,
-            "is_active": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.roles.insert_one(institution_role)
-    
-    # Create admin user if credentials provided (user is created but inactive until ST approval)
-    user_id = None
-    if data.admin_email and data.admin_password:
-        existing_user = await db.users.find_one({"email": data.admin_email})
-        if existing_user:
+                "id": generate_uuid(),
+                "role_name": "Institution Admin",
+                "role_type": "institution_admin",
+                "description": "Institution administrator role - assigned after ST Staff approval",
+                "permissions": [
+                    {"module_name": "institution", "resource_type": "dashboard", "can_create": False, "can_read": True, "can_update": False, "can_delete": False, "can_approve": False, "can_export": True},
+                    {"module_name": "accreditation", "resource_type": "application", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
+                    {"module_name": "students", "resource_type": "batch", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": True},
+                    {"module_name": "audit", "resource_type": "corrective_action", "can_create": True, "can_read": True, "can_update": True, "can_delete": False, "can_approve": False, "can_export": False},
+                ],
+                "requires_mfa": False,
+                "session_timeout_minutes": 30,
+                "is_system_role": True,
+                "is_active": True,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat()
+            }
+            await db.roles.insert_one(institution_role)
+        
+        # Create admin user if credentials provided (user is created but inactive until ST approval)
+        user_id = None
+        if data.admin_email and data.admin_password:
+            existing_user = await db.users.find_one({"email": data.admin_email})
+            if existing_user:
             raise HTTPException(status_code=400, detail="Admin email already registered")
         
         user_id = generate_uuid()
