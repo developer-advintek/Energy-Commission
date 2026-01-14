@@ -82,6 +82,21 @@ const FCCManagement = () => {
   });
   const [reviewing, setReviewing] = useState(false);
 
+  // Interview Assignment state
+  const [eligibleCandidates, setEligibleCandidates] = useState([]);
+  const [interviewSessions, setInterviewSessions] = useState([]);
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [selectedCandidate, setSelectedCandidate] = useState(null);
+  const [selectedSessionId, setSelectedSessionId] = useState('');
+  const [assigning, setAssigning] = useState(false);
+  const [interviewResultModalOpen, setInterviewResultModalOpen] = useState(false);
+  const [interviewResultForm, setInterviewResultForm] = useState({
+    passed: '',
+    score: '',
+    notes: ''
+  });
+  const [savingResult, setSavingResult] = useState(false);
+
   const fetchData = useCallback(async () => {
     setLoading(true);
     try {
@@ -101,9 +116,29 @@ const FCCManagement = () => {
     }
   }, [api]);
 
+  // Fetch interview-related data when the Interview Assignment tab is active
+  const fetchInterviewData = useCallback(async () => {
+    try {
+      const [eligibleRes, sessionsRes] = await Promise.all([
+        api.get('/staff/fcc/interview-eligible'),
+        api.get('/staff/interview-sessions')
+      ]);
+      setEligibleCandidates(eligibleRes.data.eligible_candidates || []);
+      setInterviewSessions(sessionsRes.data.sessions || sessionsRes.data || []);
+    } catch (error) {
+      console.error('Failed to fetch interview data:', error);
+    }
+  }, [api]);
+
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  useEffect(() => {
+    if (activeTab === 'interview-assign') {
+      fetchInterviewData();
+    }
+  }, [activeTab, fetchInterviewData]);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return 'N/A';
