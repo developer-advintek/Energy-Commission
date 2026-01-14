@@ -12355,6 +12355,148 @@ async def get_fcc_available_sessions(
 
 # ============ FCC INTERVIEW SCHEDULING ============
 
+@api_router.get("/candidate/fcc/dashboard")
+async def get_fcc_candidate_dashboard(
+    current_user: Dict = Depends(get_current_user)
+):
+    """Get comprehensive FCC candidate dashboard with all exam and interview details"""
+    user_id = current_user.get("sub")
+    
+    # Get user's FCC applications
+    fcc_applications = await db.fcc_applications.find(
+        {"user_id": user_id},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(10)
+    
+    if not fcc_applications:
+        return {
+            "has_applications": False,
+            "applications": [],
+            "message": "No FCC applications found"
+        }
+    
+    enriched_applications = []
+    
+    for app in fcc_applications:
+        app_data = {
+            "id": app["id"],
+            "application_number": app.get("application_number"),
+            "status": app.get("status"),
+            "current_stage": app.get("current_stage"),
+            "target_competency_class": app.get("target_competency_class"),
+            "target_competency_class_locked": True,  # Always locked after registration
+            "foreign_country": app.get("foreign_country"),
+            "foreign_qualification": app.get("foreign_qualification"),
+            "created_at": app.get("created_at"),
+            
+            # Status tracking
+            "status_tracking": {
+                "document_submitted": app.get("status") not in ["draft"],
+                "document_reviewed": app.get("document_review_status") == "approved",
+                "exam_application_created": bool(app.get("exam_application_id")),
+                "payment_completed": app.get("status") in ["exam_scheduled", "exam_completed", "interview_scheduled", "interview_completed", "final_review", "approved"],
+                "exam_scheduled": app.get("status") in ["exam_scheduled", "exam_completed", "interview_scheduled", "interview_completed", "final_review", "approved"],
+                "exam_completed": app.get("status") in ["exam_completed", "interview_scheduled", "interview_completed", "final_review", "approved"],
+                "interview_scheduled": app.get("status") in ["interview_scheduled", "interview_completed", "final_review", "approved"],
+                "interview_completed": app.get("status") in ["interview_completed", "final_review", "approved"],
+                "approved": app.get("status") == "approved"
+            }
+        }
+        
+        # Get exam application details if exists
+        if app.get("exam_application_id"):
+            exam_app = await db.written_exam_applications.find_one(
+                {"id": app["exam_application_id"]}, 
+                {"_id": 0}
+            )
+            if exam_app:
+                app_data["exam_application"] = {
+                    "id": exam_app["id"],
+                    "application_number": exam_app.get("application_number"),
+                    "status": exam_app.get("status"),
+                    "competency_class": exam_app.get("competency_class"),
+                    "competency_class_locked": exam_app.get("competency_class_locked", True),
+                    "photo_uploaded": exam_app.get("photo_uploaded", False),
+                    "identity_verified": exam_app.get("identity_verified", False)
+                }
+        
+        # Get exam booking details if exists
+        if app.get("booking_id"):
+            booking = await db.exam_bookings.find_one({"id": app["booking_id"]}, {"_id": 0})
+            if booking:
+                session = await db.exam_sessions.find_one({"id": booking.get("exam_session_id")}, {"_id": 0})
+                app_data["exam_details"] = {
+                    "booking_id": booking["id"],
+                    "docket_number": booking.get("docket_number") or app.get("docket_number"),
+                    "hall_ticket_number": booking.get("hall_ticket_number") or app.get("hall_ticket_number"),
+                    "exam_date": session.get("session_date") if session else None,
+                    "exam_time": session.get("session_time") if session else None,
+                    "exam_centre": session.get("venue") if session else None,
+                    "exam_status": booking.get("status")
+                }
+                
+                # Get exam result if available
+                result = await db.exam_results.find_one({
+                    "booking_id": app["booking_id"],
+                    "is_published": True
+                }, {"_id": 0})
+                
+                if result:
+                    app_data["exam_result"] = {
+                        "status": result.get("status"),
+                        "score": result.get("percentage"),
+                        "grade": result.get("grade"),
+                        "passed": result.get("status") == "pass"
+                    }
+        
+        # Get interview details if scheduled
+        if app.get("interview_session_id"):
+            interview_session = await db.interview_sessions.find_one(
+                {"id": app["interview_session_id"]}, 
+                {"_id": 0}
+            )
+            if interview_session:
+                app_data["interview_details"] = {
+                    "session_id": interview_session["id"],
+                    "interview_date": interview_session.get("session_date"),
+                    "interview_time": interview_session.get("session_time"),
+                    "venue": interview_session.get("venue"),
+                    "panel": interview_session.get("panel_members", []),
+                    "status": "scheduled" if app.get("status") == "interview_scheduled" else "completed"
+                }
+                
+                # Get interview result if completed
+                if app.get("interview_result"):
+                    app_data["interview_result"] = {
+                        "result": app.get("interview_result"),
+                        "score": app.get("interview_score"),
+                        "notes": app.get("interview_notes"),
+                        "passed": app.get("interview_result") == "pass"
+                    }
+        
+        # Get final evaluation if available
+        if app.get("status") == "approved":
+            final_eval = await db.fcc_final_evaluations.find_one(
+                {"fcc_application_id": app["id"]},
+                {"_id": 0}
+            )
+            if final_eval:
+                app_data["final_evaluation"] = {
+                    "outcome": final_eval.get("outcome"),
+                    "total_score": final_eval.get("total_score"),
+                    "approved_competency_class": final_eval.get("approved_competency_class"),
+                    "certificate_issued": bool(final_eval.get("certificate_id"))
+                }
+        
+        enriched_applications.append(app_data)
+    
+    return {
+        "has_applications": True,
+        "applications": enriched_applications,
+        "total": len(enriched_applications)
+    }
+
+
 @api_router.get("/candidate/fcc/applications/{app_id}/interview-eligibility")
 async def check_fcc_interview_eligibility(
     app_id: str,
