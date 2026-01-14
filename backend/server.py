@@ -8400,6 +8400,695 @@ async def pay_for_batch(
     }
 
 
+# ============ INSTITUTION EXAM SESSION BOOKING ============
+
+def generate_student_id():
+    """Generate unique student ID for institution students"""
+    return f"STU-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+
+
+def generate_hall_ticket_number_inst():
+    """Generate unique hall ticket number for institution students"""
+    return f"HT-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:8].upper()}"
+
+
+@api_router.get("/institution/batches/{batch_id}/available-sessions")
+async def get_available_sessions_for_batch(
+    batch_id: str,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Get available exam sessions for booking batch students"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    if batch.get("payment_status") != "completed":
+        raise HTTPException(status_code=400, detail="Payment must be completed before booking sessions")
+    
+    # Get available exam sessions for this exam type
+    now = datetime.now(timezone.utc)
+    sessions = await db.exam_sessions.find({
+        "exam_type_id": batch["exam_type_id"],
+        "status": {"$in": ["scheduled", "open"]},
+        "session_date": {"$gte": now.strftime("%Y-%m-%d")}
+    }, {"_id": 0}).sort("session_date", 1).to_list(50)
+    
+    # Calculate available slots
+    for session in sessions:
+        current_bookings = await db.exam_bookings.count_documents({"exam_session_id": session["id"]})
+        session["available_slots"] = max(0, session.get("capacity", 50) - current_bookings)
+        session["current_bookings"] = current_bookings
+    
+    # Filter out sessions with no available slots
+    available_sessions = [s for s in sessions if s["available_slots"] > 0]
+    
+    return {
+        "batch_id": batch_id,
+        "student_count": batch.get("student_count", 0),
+        "exam_type_id": batch["exam_type_id"],
+        "available_sessions": available_sessions
+    }
+
+
+@api_router.post("/institution/batches/{batch_id}/book-session")
+async def book_exam_session_for_batch(
+    batch_id: str,
+    session_id: str = Form(...),
+    request: Request = None,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Book exam session for all students in a paid batch"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    if batch.get("payment_status") != "completed":
+        raise HTTPException(status_code=400, detail="Payment must be completed before booking sessions")
+    
+    if batch.get("session_booked"):
+        raise HTTPException(status_code=400, detail="Session already booked for this batch")
+    
+    # Verify session exists and has capacity
+    session = await db.exam_sessions.find_one({"id": session_id}, {"_id": 0})
+    if not session:
+        raise HTTPException(status_code=404, detail="Exam session not found")
+    
+    if session["status"] not in ["scheduled", "open"]:
+        raise HTTPException(status_code=400, detail="Exam session is not available for booking")
+    
+    # Get students in batch
+    students = await db.batch_students.find({"batch_id": batch_id}, {"_id": 0}).to_list(1000)
+    
+    # Check capacity
+    current_bookings = await db.exam_bookings.count_documents({"exam_session_id": session_id})
+    available_slots = session.get("capacity", 50) - current_bookings
+    
+    if len(students) > available_slots:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Not enough slots. Available: {available_slots}, Required: {len(students)}"
+        )
+    
+    now = datetime.now(timezone.utc).isoformat()
+    exam_type = await db.exam_types.find_one({"id": session["exam_type_id"]}, {"_id": 0})
+    
+    booked_students = []
+    
+    for student in students:
+        # Generate unique IDs
+        student_unique_id = student.get("student_id") or generate_student_id()
+        hall_ticket_number = generate_hall_ticket_number_inst()
+        docket_number = f"DOC-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        
+        # Create exam booking
+        booking_id = generate_uuid()
+        booking = {
+            "id": booking_id,
+            "exam_session_id": session_id,
+            "batch_id": batch_id,
+            "batch_student_id": student["id"],
+            "candidate_id": student.get("candidate_id"),
+            "application_id": student.get("application_id"),
+            "institution_id": institution["id"],
+            "student_name": student["name"],
+            "student_email": student.get("email"),
+            "student_ic": student.get("ic"),
+            "student_id": student_unique_id,
+            "hall_ticket_number": hall_ticket_number,
+            "docket_number": docket_number,
+            "booking_type": "institution_batch",
+            "status": "confirmed",
+            "exam_type_id": session["exam_type_id"],
+            "exam_type_name": exam_type.get("name") if exam_type else None,
+            "exam_centre": session.get("venue", "ST Energy Commission Hall"),
+            "exam_date": session.get("session_date"),
+            "exam_time": session.get("session_time", "09:00 AM"),
+            "created_at": now,
+            "updated_at": now
+        }
+        await db.exam_bookings.insert_one(booking)
+        
+        # Update batch student with booking details
+        await db.batch_students.update_one(
+            {"id": student["id"]},
+            {
+                "$set": {
+                    "student_id": student_unique_id,
+                    "booking_id": booking_id,
+                    "hall_ticket_number": hall_ticket_number,
+                    "docket_number": docket_number,
+                    "exam_session_id": session_id,
+                    "exam_centre": session.get("venue", "ST Energy Commission Hall"),
+                    "exam_date": session.get("session_date"),
+                    "exam_time": session.get("session_time", "09:00 AM"),
+                    "status": "session_booked",
+                    "updated_at": now
+                }
+            }
+        )
+        
+        # Update application if exists
+        if student.get("application_id"):
+            await db.written_exam_applications.update_one(
+                {"id": student["application_id"]},
+                {
+                    "$set": {
+                        "status": "exam_booked",
+                        "exam_session_id": session_id,
+                        "booking_id": booking_id,
+                        "hall_ticket_number": hall_ticket_number,
+                        "docket_number": docket_number,
+                        "updated_at": now
+                    }
+                }
+            )
+        
+        booked_students.append({
+            "student_id": student_unique_id,
+            "student_name": student["name"],
+            "exam_centre": session.get("venue", "ST Energy Commission Hall"),
+            "exam_date": session.get("session_date"),
+            "exam_type": exam_type.get("name") if exam_type else "N/A",
+            "exam_time": session.get("session_time", "09:00 AM"),
+            "hall_ticket_number": hall_ticket_number,
+            "docket_number": docket_number
+        })
+    
+    # Update batch status
+    await db.student_batches.update_one(
+        {"id": batch_id},
+        {
+            "$set": {
+                "session_booked": True,
+                "session_id": session_id,
+                "session_date": session.get("session_date"),
+                "session_time": session.get("session_time"),
+                "exam_centre": session.get("venue"),
+                "status": "session_booked",
+                "hall_tickets_generated": True,
+                "updated_at": now
+            }
+        }
+    )
+    
+    # Update session booked count
+    await db.exam_sessions.update_one(
+        {"id": session_id},
+        {"$inc": {"booked_count": len(students)}}
+    )
+    
+    return {
+        "message": f"Successfully booked exam session for {len(students)} students",
+        "batch_id": batch_id,
+        "session_id": session_id,
+        "session_date": session.get("session_date"),
+        "session_time": session.get("session_time"),
+        "exam_centre": session.get("venue"),
+        "students_booked": booked_students
+    }
+
+
+@api_router.get("/institution/batches/{batch_id}/session-summary")
+async def get_batch_session_summary(
+    batch_id: str,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Get session booking summary for a batch"""
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    # Get students with booking details
+    students = await db.batch_students.find({"batch_id": batch_id}, {"_id": 0}).to_list(1000)
+    
+    # Get exam type
+    exam_type = await db.exam_types.find_one({"id": batch.get("exam_type_id")}, {"_id": 0})
+    
+    student_summary = []
+    for student in students:
+        student_summary.append({
+            "student_id": student.get("student_id", "Pending"),
+            "student_name": student.get("name"),
+            "email": student.get("email"),
+            "exam_centre": student.get("exam_centre", "Pending"),
+            "exam_date": student.get("exam_date", "Pending"),
+            "exam_type": exam_type.get("name") if exam_type else "N/A",
+            "exam_time": student.get("exam_time", "Pending"),
+            "hall_ticket_number": student.get("hall_ticket_number"),
+            "docket_number": student.get("docket_number"),
+            "status": student.get("status", "pending")
+        })
+    
+    return {
+        "batch_id": batch_id,
+        "batch_name": batch.get("batch_name"),
+        "batch_number": batch.get("batch_number"),
+        "session_booked": batch.get("session_booked", False),
+        "payment_status": batch.get("payment_status"),
+        "exam_date": batch.get("session_date"),
+        "exam_time": batch.get("session_time"),
+        "exam_centre": batch.get("exam_centre"),
+        "students": student_summary,
+        "total_students": len(students)
+    }
+
+
+@api_router.get("/institution/batches/{batch_id}/hall-tickets/bulk")
+async def download_bulk_hall_tickets(
+    batch_id: str,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Download all hall tickets for a batch as a single PDF"""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    import qrcode
+    from io import BytesIO
+    
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    if not batch.get("session_booked"):
+        raise HTTPException(status_code=400, detail="Exam session must be booked before downloading hall tickets")
+    
+    # Get students
+    students = await db.batch_students.find({"batch_id": batch_id}, {"_id": 0}).to_list(1000)
+    
+    if not students:
+        raise HTTPException(status_code=404, detail="No students found in batch")
+    
+    # Get exam type
+    exam_type = await db.exam_types.find_one({"id": batch.get("exam_type_id")}, {"_id": 0})
+    
+    # Generate PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=20*mm, bottomMargin=20*mm, leftMargin=15*mm, rightMargin=15*mm)
+    styles = getSampleStyleSheet()
+    
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=16, alignment=1, spaceAfter=10)
+    subtitle_style = ParagraphStyle('Subtitle', parent=styles['Normal'], fontSize=10, alignment=1, textColor=colors.grey)
+    normal_style = ParagraphStyle('Normal', parent=styles['Normal'], fontSize=10)
+    bold_style = ParagraphStyle('Bold', parent=styles['Normal'], fontSize=10, fontName='Helvetica-Bold')
+    
+    elements = []
+    
+    for idx, student in enumerate(students):
+        if idx > 0:
+            elements.append(Spacer(1, 20*mm))
+        
+        # Header
+        elements.append(Paragraph("ST ENERGY COMMISSION", title_style))
+        elements.append(Paragraph("EXAMINATION HALL TICKET", subtitle_style))
+        elements.append(Spacer(1, 5*mm))
+        
+        # Generate QR code
+        qr_data = f"HT:{student.get('hall_ticket_number')}|ID:{student.get('student_id')}|DOC:{student.get('docket_number')}"
+        qr = qrcode.QRCode(version=1, box_size=3, border=1)
+        qr.add_data(qr_data)
+        qr.make(fit=True)
+        qr_img = qr.make_image(fill_color="black", back_color="white")
+        qr_buffer = BytesIO()
+        qr_img.save(qr_buffer, format='PNG')
+        qr_buffer.seek(0)
+        
+        # Hall ticket details table
+        data = [
+            ["Hall Ticket No:", student.get("hall_ticket_number", "N/A")],
+            ["Student ID:", student.get("student_id", "N/A")],
+            ["Student Name:", student.get("name", "N/A")],
+            ["Institution:", institution.get("name", "N/A")],
+            ["Exam Centre:", student.get("exam_centre", "N/A")],
+            ["Exam Date:", student.get("exam_date", "N/A")],
+            ["Exam Time:", student.get("exam_time", "N/A")],
+            ["Exam Type:", exam_type.get("name") if exam_type else "N/A"],
+            ["Docket Number:", student.get("docket_number", "N/A")],
+        ]
+        
+        table = Table(data, colWidths=[45*mm, 100*mm])
+        table.setStyle(TableStyle([
+            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+            ('FONTSIZE', (0, 0), (-1, -1), 10),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+            ('TOPPADDING', (0, 0), (-1, -1), 4),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ]))
+        
+        elements.append(table)
+        elements.append(Spacer(1, 5*mm))
+        
+        # QR Code
+        qr_image = Image(qr_buffer, width=30*mm, height=30*mm)
+        elements.append(qr_image)
+        
+        # Instructions
+        elements.append(Spacer(1, 5*mm))
+        elements.append(Paragraph("<b>Important Instructions:</b>", bold_style))
+        instructions = [
+            "1. Arrive at least 30 minutes before the exam time.",
+            "2. Bring this hall ticket and valid ID (IC/Passport).",
+            "3. Electronic devices are not permitted in the exam hall.",
+            "4. Follow all instructions from the invigilator."
+        ]
+        for inst in instructions:
+            elements.append(Paragraph(inst, normal_style))
+        
+        # Page break between students (except last)
+        if idx < len(students) - 1:
+            from reportlab.platypus import PageBreak
+            elements.append(PageBreak())
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=hall_tickets_batch_{batch.get('batch_number', batch_id)}.pdf"
+        }
+    )
+
+
+@api_router.get("/institution/batches/{batch_id}/students/{student_id}/hall-ticket")
+async def download_individual_hall_ticket(
+    batch_id: str,
+    student_id: str,
+    current_user: Dict = Depends(require_role(["institution_admin"]))
+):
+    """Download individual hall ticket for a student"""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    import qrcode
+    from io import BytesIO
+    
+    user_id = current_user.get("sub")
+    
+    institution = await db.institutions.find_one({"user_id": user_id}, {"_id": 0})
+    if not institution:
+        raise HTTPException(status_code=404, detail="Institution not found")
+    
+    batch = await db.student_batches.find_one(
+        {"id": batch_id, "institution_id": institution["id"]},
+        {"_id": 0}
+    )
+    if not batch:
+        raise HTTPException(status_code=404, detail="Batch not found")
+    
+    student = await db.batch_students.find_one({"id": student_id, "batch_id": batch_id}, {"_id": 0})
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    
+    if not student.get("hall_ticket_number"):
+        raise HTTPException(status_code=400, detail="Hall ticket not generated. Please book exam session first.")
+    
+    exam_type = await db.exam_types.find_one({"id": batch.get("exam_type_id")}, {"_id": 0})
+    
+    # Generate PDF
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=20*mm, bottomMargin=20*mm, leftMargin=15*mm, rightMargin=15*mm)
+    styles = getSampleStyleSheet()
+    
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=18, alignment=1, spaceAfter=10)
+    subtitle_style = ParagraphStyle('Subtitle', parent=styles['Normal'], fontSize=12, alignment=1, textColor=colors.grey)
+    normal_style = ParagraphStyle('Normal', parent=styles['Normal'], fontSize=11)
+    bold_style = ParagraphStyle('Bold', parent=styles['Normal'], fontSize=11, fontName='Helvetica-Bold')
+    
+    elements = []
+    
+    # Header
+    elements.append(Paragraph("ST ENERGY COMMISSION", title_style))
+    elements.append(Paragraph("EXAMINATION HALL TICKET", subtitle_style))
+    elements.append(Spacer(1, 10*mm))
+    
+    # Generate QR code
+    qr_data = f"HT:{student.get('hall_ticket_number')}|ID:{student.get('student_id')}|DOC:{student.get('docket_number')}"
+    qr = qrcode.QRCode(version=1, box_size=4, border=2)
+    qr.add_data(qr_data)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    qr_buffer = BytesIO()
+    qr_img.save(qr_buffer, format='PNG')
+    qr_buffer.seek(0)
+    
+    # Hall ticket details
+    data = [
+        ["Hall Ticket No:", student.get("hall_ticket_number", "N/A")],
+        ["Student ID:", student.get("student_id", "N/A")],
+        ["Student Name:", student.get("name", "N/A")],
+        ["IC/Passport:", student.get("ic", "N/A")],
+        ["Email:", student.get("email", "N/A")],
+        ["Institution:", institution.get("name", "N/A")],
+        ["Exam Centre:", student.get("exam_centre", "N/A")],
+        ["Exam Date:", student.get("exam_date", "N/A")],
+        ["Exam Time:", student.get("exam_time", "N/A")],
+        ["Exam Type:", exam_type.get("name") if exam_type else "N/A"],
+        ["Docket Number:", student.get("docket_number", "N/A")],
+    ]
+    
+    table = Table(data, colWidths=[50*mm, 110*mm])
+    table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 11),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.lightgrey),
+        ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.95, 0.95, 0.95)),
+    ]))
+    
+    elements.append(table)
+    elements.append(Spacer(1, 10*mm))
+    
+    # QR Code
+    qr_image = Image(qr_buffer, width=40*mm, height=40*mm)
+    elements.append(qr_image)
+    elements.append(Paragraph("Scan for verification", subtitle_style))
+    
+    # Instructions
+    elements.append(Spacer(1, 10*mm))
+    elements.append(Paragraph("<b>Important Instructions:</b>", bold_style))
+    elements.append(Spacer(1, 3*mm))
+    instructions = [
+        "1. Arrive at least 30 minutes before the exam time.",
+        "2. Bring this hall ticket and valid ID (IC/Passport).",
+        "3. Electronic devices are not permitted in the exam hall.",
+        "4. Follow all instructions from the invigilator.",
+        "5. This hall ticket is valid only for the specified date and session."
+    ]
+    for inst in instructions:
+        elements.append(Paragraph(inst, normal_style))
+        elements.append(Spacer(1, 2*mm))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f"attachment; filename=hall_ticket_{student.get('student_id', student_id)}.pdf"
+        }
+    )
+
+
+# ============ STUDENT PORTAL - VIEW EXAM DETAILS ============
+
+@api_router.get("/student/exam-details")
+async def get_student_exam_details(
+    current_user: Dict = Depends(require_role(["candidate"]))
+):
+    """Get exam details for a student (from institution batch)"""
+    user_id = current_user.get("sub")
+    email = current_user.get("email")
+    
+    # Find student in batch_students by email or user_id
+    student = await db.batch_students.find_one(
+        {"$or": [{"email": email}, {"user_id": user_id}]},
+        {"_id": 0}
+    )
+    
+    if not student:
+        return {
+            "has_booking": False,
+            "message": "No exam booking found for your account"
+        }
+    
+    # Get batch and institution details
+    batch = await db.student_batches.find_one({"id": student.get("batch_id")}, {"_id": 0})
+    institution = await db.institutions.find_one({"id": batch.get("institution_id") if batch else None}, {"_id": 0})
+    exam_type = await db.exam_types.find_one({"id": batch.get("exam_type_id") if batch else None}, {"_id": 0})
+    
+    return {
+        "has_booking": bool(student.get("hall_ticket_number")),
+        "student_id": student.get("student_id"),
+        "student_name": student.get("name"),
+        "institution_name": institution.get("name") if institution else "N/A",
+        "exam_centre": student.get("exam_centre"),
+        "exam_date": student.get("exam_date"),
+        "exam_time": student.get("exam_time"),
+        "exam_type": exam_type.get("name") if exam_type else "N/A",
+        "hall_ticket_number": student.get("hall_ticket_number"),
+        "docket_number": student.get("docket_number"),
+        "status": {
+            "payment_completed": batch.get("payment_status") == "completed" if batch else False,
+            "session_booked": bool(student.get("exam_session_id")),
+            "hall_ticket_generated": bool(student.get("hall_ticket_number"))
+        }
+    }
+
+
+@api_router.get("/student/hall-ticket/download")
+async def download_student_hall_ticket(
+    current_user: Dict = Depends(require_role(["candidate"]))
+):
+    """Download hall ticket for logged-in student"""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    import qrcode
+    from io import BytesIO
+    
+    user_id = current_user.get("sub")
+    email = current_user.get("email")
+    
+    student = await db.batch_students.find_one(
+        {"$or": [{"email": email}, {"user_id": user_id}]},
+        {"_id": 0}
+    )
+    
+    if not student:
+        raise HTTPException(status_code=404, detail="No exam booking found for your account")
+    
+    if not student.get("hall_ticket_number"):
+        raise HTTPException(status_code=400, detail="Hall ticket not yet generated. Please wait for session booking.")
+    
+    batch = await db.student_batches.find_one({"id": student.get("batch_id")}, {"_id": 0})
+    institution = await db.institutions.find_one({"id": batch.get("institution_id") if batch else None}, {"_id": 0})
+    exam_type = await db.exam_types.find_one({"id": batch.get("exam_type_id") if batch else None}, {"_id": 0})
+    
+    # Generate PDF (same logic as individual download)
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, topMargin=20*mm, bottomMargin=20*mm, leftMargin=15*mm, rightMargin=15*mm)
+    styles = getSampleStyleSheet()
+    
+    title_style = ParagraphStyle('Title', parent=styles['Heading1'], fontSize=18, alignment=1, spaceAfter=10)
+    subtitle_style = ParagraphStyle('Subtitle', parent=styles['Normal'], fontSize=12, alignment=1, textColor=colors.grey)
+    normal_style = ParagraphStyle('Normal', parent=styles['Normal'], fontSize=11)
+    bold_style = ParagraphStyle('Bold', parent=styles['Normal'], fontSize=11, fontName='Helvetica-Bold')
+    
+    elements = []
+    
+    elements.append(Paragraph("ST ENERGY COMMISSION", title_style))
+    elements.append(Paragraph("EXAMINATION HALL TICKET", subtitle_style))
+    elements.append(Spacer(1, 10*mm))
+    
+    # QR code
+    qr_data = f"HT:{student.get('hall_ticket_number')}|ID:{student.get('student_id')}|DOC:{student.get('docket_number')}"
+    qr = qrcode.QRCode(version=1, box_size=4, border=2)
+    qr.add_data(qr_data)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    qr_buffer = BytesIO()
+    qr_img.save(qr_buffer, format='PNG')
+    qr_buffer.seek(0)
+    
+    data = [
+        ["Hall Ticket No:", student.get("hall_ticket_number", "N/A")],
+        ["Student ID:", student.get("student_id", "N/A")],
+        ["Student Name:", student.get("name", "N/A")],
+        ["IC/Passport:", student.get("ic", "N/A")],
+        ["Email:", student.get("email", "N/A")],
+        ["Institution:", institution.get("name") if institution else "N/A"],
+        ["Exam Centre:", student.get("exam_centre", "N/A")],
+        ["Exam Date:", student.get("exam_date", "N/A")],
+        ["Exam Time:", student.get("exam_time", "N/A")],
+        ["Exam Type:", exam_type.get("name") if exam_type else "N/A"],
+        ["Docket Number:", student.get("docket_number", "N/A")],
+    ]
+    
+    table = Table(data, colWidths=[50*mm, 110*mm])
+    table.setStyle(TableStyle([
+        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+        ('FONTNAME', (1, 0), (1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 0), (-1, -1), 11),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.lightgrey),
+        ('BACKGROUND', (0, 0), (0, -1), colors.Color(0.95, 0.95, 0.95)),
+    ]))
+    
+    elements.append(table)
+    elements.append(Spacer(1, 10*mm))
+    elements.append(Image(qr_buffer, width=40*mm, height=40*mm))
+    elements.append(Paragraph("Scan for verification", subtitle_style))
+    
+    elements.append(Spacer(1, 10*mm))
+    elements.append(Paragraph("<b>Important Instructions:</b>", bold_style))
+    instructions = [
+        "1. Arrive at least 30 minutes before the exam time.",
+        "2. Bring this hall ticket and valid ID (IC/Passport).",
+        "3. Electronic devices are not permitted.",
+        "4. Follow all invigilator instructions."
+    ]
+    for inst in instructions:
+        elements.append(Paragraph(inst, normal_style))
+    
+    doc.build(elements)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f"attachment; filename=hall_ticket_{student.get('student_id')}.pdf"}
+    )
+
+
 # ============ PHASE 10: ENFORCEMENT & APPEALS ============
 
 class EnforcementCreate(BaseModel):
