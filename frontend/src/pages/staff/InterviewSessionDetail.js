@@ -535,25 +535,40 @@ const InterviewSessionDetail = () => {
             ) : (
               <div className="space-y-3">
                 <p className="text-xs text-neutral-500 mb-2">
-                  Source: Results Section (Candidates with PASS status, not yet assigned)
+                  Source: Results Section (Candidates with PASS status, not yet assigned) - Includes FCC candidates
                 </p>
                 {eligibleCandidates.map((candidate) => (
                   <div
                     key={candidate.candidate_id}
-                    className="p-4 border rounded-lg hover:border-primary-300 transition-colors"
+                    className={`p-4 border rounded-lg hover:border-primary-300 transition-colors ${
+                      candidate.is_fcc ? 'border-purple-200 bg-purple-50/30' : ''
+                    }`}
                     data-testid={`eligible-candidate-${candidate.candidate_id}`}
                   >
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="font-medium">{candidate.name}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="font-medium">{candidate.name}</p>
+                          {candidate.is_fcc && (
+                            <Badge className="bg-purple-100 text-purple-700 text-xs">
+                              <Globe className="h-3 w-3 mr-1" />
+                              FCC
+                            </Badge>
+                          )}
+                        </div>
                         <p className="text-sm text-neutral-500">{candidate.email}</p>
-                        <div className="flex items-center gap-2 mt-1">
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
                           <Badge variant="outline" className="text-xs">
                             App: {candidate.application_number || 'N/A'}
                           </Badge>
                           <Badge variant="outline" className="text-xs text-green-600">
-                            Score: {candidate.written_score?.toFixed(1)}%
+                            Score: {candidate.written_score?.toFixed(1) || 'N/A'}%
                           </Badge>
+                          {candidate.foreign_country && (
+                            <Badge variant="outline" className="text-xs text-purple-600">
+                              {candidate.foreign_country}
+                            </Badge>
+                          )}
                         </div>
                       </div>
                       <Button
