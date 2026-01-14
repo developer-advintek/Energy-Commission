@@ -373,6 +373,7 @@ const FCCManagement = () => {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>
             <TabsTrigger value="applications">Applications</TabsTrigger>
+            <TabsTrigger value="interview-assign">Interview Assignment</TabsTrigger>
             <TabsTrigger value="failure-logs">Failure Logs (Audit)</TabsTrigger>
           </TabsList>
 
@@ -397,6 +398,9 @@ const FCCManagement = () => {
                   <SelectItem value="all">All Status</SelectItem>
                   <SelectItem value="submitted">Submitted</SelectItem>
                   <SelectItem value="document_review">Document Review</SelectItem>
+                  <SelectItem value="exam_completed">Exam Completed</SelectItem>
+                  <SelectItem value="interview_scheduled">Interview Scheduled</SelectItem>
+                  <SelectItem value="interview_completed">Interview Completed</SelectItem>
                   <SelectItem value="final_review">Final Review</SelectItem>
                   <SelectItem value="approved">Approved</SelectItem>
                   <SelectItem value="failed">Failed</SelectItem>
