@@ -170,6 +170,8 @@ const FCCManagement = () => {
       draft: { class: 'bg-neutral-100 text-neutral-700', label: 'Draft' },
       submitted: { class: 'bg-blue-100 text-blue-700', label: 'Submitted' },
       document_review: { class: 'bg-yellow-100 text-yellow-700', label: 'Document Review' },
+      eligibility_approved: { class: 'bg-blue-100 text-blue-700', label: 'Eligibility Approved' },
+      payment_pending: { class: 'bg-orange-100 text-orange-700', label: 'Payment Pending' },
       exam_scheduled: { class: 'bg-purple-100 text-purple-700', label: 'Exam Scheduled' },
       exam_completed: { class: 'bg-purple-100 text-purple-700', label: 'Exam Completed' },
       interview_scheduled: { class: 'bg-indigo-100 text-indigo-700', label: 'Interview Scheduled' },
