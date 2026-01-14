@@ -7881,10 +7881,10 @@ async def create_batch_with_students(
 
 @api_router.post("/institution/batches/upload")
 async def upload_batch_csv(
-    file: UploadFile,
-    exam_type_id: str,
-    batch_name: str,
-    request: Request,
+    file: UploadFile = File(...),
+    exam_type_id: str = Form(...),
+    batch_name: str = Form(...),
+    request: Request = None,
     current_user: Dict = Depends(require_role(["institution_admin"]))
 ):
     """Upload a CSV/Excel file to create a batch with students"""
