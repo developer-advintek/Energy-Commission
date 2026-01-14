@@ -564,6 +564,7 @@ const FCCManagement = () => {
           <TabsList>
             <TabsTrigger value="applications">Applications</TabsTrigger>
             <TabsTrigger value="interview-assign">Interview Assignment</TabsTrigger>
+            <TabsTrigger value="final-evaluation">Final Evaluation</TabsTrigger>
             <TabsTrigger value="failure-logs">Failure Logs (Audit)</TabsTrigger>
           </TabsList>
 
