@@ -826,3 +826,44 @@ Technical documentation generated at `/app/docs/`:
   - Also added payment_pending status badge
 - [x] **Testing**: 13/13 backend tests passed, 100% frontend verified
 
+
+### 2026-01-14 - Institution Portal Exam Session Booking & Hall Tickets (Session 31)
+- [x] **Post-Payment Exam Session Booking**
+  - GET `/api/institution/batches/{batch_id}/available-sessions` - Returns sessions with available slots
+  - POST `/api/institution/batches/{batch_id}/book-session` - Books session for all batch students
+  - Auto-generates: Student IDs (STU-YYYYMMDD-XXXXXX), Hall Tickets (HT-YYYYMMDD-XXXXXXXX), Docket numbers
+  - Updates batch status to "session_booked"
+- [x] **Hall Ticket Generation**
+  - GET `/api/institution/batches/{batch_id}/hall-tickets/bulk` - Bulk PDF download with QR codes
+  - GET `/api/institution/batches/{batch_id}/students/{student_id}/hall-ticket` - Individual hall ticket
+  - QR code format: HT:{hall_ticket}|ID:{student_id}|DOC:{docket}
+  - Includes: Student ID, Name, Institution, Exam Centre, Date, Time, Type, Docket Number
+- [x] **Session Summary**
+  - GET `/api/institution/batches/{batch_id}/session-summary` - Shows all student assignments
+  - Table with Student ID, Name, Centre, Date, Time, Hall Ticket
+- [x] **Student Portal View**
+  - GET `/api/student/exam-details` - Returns booking info for logged-in student
+  - GET `/api/student/hall-ticket/download` - Download own hall ticket
+  - Status indicators: Payment Completed, Session Booked, Hall Ticket Generated
+- [x] **Institution Registration Bug Fix**
+  - Added proper validation for duplicate: email, name, registration_number, admin_email
+  - Graceful error handling with user-friendly messages
+  - Returns 400 with specific error messages for duplicates
+- [x] **Frontend Updates (StudentBatches.js)**
+  - New status badges: session_booked (purple), hall_tickets_ready (indigo)
+  - "Book Session" button appears after payment completed
+  - "Summary" and "Hall Tickets" buttons appear after session booked
+  - Book Session modal with session selection dropdown
+  - Session Summary modal with student assignments table
+  - Bulk and individual hall ticket downloads
+- [x] **Testing**: 21/22 backend tests passed (1 skipped), 100% frontend verified
+
+### API Endpoints Added (Session 31)
+- GET `/api/institution/batches/{batch_id}/available-sessions` - List available exam sessions
+- POST `/api/institution/batches/{batch_id}/book-session` - Book session for batch
+- GET `/api/institution/batches/{batch_id}/session-summary` - Get booking summary
+- GET `/api/institution/batches/{batch_id}/hall-tickets/bulk` - Download all hall tickets
+- GET `/api/institution/batches/{batch_id}/students/{student_id}/hall-ticket` - Download individual ticket
+- GET `/api/student/exam-details` - Student's exam booking details
+- GET `/api/student/hall-ticket/download` - Student download own hall ticket
+
