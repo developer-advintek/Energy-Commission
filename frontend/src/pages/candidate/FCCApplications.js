@@ -87,7 +87,7 @@ const FCCApplications = () => {
       draft: { class: 'bg-neutral-100 text-neutral-700', label: 'Draft', icon: FileText },
       submitted: { class: 'bg-blue-100 text-blue-700', label: 'Submitted', icon: Clock },
       document_review: { class: 'bg-yellow-100 text-yellow-700', label: 'Document Review', icon: FileText },
-      eligibility_approved: { class: 'bg-teal-100 text-teal-700', label: 'Eligibility Approved', icon: CheckCircle },
+      eligibility_approved: { class: 'bg-blue-100 text-blue-700', label: 'Eligibility Approved', icon: CheckCircle },
       payment_pending: { class: 'bg-orange-100 text-orange-700', label: 'Payment Pending', icon: Clock },
       exam_scheduled: { class: 'bg-purple-100 text-purple-700', label: 'Exam Scheduled', icon: Calendar },
       exam_completed: { class: 'bg-purple-100 text-purple-700', label: 'Exam Completed', icon: CheckCircle },
