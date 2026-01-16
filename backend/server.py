@@ -4689,7 +4689,7 @@ async def list_candidate_certificates(current_user: Dict = Depends(get_current_u
 
 
 @api_router.get("/verify/{certificate_number}")
-async def verify_certificate(certificate_number: str):
+async def verify_certificate_public(certificate_number: str):
     """Public certificate verification (no auth required)"""
     certificate = await db.certificates.find_one(
         {"certificate_number": certificate_number},
@@ -4703,22 +4703,47 @@ async def verify_certificate(certificate_number: str):
             "certificate_number": certificate_number
         }
     
-    # Check expiry
-    expiry_date = datetime.fromisoformat(certificate["expiry_date"])
-    is_expired = datetime.now(timezone.utc) > expiry_date
+    # Check expiry - handle both ISO format with and without timezone
+    try:
+        expiry_str = certificate.get("expiry_date", "")
+        if expiry_str:
+            # Handle various date formats
+            if "Z" in expiry_str:
+                expiry_date = datetime.fromisoformat(expiry_str.replace("Z", "+00:00"))
+            elif "+" in expiry_str or expiry_str.endswith("00"):
+                expiry_date = datetime.fromisoformat(expiry_str)
+            else:
+                expiry_date = datetime.fromisoformat(expiry_str).replace(tzinfo=timezone.utc)
+            is_expired = datetime.now(timezone.utc) > expiry_date
+        else:
+            is_expired = False
+    except Exception:
+        is_expired = False
     
-    status = certificate["status"]
+    # Get status - handle both "valid" and "active"
+    status = certificate.get("status", "unknown")
+    if status == "active":
+        status = "valid"  # Normalize to "valid" for display
+    
     if is_expired and status == "valid":
         status = "expired"
+    
+    # Get holder name - check multiple fields
+    holder_name = certificate.get("holder_name") or certificate.get("candidate_name") or "N/A"
+    
+    # Get exam type name
+    exam_type_name = certificate.get("exam_type_name") or certificate.get("exam_type") or "N/A"
     
     return {
         "valid": status == "valid",
         "certificate_number": certificate["certificate_number"],
-        "holder_name": certificate["holder_name"],
-        "competency_class": certificate.get("competency_class"),
-        "issue_date": certificate["issue_date"],
-        "expiry_date": certificate["expiry_date"],
-        "status": status
+        "holder_name": holder_name,
+        "exam_type": exam_type_name,
+        "competency_class": certificate.get("competency_class", "N/A"),
+        "issue_date": certificate.get("issue_date", "N/A")[:10] if certificate.get("issue_date") else "N/A",
+        "expiry_date": certificate.get("expiry_date", "N/A")[:10] if certificate.get("expiry_date") else "N/A",
+        "status": status,
+        "message": "Certificate is valid and active" if status == "valid" else f"Certificate status: {status}"
     }
 
 
