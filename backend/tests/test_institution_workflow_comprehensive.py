@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Dict, Any, Optional
 
 class InstitutionWorkflowTester:
-    def __init__(self, base_url="https://st-exam-portal.preview.emergentagent.com"):
+    def __init__(self, base_url="https://cert-system-docs.preview.emergentagent.com"):
         self.base_url = base_url
         self.admin_token = None
         self.institution_token = None

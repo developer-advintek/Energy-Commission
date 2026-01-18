@@ -1,7 +1,7 @@
 {
   "test_run": {
     "timestamp": "2026-01-12T04:13:11.414442",
-    "base_url": "https://st-exam-portal.preview.emergentagent.com",
+    "base_url": "https://cert-system-docs.preview.emergentagent.com",
     "total_tests": 104,
     "passed_tests": 91,
     "failed_tests": 13,

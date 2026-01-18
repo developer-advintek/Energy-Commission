@@ -7,7 +7,7 @@ import requests
 import json
 
 def debug_fcc_endpoints():
-    base_url = "https://st-exam-portal.preview.emergentagent.com"
+    base_url = "https://cert-system-docs.preview.emergentagent.com"
     
     # Login as admin
     login_data = {
