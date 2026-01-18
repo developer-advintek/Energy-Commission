@@ -19,6 +19,7 @@ Technical documentation generated at `/app/docs/`:
 - `TECHNICAL_DOCUMENTATION.md` - Complete system overview, architecture, modules, workflows
 - `API_REFERENCE.md` - All 150+ API endpoints with request/response examples
 - `DATABASE_SCHEMA.md` - All 25+ MongoDB collections with field definitions
+- `FUNCTIONAL_FLOW_DOCUMENT.md` - Client-ready functional documentation covering all 13 modules with step-by-step workflows, user roles, and compliance features (Added December 2025)
 
 ## User Personas
 
