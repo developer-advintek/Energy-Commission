@@ -770,8 +770,8 @@ Technical documentation generated at `/app/docs/`:
 | P1 | FCC Interview Scheduling - Staff assigns candidates to interview after written exam pass | ✅ Complete |
 
 ## Next Actions
-1. **Final FCC Evaluation** - Staff approves/rejects after interview completion
-2. **Multiple Certificate Templates** - Support different templates for certificate issuance
+1. **Multiple Certificate Templates** - Support different templates for certificate issuance
+2. **Backend Refactoring** - Break down monolithic server.py into separate router files
 
 ## Test Reports
 - `/app/test_reports/iteration_27.json` - FCC Interview Scheduling (100% - 14/14 backend + all frontend)
